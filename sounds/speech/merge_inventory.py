@@ -8,6 +8,13 @@ from hashlib import sha256
 import json
 from pathlib import Path
 
+from corpus_split import EXCLUDED
+
+
+def check_inventory_track(row):
+    if row["track"] in EXCLUDED or not row["id"].startswith(f"{row['track']:02}-"):
+        raise ValueError(f"Reserved or inconsistent inventory track for {row['id']}")
+
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -29,6 +36,7 @@ def main():
         for row in json.loads(manifest):
             if row["role"]!="inventory":
                 continue
+            check_inventory_track(row)
             if row["id"] not in aligned:
                 omitted += 1
                 continue

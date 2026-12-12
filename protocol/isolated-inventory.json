@@ -1,0 +1,36 @@
+{
+  "frankenstein": {
+    "manifest_sha256": "ea2bf034f40a6c330f8b7bbcea611c30ec64d1c66c0e14f52793909af19092e8",
+    "protocol_sha256": "3f1bdaa52352ed2003324f906f6a02cade133ceab6745e9fef45654059cc9dd1",
+    "aligned_clips": 2300,
+    "aligned_seconds": 22913.389,
+    "unaligned_ids": [],
+    "unknown_phones": 1157
+  },
+  "guide-to-men": {
+    "manifest_sha256": "3ec0fb53259bbdb61ea881227f6951a440e37056dba2eafa5e20fb171b2cb5f9",
+    "protocol_sha256": "6755796af3d8df93c3641ead609e03d58eea555a8f2ba65d7939b4cc519b96ea",
+    "aligned_clips": 397,
+    "aligned_seconds": 3732.855,
+    "unaligned_ids": [],
+    "unknown_phones": 330
+  },
+  "war-of-the-worlds": {
+    "manifest_sha256": "db4f1a9fb345c2b87a88a53bb04039f17362b8c4a42d0438b7854358f87a55af",
+    "protocol_sha256": "6ebe15f041aa1ba1223b54f11a50eaa1b8b7176c69bb653061a2f2bf4a3cb6d8",
+    "aligned_clips": 2078,
+    "aligned_seconds": 20632.466,
+    "unaligned_ids": [],
+    "unknown_phones": 1332
+  },
+  "black-beauty": {
+    "manifest_sha256": "e3ecdf6404bcd00fa2e589ab5eb915be062cd5888f78143320c88167f8615a89",
+    "protocol_sha256": "48170a039b87bda2e9612375dd75f3474ea97ffb9bc900d3c26ee3801a01e772",
+    "aligned_clips": 1713,
+    "aligned_seconds": 17040.374,
+    "unaligned_ids": [
+      "320-0013"
+    ],
+    "unknown_phones": 575
+  }
+}

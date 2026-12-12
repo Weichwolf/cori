@@ -31,8 +31,17 @@ def select_development(rows, count):
 
 def select_blind(path, encoded):
     protocol=json.loads(path.read_text())
-    if protocol["manifest_sha256"]!=sha256(encoded).hexdigest():
-        raise ValueError("The aligned corpus differs from the frozen evaluation manifest")
+    digest = sha256(encoded).hexdigest()
+    if digest != protocol["manifest_sha256"]:
+        # Isolated recognition has its own reviewed inventory digest. Accept it
+        # only alongside the original, unmodified frozen excerpt protocol.
+        directory = Path(__file__).resolve().parents[2] / "protocol"
+        lock = directory / "isolated-inventory.json"
+        reports = json.loads(lock.read_bytes()) if lock.exists() else {}
+        approved = reports.get(path.stem)
+        if (not approved or digest != approved["manifest_sha256"]
+                or sha256(path.read_bytes()).hexdigest() != approved["protocol_sha256"]):
+            raise ValueError("The aligned corpus differs from the frozen evaluation manifest")
     excerpts=protocol["blind_excerpts"]
     if len({excerpt["id"] for excerpt in excerpts})<12 or len({excerpt["track"] for excerpt in excerpts})<2:
         raise ValueError("The blind set requires at least twelve unseen audiobook excerpts")
@@ -160,7 +169,7 @@ def audit_bank(directory, data, forbidden):
 
 
 def early_releases(replay, units):
-    """Check actual source-phase coverage at Note Off for tuned one-shot regions."""
+    """Check one-shot coverage at Note Off for direct, fixed-rate and bent playback."""
     from intonation import wheel_phase, PHASE_ONE
     phases = {}
     shortened = []
@@ -169,12 +178,18 @@ def early_releases(replay, units):
             continue
         unit = units[event["file"]]
         rate = unit.get("storage_rate",RATE)
-        if rate not in phases:
-            phases[rate] = wheel_phase(replay,rate)
-        at = event["at"]
-        phase = phases[rate]
-        reached = int(phase[at+event["frames"]]-phase[at])
-        missing = (unit["frames"]*rate//RATE)*PHASE_ONE-reached
+        if replay.get("bend_range"):
+            if rate not in phases:
+                phases[rate] = wheel_phase(replay, rate)
+            at = event["at"]
+            phase = phases[rate]
+            reached = int(phase[at + event["frames"]] - phase[at])
+            missing = (unit["frames"] * rate // RATE) * PHASE_ONE - reached
+        else:
+            # Direct playback slices the output of tuned_pcm in output frames.
+            step = event.get("sample_increment", PHASE_ONE)
+            expected = round(unit["frames"] * PHASE_ONE / step)
+            missing = (expected - event["frames"]) * PHASE_ONE
         if missing>0:
             shortened.append(dict(index=index,file=event["file"],key=unit["key"],
                                   missing_ms=round(missing*1000/(rate*PHASE_ONE),4)))

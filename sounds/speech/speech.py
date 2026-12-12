@@ -859,6 +859,23 @@ def align_joins(score, directory):
     score["frames"] = max(score["frames"], max(event["at"]+event["frames"] for event in events))
 
 
+def protect_direct_releases(score):
+    """Finish a direct PCM region before another velocity retriggers its key."""
+    last = {}
+    delay = 0
+    for event in score["events"]:
+        prior = last.get(event["key"])
+        if prior is not None:
+            end = prior["at"] + prior["frames"]
+            delay = max(delay, end + DIN_FRAMES - event["at"])
+            if event["at"] + delay < end + RELEASE_GUARD + DIN_FRAMES:
+                prior["gate"] = prior["frames"]
+        event["at"] += delay
+        last[event["key"]] = event
+    score["advance"] += delay
+    score["frames"] += delay
+
+
 def compile_voice(text, voice, bank_directory, *, continuing=False, next_word=None, previous_mark="."):
     score = voice.plan(text,continuing=continuing,next_word=next_word,previous_mark=previous_mark)
     if limit := voice.bank.get("phrase_model",{}).get("sustain_clock_ms"):
@@ -875,6 +892,8 @@ def compile_voice(text, voice, bank_directory, *, continuing=False, next_word=No
         separate(score,bank_directory,ms)
     if voice.expression:
         voice.expression.compile(score)
+    elif "messages" not in score and not voice.bank.get("bend_range"):
+        protect_direct_releases(score)
     if voice.bank.get("phrase_model", {}).get("din_schedule"):
         schedule = din_schedule
         if voice.bank["phrase_model"].get("defer_balance"):

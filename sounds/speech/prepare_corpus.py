@@ -3,7 +3,7 @@
 """Find verified book text for short clips from the Cori Samuel recording."""
 
 import argparse
-from concurrent.futures import ProcessPoolExecutor
+from multiprocessing import get_context
 from difflib import SequenceMatcher
 from functools import lru_cache
 import json
@@ -15,6 +15,7 @@ import wave
 
 from vosk import KaldiRecognizer, Model, SetLogLevel
 
+from corpus_split import TRACK_OFFSETS, source_role
 from fetch_corpus import BOOKS
 
 SOURCE_RATE = 44100
@@ -29,8 +30,6 @@ GUIDE_TITLES = (
     "WHAT EVERY WOMAN WONDERS", "BRIDES", "DIVORCES", "WIDOWS", "WIDOWERS",
     "SECOND MARRIAGES", "WOMAN--AND HER INFINITE VARIETY", "MAXIMS OF CLEOPATRA",
 )
-TRACK_OFFSETS = {"frankenstein": 0, "guide-to-men": 100,
-                 "war-of-the-worlds": 200, "black-beauty": 300}
 
 
 def clean(text):
@@ -161,28 +160,39 @@ def export_wav(path, pcm, rate):
 
 
 def process_track(task):
-    row, text, source, destination, ffmpeg, recognizer_model = task
+    row, text, source, destination, ffmpeg, recognizer_model, locked = task
     prefix = f"{row['track']:02}"
     path = source / "audio" / row["name"]
-    cached = destination / "words" / f"{prefix}.json"
+    cached = destination / "isolated-words" / f"{prefix}.json"
     low_rate = decode(ffmpeg, path, ASR_RATE)
-    if cached.exists():
+    if locked:
+        canonical = clean(text)
+        if any(r["text"] not in canonical or r["role"] != "holdout" for r in locked):
+            raise ValueError(f"Frozen excerpt does not match chapter {prefix}")
+        heard = []
+    elif cached.exists():
         heard = json.loads(cached.read_text())
     else:
         heard = word_times(recognizer(recognizer_model),low_rate)
         cached.write_text(json.dumps(heard) + "\n")
     full_rate = decode(ffmpeg, path, SOURCE_RATE)
     export_wav(destination / "decoded" / f"{prefix}.wav", full_rate, SOURCE_RATE)
-    result = []
+    result = list(locked)
     for index, (start, stop, transcript, coverage) in enumerate(spans(text, heard)):
         name = f"{prefix}-{index:04}"
         first, last = round(start * ASR_RATE), round(stop * ASR_RATE)
-        clip = destination / "clips" / "cori"
-        export_wav(clip / f"{name}.wav", low_rate[2*first:2*last], ASR_RATE)
-        (clip / f"{name}.lab").write_text(transcript + "\n")
         result.append({"id": name, "track": row["track"], "role": row["role"],
                        "offset_seconds": first / ASR_RATE, "duration": (last-first) / ASR_RATE,
                        "anchor_coverage": round(coverage, 4), "text": transcript})
+    clip = destination / "clips" / "cori"
+    for entry in result:
+        name = entry["id"]
+        first = round(entry["offset_seconds"] * ASR_RATE)
+        last = first + round(entry["duration"] * ASR_RATE)
+        if not 0 <= first < last <= len(low_rate) // 2:
+            raise ValueError(f"Invalid audio bounds for {name}")
+        export_wav(clip / f"{name}.wav", low_rate[2*first:2*last], ASR_RATE)
+        (clip / f"{name}.lab").write_text(entry["text"] + "\n")
     print(f"{prefix} {row['role']}: {len(result)} clips, "
           f"{sum(item['duration'] for item in result):.1f} seconds", flush=True)
     return result
@@ -201,14 +211,20 @@ def main():
     filename = BOOKS[args.book][3]
     book = book_chapters((args.source/filename).read_text(encoding="utf-8-sig"),args.book)
     manifest = json.loads((args.source / "corpus.json").read_text())
-    for name in ("decoded", "words", "clips/cori"):
+    for name in ("decoded", "isolated-words", "clips/cori"):
         (args.output / name).mkdir(parents=True, exist_ok=True)
     shift = TRACK_OFFSETS[args.book]
-    tasks = [({**row,"track":row["track"]+shift},book[row["track"]-1],args.source,
-              args.output,args.ffmpeg,args.recognizer)
+    protocol = Path(__file__).resolve().parents[2] / "protocol" / f"{args.book}.json"
+    locked = json.loads(protocol.read_bytes())["blind_excerpts"]
+    # Reclassify cached catalogues created before secondary tracks were reserved.
+    tasks = [({**row, "track": row["track"] + shift, "role": source_role(args.book, row["track"])},
+              book[row["track"]-1],args.source,
+              args.output,args.ffmpeg,args.recognizer,
+              [item for item in locked if item["track"] == row["track"] + shift])
              for row in manifest if not args.tracks or row["track"] in args.tracks]
-    with ProcessPoolExecutor(max_workers=args.jobs) as pool:
-        records = [item for clips in pool.map(process_track, tasks) for item in clips]
+    # Kaldi recognition depends on previous tracks in the same process.
+    with get_context("spawn").Pool(args.jobs, maxtasksperchild=1) as pool:
+        records = [item for clips in pool.map(process_track, tasks, chunksize=1) for item in clips]
     if not records:
         raise ValueError("No portions could be anchored against the published text")
     with (args.output / "clips.json").open("w") as output:

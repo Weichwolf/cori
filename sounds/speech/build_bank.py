@@ -21,6 +21,8 @@ from scipy.io import wavfile
 from bank import (CATALOG_COUNT, CLAUSE_EDGE_SECONDS, PAGE_BYTES, PAGES_PER_CATALOGUE_ALIGNMENT,
                   KEY_COUNT, RATE, SILENCE, SL_LIMIT, V1_LIMIT, VOWELS,
                   fade_half_width, join_weight, phone, sample_address, sample_bytes, write_sample)
+from corpus_split import EXCLUDED, TRACK_OFFSETS
+from fetch_corpus import BOOKS
 from spectral_targets import PhoneSpectra
 from intonation import SEMITONE_OFFSETS
 from phonation import blend_sources
@@ -496,6 +498,23 @@ def alternatives(pronunciations):
     return [(labels,count) for labels,count in frequent if count>=threshold]
 
 
+def recording_sources(tracks):
+    """Identify the editions actually represented by the selected regions."""
+    sources = []
+    remaining = set(tracks)
+    if not remaining or remaining & EXCLUDED:
+        raise ValueError("Expected nonempty inventory tracks without reserved chapters")
+    for book, (archive, _, count, _) in BOOKS.items():
+        offset = TRACK_OFFSETS[book]
+        matched = remaining.intersection(range(offset + 1, offset + count + 1))
+        if matched:
+            sources.append(f"https://archive.org/details/{archive}")
+            remaining -= matched
+    if remaining:
+        raise ValueError(f"Unknown recording tracks: {sorted(remaining)}")
+    return sources
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("corpus", type=Path)
@@ -535,7 +554,8 @@ def main():
                           (label, SILENCE) in pairs and (SILENCE, label) in pairs})
     source_pairs = {labels for labels in exact if len(labels) == 2}
     populated = {unit["selector"] for unit in units}
-    report = {"speaker":"Cori Samuel", "source":"https://archive.org/details/frankenstein_cs_librivox",
+    sources = recording_sources(unit["track"] for unit in units)
+    report = {"speaker":"Cori Samuel", "source":sources[0] if len(sources) == 1 else sources,
               "rate":RATE, "budget_bytes":args.budget,
               "pcm_bytes":sum(2*unit["frames"] for unit in units),
               "sample_page_bytes":sum(unit["storage_bytes"] for unit in units),
