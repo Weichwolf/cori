@@ -147,13 +147,13 @@ class Synthesis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(state(base), [dict(state(sources[0]), vocab={})])
 
-    def test_loanword_endings(self):
+    def test_diphthong_endings(self):
         from bank import SILENCE
-        from cori import pronounce, LOANS
-        lex = {w: pair[0] for w, pair in LOANS.items()}
-        symbols = sorted({p for pair in LOANS.values() for phones in pair for p in phones})
+        from cori import pronounce, DIPHTHONGS
+        lex = {w: pair[0] for w, pair in DIPHTHONGS.items()}
+        symbols = sorted({p for pair in DIPHTHONGS.values() for phones in pair for p in phones})
         vocab = {p:i+1 for i,p in enumerate([SILENCE]+symbols)}
-        for word, (original, expected) in LOANS.items():
+        for word, (original, expected) in DIPHTHONGS.items():
             text = word.replace("cafe", "café")
             rows, _ = pronounce(text, lex, vocab, clauses=True)
             self.assertEqual(rows[1:-1, 2].tolist(), [vocab[p] for p in expected])

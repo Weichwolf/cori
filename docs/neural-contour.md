@@ -148,3 +148,21 @@ done
 cp "$w/bands/balance348/attention.pt" "$w/neural/neural.pt"
 python tools/stream_trials.py local/contour-stream --prompts protocol/modern-contour-long.json
 ```
+
+## Playback and dictionary follow-up
+
+The long prompt “There was no reply” sounded like “repli” in both readers.
+The UK dictionary gives a different stem from replied and replies. After
+the comparison, correct that specific entry to /ɹ ɪ p l aj/. I heard the
+expected diphthong on CPU and CUDA and checked both inflections on CPU.
+The long prompt now differs on rerun. Chapter six contains no affected word.
+
+The measured checkpoint used the text frontend at d38c6da. Rebuilding after
+the correction changed 4,264,212 predicted frames to 4,264,221. The maximum
+absolute gain change for Balance 348 was 0.000063 and both held errors were
+unchanged to two decimal places. Keep the original measured gains locally.
+
+The CLI streamed the 16 sentences as 50.07 seconds of speech in 6.61 seconds
+including startup. Cold first output took 2.97 seconds. Warm median first
+chunk took 39.5 ms and warm real-time factor was .064. Peak decoder block
+error was 2.41 PCM units compared with full sentence decoding.

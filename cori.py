@@ -30,9 +30,10 @@ import torch
 FALLBACK = {"e": "ɛ", "aɪ": "aj", "aʊ": "aw", "eɪ": "ej", "ɔɪ": "ɔj",
             "əʊ": "əw", "ɔː": "ɒː", "uː": "ʉː", "u": "ʉ", "r": "ɹ", "g": "ɡ",
             "æ": "a", "ɑːɹ": "ɑː", "aː": "ɑː", "ɜːɹ": "ɜː"}
-# The UK alignment dictionary loses the final diphthong in these loans.
+# The UK alignment dictionary loses the final diphthong in these entries.
 # Match its specific entries so custom pronunciations still take precedence.
-LOANS = {
+DIPHTHONGS = {
+    "reply": (("ɹ", "ɛ", "p", "l", "i"), ("ɹ", "ɪ", "p", "l", "aj")),
     "cafe": (("k", "a", "f", "i"), ("k", "a", "f", "ej")),
     "cafes": (("k", "ɑ", "f", "ɛ", "s"), ("k", "a", "f", "ej", "z")),
     "ballet": (("b", "a", "l", "i"), ("b", "a", "l", "ej")),
@@ -89,8 +90,8 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             onset.append(0)
         phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
         word_index += 1
-        if clauses and token in LOANS and phones == LOANS[token][0]:
-            phones = LOANS[token][1]
+        if clauses and token in DIPHTHONGS and phones == DIPHTHONGS[token][0]:
+            phones = DIPHTHONGS[token][1]
         pronunciation = []
         for raw in phones:
             label = raw if raw in vocab else FALLBACK.get(raw, raw)
