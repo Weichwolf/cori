@@ -9,12 +9,14 @@ The text model learns Cori's reading from the four books. A
 correction](docs/neural-detail.md) separates side from said. Two
 [phrase models](docs/neural-melody.md) predict the pitch contour together.
 [Four learned gains](docs/neural-contour.md) adjust pitch movement at different
-time scales. A frozen neural vocoder
+time scales. A [BERT phrase model](docs/neural-semantics.md) supplies
+pauses inside unpunctuated clauses. A frozen neural vocoder
 converts its predicted spectrogram into a waveform. A small [pause decoder](docs/neural-air.md)
 trained on Cori supplies the sound between speech segments in long gaps.
 
 See the [neural lab, setup and experiment matrix](docs/control-lab.md).
-With a selected local model and UK dictionary, run
+With the selected local model, UK dictionary and
+[local BERT files](docs/neural-semantics.md#local-setup), run
 
 ```sh
 python cori.py --list

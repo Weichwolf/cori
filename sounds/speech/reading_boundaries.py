@@ -166,10 +166,14 @@ def predict(text, bundle):
         previous, offset = mark, offset+len(words)
     if not rows:
         return {}
-    data = [features(doc, *row[1:]) for doc, row in parse(rows)]
-    scores = probabilities(bundle, torch.from_numpy(np.concatenate(data)))
+    if "semantic" in bundle:
+        from reading_semantics import score
+        scores = score(rows, bundle)
+    else:
+        data = [features(doc, *row[1:]) for doc, row in parse(rows)]
+        scores = probabilities(bundle, torch.from_numpy(np.concatenate(data)))
     result = {}
-    for row, block in zip(rows, scores.split([len(x) for x in data]), strict=True):
+    for row, block in zip(rows, scores.split([len(row[1])-3 for row in rows]), strict=True):
         p = block[:, LEVELS.index(120)]
         i = int(p.argmax())
         if p[i] >= .5:

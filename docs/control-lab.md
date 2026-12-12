@@ -15,6 +15,8 @@ PATH for unfamiliar words. Keep model files and audio in ignored local/.
 For [context training](neural-context.md), install ufal.udpipe 1.4.0.1
 and place the English EWT tagger at
 local/cori-speech/hard20/english.udpipe. The CLI runs without that tagger.
+For Joint 8 training and playback, also install safetensors and prepare
+the [two BERT files](neural-semantics.md#local-setup) locally.
 Each training command creates a fresh output directory. Use a new name for reruns.
 
 The acoustic network learns only from Cori. The frozen
@@ -54,7 +56,8 @@ python tools/context_trials.py "$w/context" --listen
 python tools/vowel_trials.py "$w/side"
 python tools/form_trials.py "$w/side/selected/attention.pt" "$w/forms2"
 python tools/contour_trials.py "$w/forms2/learned/attention.pt" "$w/bands"
-cp "$w/bands/balance348/attention.pt" "$w/neural/neural.pt"
+python tools/semantic_trials.py "$w/bands/balance348/attention.pt" "$w/semantics"
+cp "$w/semantics/joint8/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -162,7 +165,8 @@ without a clear listening preference. The selected checkpoint adds a
 [pitch movement at four time scales](neural-contour.md).
 The [generator adaptation trials](neural-vocoder.md) tune the final HiFi-GAN layers and measure spectral movement.
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
-The [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.
+The selected reader adds [contextual pause prediction](neural-semantics.md).
+The earlier [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.
 The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.
 The [predicted duration runs](neural-predicted-clock.md) test separate phrase and vowel corrections.
