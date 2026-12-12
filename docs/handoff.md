@@ -198,3 +198,42 @@ mix and 7.84 ms per batch for CUDA interpolation with inputs resident
 timing also excludes transfer and pitch-step preparation. This is a
 single-note arithmetic check. Overlaps, mixed rates, loops, releases,
 controller changes and filter state still need validation in issue #4.
+
+### Inventory-only pitch-wheel search
+
+Run `python tools/probe_wheel.py` after the isolated Guide segmentation.
+The two- and four-worker runs produced byte-identical Guide output trees
+including word caches, audio, labels and the 409-row manifest
+(`3ec0fb53259bbdb61ea881227f6951a440e37056dba2eafa5e20fb171b2cb5f9`).
+Of those rows, 397 are training clips. Their duration increased by 1.680 s
+relative to the earlier inventory.
+
+A separate alignment probe removed illustration labels, replaced brackets
+and double hyphens with spaces, and used `realign_book.extend` on alphabetic
+inventory words. Stock UK alignment had 330 unknown phone intervals across
+397 training clips. The revised alignment had 14 across the same clips,
+including numerals and bracketed text. Retain the stock baseline for the
+full rebuild. The probe's boundaries for two readings of "matrimony" are
+recorded in chapter frames in the wheel test.
+
+The RTX 3060 searched 64 pitch trajectories per round for 14 rounds
+(seed 42), fitting the next independent Gaussian proposals to the best
+eight. The score uses RMS-normalized absolute log-power differences across
+48 mel bands and a mean absolute pitch-step penalty of 0.00012 per wheel
+unit. The waveform is from track 102. The optimization target is another
+training take from track 107. Replay all three saved SMFs through the CPU
+mixer and require every gated PCM frame to match the GPU. The local
+`wheel-probe/compare.wav` order is target, flat, free and limited.
+
+| Wheel | Diagnostic distance | Largest step |
+| --- | ---: | ---: |
+| Flat | 6.2047 dB | 0 cents |
+| Free | 5.9876 dB | 161.62 cents |
+| Limited | 6.0696 dB | 25 cents |
+
+On listening, the two searched versions retained much of the source
+inflection. Neither convincingly reproduced the target's emphasis. The
+smallest distance allowed a large jump. Compare smoother controls and
+joint timing and sample changes in subsequent experiments. These numbers
+measure a single fitted word using a diagnostic loss. They cannot establish
+text prediction quality or be compared to the frozen sentence medians.

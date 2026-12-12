@@ -33,6 +33,11 @@ def read_cases(folder, count):
 def render(source, coefficients, steps, times, switch):
     # One shared waveform and a separate MIDI pitch trajectory per row.
     phase = times.clamp(max=switch) * increment(0) + (times - switch).clamp(min=0) * steps
+    return interpolate(source, coefficients, phase)
+
+
+def interpolate(source, coefficients, phase):
+    """Read padded shared PCM at batched nonnegative Q15 phase positions."""
     index = phase >> PHASE_BITS
     row = (phase >> (PHASE_BITS - ROW_BITS)) & ((1 << ROW_BITS) - 1)
     inside = index < len(source) - TAPS + 1
