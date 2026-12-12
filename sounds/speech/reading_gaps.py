@@ -41,7 +41,7 @@ def boundaries(text):
         yield offset, mark, values
 
 
-def collect(root, contextual=False, sentence=False):
+def collect(root, contextual=False, sentence=False, annotate=None):
     records = []
     for clip in json.loads((root/"clips.json").read_bytes()):
         check(clip)
@@ -55,6 +55,8 @@ def collect(root, contextual=False, sentence=False):
             gap = round(1000*(aligned[i][0]-aligned[i-1][1]))
             if 0 <= gap <= 3500:
                 row = (clip["track"], mark, x, gap)
+                if annotate is not None:
+                    row += (annotate(clip["id"], aligned[i-1], aligned[i]),)
                 if sentence:
                     from reading_punctuation import sentence_pair
                     records.append((*row, sentence_pair(parts, j)))

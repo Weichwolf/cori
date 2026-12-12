@@ -31,7 +31,7 @@ def pairs(first, second, output, seed):
         raise ValueError("Mismatched prompts")
     output.mkdir()
     rng = random.Random(seed)
-    key = dict(seed=seed, models=[r["sha256"] for r in reports], first={})
+    key = dict(seed=seed, models=[r["sha256"] for r in reports], first={}, identical=[])
     for name in sorted(cases[0]):
         if not name.isidentifier():
             raise ValueError("Invalid case name")
@@ -39,6 +39,8 @@ def pairs(first, second, output, seed):
         x, y = [normalize(folders[i]/(name+".wav")) for i in (a, 1-a)]
         pair = np.concatenate([x, np.zeros(11025), y])
         pcm = np.rint(pair*(30000/np.abs(pair).max())).astype(np.int16)
+        if len(x) == len(y) and np.array_equal(pcm[:len(x)], pcm[-len(y):]):
+            key["identical"].append(name)
         wavfile.write(output/(name+".wav"), 22050, pcm)
         key["first"][name] = a
     (output/"key.json").write_text(json.dumps(key, indent=2))

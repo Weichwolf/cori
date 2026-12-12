@@ -1,0 +1,17 @@
+{
+  "purpose": "Printed pauses, short asides, corrections and narrative transitions.",
+  "cases": [
+    ["keys", "I found the keys, eventually, in the pocket of my raincoat."],
+    ["dash", "If the battery runs out, the doors will still open."],
+    ["light", "The light was on, but the room was empty."],
+    ["photo", "The woman in the photograph, my grandmother, had never seen the sea."],
+    ["cable", "No, I meant the other end of the cable."],
+    ["stairs", "Halfway up the stairs, she heard it again, a soft tapping sound."],
+    ["date", "On Monday, just before lunch, the first results came in."],
+    ["wind", "As the wind died away, the distant hum of traffic returned."],
+    ["coat", "Take your coat, will you?"],
+    ["delay", "At first, I thought the video had frozen."],
+    ["button", "When the number flashes on the screen, press the green button, then wait."],
+    ["note", "He read the note, folded it twice, and put it back in the envelope."]
+  ]
+}
