@@ -45,7 +45,7 @@ def features(words,phones,lengths,hz,stress):
     return rows
 
 
-def observe(batch):
+def observe(batch,*,register_features=None):
     from speech import Voice,read_voice,read_lexicon
     from build_bank import read_tier,load_pcm
     corpus,directory,clips = batch
@@ -55,7 +55,8 @@ def observe(batch):
     cache,rows = {},[]
 
     def record(words,mark,labels,ranges,lengths,targets):
-        for k,x in features(ranges,labels,lengths,[hz for _,hz in targets],voice.expression.stress):
+        extract = register_features or features
+        for k,x in extract(ranges,labels,lengths,[hz for _,hz in targets],voice.expression.stress):
             plan.append((labels[k],x))
 
     for clip in clips:
@@ -77,7 +78,10 @@ def observe(batch):
             for offset in range(n):
                 a,b,_ = vowels[j+offset]
                 p = pitches[j+offset]
-                if b-a>=.045 and np.all(np.abs(np.diff(p))<350):
+                if register_features:
+                    if b-a>=.035 and abs(p[1])<800:
+                        rows.append((clip["track"],plan[i+offset][1],p[1]))
+                elif b-a>=.045 and np.all(np.abs(np.diff(p))<350):
                     rows.append((clip["track"],plan[i+offset][1],p[2]-p[0],p[1]-(p[0]+p[2])/2))
     return rows
 

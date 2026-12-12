@@ -84,6 +84,10 @@ def audit_bank(directory, data, forbidden):
         tracks = model["phrase_register"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
             raise ValueError("Missing or reserved phrase register tracks")
+    if "vowel_register" in model:
+        tracks = model["vowel_register"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved vowel register tracks")
     if "vowel_direction" in model:
         tracks = model["vowel_direction"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:

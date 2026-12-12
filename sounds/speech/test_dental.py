@@ -47,6 +47,17 @@ class DentalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             select("the",float("nan"))
 
+    def test_combined_duration_and_dental_costs(self):
+        edges = {}
+        for i,pair in enumerate(("#d","də","ə#")):
+            edges[tuple(pair)] = [dict(phones=list(pair),key=i,velocity=100,
+                    start=0,stop=3000,pitch_start=210,pitch_end=210,
+                    dentals=[(pair.index("d"),True)] if "d" in pair else [])]
+        with patch("speech.cost",return_value=0.):
+            path = choose_phrase("#də#",edges,[210]*4,[3000]*4,[(1,2,"the")],
+                                 dental_cost=8.,span_weight=1.)
+        self.assertEqual(len(path),3)
+
     def test_missing_transitions(self):
         row = dict(track=1,id="source",offset_seconds=0,anchor_coverage=1.)
         def tier(path,name):

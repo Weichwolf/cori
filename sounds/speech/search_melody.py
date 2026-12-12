@@ -26,8 +26,13 @@ HIGH = np.array([1.8,1.,170.,60.,1.75])
 WIDTH = np.array([.6,.35,60.,25.,.35])
 
 
-def settings(p):
-    return dict(register_lift=p[:4],glide_gain=p[4])
+def settings(p,model=None):
+    result = dict(register_lift=p[:4],glide_gain=p[4])
+    if len(p)==7:
+        result["vowel_register"] = dict(model["vowel_register"],gain=p[5],limit=p[6])
+    elif len(p)!=5:
+        raise ValueError("Expected five or seven register controls")
+    return result
 
 
 def initialize(source,folder):
@@ -39,7 +44,7 @@ def initialize(source,folder):
 
 def compile_trial(trial):
     text,params = trial
-    voice.expression.model.update(settings(params))
+    voice.expression.model.update(settings(params,voice.expression.model))
     score = compile_voice(text,voice,directory)
     to_midi(score,midi)
     return performance(midi,voice.bank,PRELUDE)
@@ -81,7 +86,7 @@ def prepare(row,folder,bank,windows):
     return row["text"],score,syn,contour(pcm,ref)[0],spectrum
 
 
-def train(source,folder,seed,iterations,size,jobs):
+def train(source,folder,seed,iterations,size,jobs,*,vowels=False):
     import torch
     from gpu_synth import Oscillator
     if size<6 or jobs<1 or iterations<1:
@@ -116,13 +121,20 @@ def train(source,folder,seed,iterations,size,jobs):
             return round(float(tone+30*mel),5),round(float(tone),5),round(float(mel),5)
 
         start = [0.,0.,0.,0.,bank["phrase_model"]["glide_gain"]]
-        best = start
         mean = np.array([.5,0.,45.,0.,1.])
-        width = WIDTH.copy()
+        low,high,initial = LOW,HIGH,WIDTH
+        if vowels:
+            if "vowel_register" not in bank["phrase_model"]:
+                raise ValueError("Vowel search requires a calibrated voice")
+            start.extend([0.,230.])
+            mean = np.r_[mean,1.5,270.]
+            low,high,initial = np.r_[LOW,0.,100.],np.r_[HIGH,3.,450.],np.r_[WIDTH,.9,95.]
+        best = start
+        width = initial.copy()
         history = []
         cache = {}
         for step in range(iterations):
-            samples = rng.normal(mean,width,(size-1,len(mean))).clip(LOW,HIGH).round(2)
+            samples = rng.normal(mean,width,(size-1,len(mean))).clip(low,high).round(2)
             candidates = [best]+samples.tolist()
             for p in candidates:
                 if tuple(p) not in cache:
@@ -132,7 +144,7 @@ def train(source,folder,seed,iterations,size,jobs):
             best = ranked[0]
             top = np.asarray(ranked[:1+size//4])
             mean = .25*mean+.75*top.mean(0)
-            width = np.maximum(.15*WIDTH,.25*width+.75*top.std(0))
+            width = np.maximum(.15*initial,.25*width+.75*top.std(0))
             history.append(best)
         validation = [(list(p),evaluate(list(p),valid_data))
                       for p in dict.fromkeys(map(tuple,[start,*history]))]
@@ -141,7 +153,7 @@ def train(source,folder,seed,iterations,size,jobs):
                 training=[(list(p),v) for p,v in cache.items()],validation=validation,
                 tracks=sorted({r["track"] for r in train_rows+valid_rows}),
                 train=[r["id"] for r in train_rows],valid=[r["id"] for r in valid_rows],
-                settings=settings(winner))
+                settings=settings(winner,bank["phrase_model"]))
 
 
 if __name__=="__main__":
@@ -152,8 +164,9 @@ if __name__=="__main__":
     cli.add_argument("--iterations",type=int,default=5)
     cli.add_argument("--size",type=int,default=10)
     cli.add_argument("--jobs",type=int,default=5)
+    cli.add_argument("--vowels",action="store_true")
     args = cli.parse_args()
-    result = train(args.bank,args.folder,args.seed,args.iterations,args.size,args.jobs)
+    result = train(args.bank,args.folder,args.seed,args.iterations,args.size,args.jobs,vowels=args.vowels)
     print(result["validation"])
     with args.output.open("x") as f:
         json.dump(result,f,indent=2,allow_nan=False)

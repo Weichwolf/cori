@@ -505,6 +505,10 @@ class Expression:
                                     self.model.get("context_pitch"),self.model.get("long_slope",0.),
                                     self.model.get("slope_onset_ms",85),direction,
                                     self.model.get("direction_blend",1.))
+        if register := self.model.get("vowel_register"):
+            from vowel_register import adjust
+            goal = adjust(register,words,phones,planned if planned is not None else durations,
+                          goal,self.stress)
         for unit,fallback in sequence:
             if fallback:
                 if unit["phones"][0] == SILENCE:

@@ -266,7 +266,7 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
     if not math.isfinite(dental_release) or dental_release<0:
         raise ValueError("Expected a nonnegative dental release weight")
     if dental_cost:
-        from dental import penalty,targets_for,release_positions
+        from dental import penalty as dental_penalty,targets_for,release_positions
         releases = release_positions(phones,words) if dental_release else ()
         dental = targets_for(phones,words)
     if not math.isfinite(lateral_cost) or lateral_cost<0:
@@ -328,7 +328,7 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
                 penalties = [0.]*len(options)
             for option,(_,units,fallback) in enumerate(options):
                 if not fallback and units[0].get("dentals"):
-                    penalties[option] += dental_cost*penalty(units[0],dental,index,releases,dental_release)
+                    penalties[option] += dental_cost*dental_penalty(units[0],dental,index,releases,dental_release)
         for rank,path,elapsed in choices[index].values():
             previous = path[-1][0] if path else None
             if repeat_cost:
