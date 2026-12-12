@@ -13,7 +13,7 @@ from corpus_split import EXCLUDED
 from speech import Voice, read_lexicon, read_voice
 
 
-def requests(directory, clips):
+def requests(directory, clips, all_notes=False):
     bank = read_voice(directory)
     voice = Voice(bank,read_lexicon(directory/"pronunciation.dict"))
     known = voice.lexicon.keys() | bank["observed_pronunciations"].keys()
@@ -24,6 +24,10 @@ def requests(directory, clips):
         if not set(WORD.findall(chunks(text)))<=known:
             continue
         events = voice.plan(text)["events"]
+        if all_notes:
+            notes = [(e["file"],e.get("pitch_targets",[])) for e in events]
+            results.append(dict(track=clip["track"],id=clip["id"],notes=notes))
+            continue
         rows = []
         for left, middle, right in zip(events,events[1:],events[2:]):
             if middle["file"] not in names:
@@ -38,14 +42,14 @@ def requests(directory, clips):
     return results
 
 
-def collect(corpus, directory, jobs):
+def collect(corpus, directory, jobs, *, all_notes=False):
     audit_bank(directory,read_voice(directory),EXCLUDED)
     clips = json.loads((corpus/"clips.json").read_bytes())
     if not clips or any(c["role"]!="inventory" or c["track"] in EXCLUDED for c in clips):
         raise ValueError("Expected isolated inventory")
     clips = [c for c in clips if c["track"]<100]
     with ProcessPoolExecutor(max_workers=jobs) as pool:
-        work = [pool.submit(requests,directory,clips[i::jobs]) for i in range(jobs)]
+        work = [pool.submit(requests,directory,clips[i::jobs],all_notes) for i in range(jobs)]
         rows = [r for future in work for r in future.result()]
     return sorted(rows,key=lambda r:r["id"])
 

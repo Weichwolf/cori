@@ -80,6 +80,10 @@ def audit_bank(directory, data, forbidden):
         tracks = model["bend_filter"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
             raise ValueError("Missing or reserved bend filter tracks")
+    if "final_hold" in model:
+        tracks = model["final_hold"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved final vowel tracks")
     if "wheel_residual" in model:
         tracks = model["wheel_residual"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:

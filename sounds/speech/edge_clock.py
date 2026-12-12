@@ -42,7 +42,7 @@ def registers(context, centre):
     return result
 
 
-def retime(unit, pcm, depth, centre, full=False, targets=None):
+def retime(unit, pcm, depth, centre, full=False, targets=None, *, selective=False):
     if (unit.get("loop") and not full) or unit.get("inhale"):
         return unit,pcm
     rate = unit.get("storage_rate",RATE)
@@ -50,13 +50,16 @@ def retime(unit, pcm, depth, centre, full=False, targets=None):
     anchors = np.array(anchors_for(unit))
     positions = np.arange(len(pcm))*scale
     correction = np.zeros(len(pcm))
+    tolerance = 0 if selective else (12 if full else 35)
     for i,key in [(0,"pitch_start"),(-1,"pitch_end")]:
         pitch = unit[key]
         if not 145<pitch<305 or join_weight(unit["phones"][i])<=1:
             continue
+        if selective and (not targets or (unit["file"],i) not in targets):
+            continue
         goal = targets.get((unit["file"],i),centre) if targets else centre
         cents = 1200*np.log2(pitch/goal)
-        error = np.sign(cents)*np.clip(abs(cents)-(12 if full else 35),0,400 if full else 235)
+        error = np.sign(cents)*np.clip(abs(cents)-tolerance,0,400 if full else 235)
         width = min(.045*RATE,(anchors[-1]-anchors[0])*.5)
         fade = np.clip((abs(positions-anchors[i])/width-.28)/.72,0,1)
         correction += depth*error*(.5+.5*np.cos(np.pi*fade))
@@ -91,17 +94,17 @@ def retime(unit, pcm, depth, centre, full=False, targets=None):
     return new,result
 
 
-def build(source,output,depth,centre,full=False,context=None):
+def build(source,output,depth,centre,full=False,context=None,*,edge_targets=None):
     audit_bank(source,read_voice(source),EXCLUDED)
     if not 0<depth<=1 or not 180<=centre<=250:
         raise ValueError("Invalid clock limits")
     bank = json.loads((source/"bank.json").read_bytes())
-    targets = registers(json.loads(context.read_bytes()),centre) if context else None
+    targets = registers(json.loads(context.read_bytes()),centre) if context else edge_targets
     entries = []
     changed = 0
     for u in bank["units"]:
         x = np.asarray(pcm_file(source,u["file"],raw=True),dtype="<i2")
-        entry = retime(u,x,depth,centre,full,targets)
+        entry = retime(u,x,depth,centre,full,targets,selective=edge_targets is not None)
         changed += entry[0] is not u
         entries.append(entry)
     print(changed,"retimed")

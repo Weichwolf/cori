@@ -1084,9 +1084,10 @@ def stream_midi(voice, directory):
             for unit in choices:
                 voice.expression.flank(unit,True)
                 voice.expression.flank(unit,False)
-        # The reversal optimizer needs the initial pitch estimate on its
-        # first block. Cache the per-unit analysis before accepting text.
-        if voice.expression.model.get("wheel_residual",{}).get("steady"):
+        # Cache per-unit pitch estimates before accepting the first block
+        # for configurations with little remaining delivery headroom.
+        if (voice.expression.model.get("wheel_residual",{}).get("steady")
+                or voice.expression.model.get("final_hold")):
             for file in voice.expression.units:
                 voice.expression.contour(file)
         if filter_model := voice.expression.model.get("bend_filter"):

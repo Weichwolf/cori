@@ -352,6 +352,10 @@ class Expression:
             # At a phrase ending, favor a locally short vowel over a cheaper
             # insertion into a vowel that already meets its duration target.
             weight = self.model.get("final_vowel_weight",0.) if last==len(phones)-2 else 0.
+            tail = self.model.get("final_hold") if multisyllabic and last==len(phones)-2 else None
+            if tail:
+                from final_hold import bonus
+                last_vowel = max(i for i in range(start,last+1) if phones[i][0] in VOWELS)
             best = 6
             winner = None
             for i in range(start,last+1):
@@ -384,6 +388,9 @@ class Expression:
                     # threshold independent of the requested vocal register.
                     if goals is not None:
                         cost += self.sustain_penalty(unit,goals[i])
+                    if tail and i==last_vowel:
+                        added = self.local_gate(unit,deficit,missing,True,final=True)
+                        cost -= bonus(tail,phones[i],measured[i],self.residual_gate(unit,added,deficit))
                     if winner is None or cost < best:
                         best, winner = cost, (j,unit,missing)
             if winner:
