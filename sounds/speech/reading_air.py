@@ -67,7 +67,12 @@ def texture(net, text, x, mel):
     seed = int.from_bytes(hashlib.blake2b(text.encode(), digest_size=8).digest(), "little")
     noise = torch.randn(*mel.shape[:2], net.air.wave.in_channels,
                         generator=torch.Generator().manual_seed(seed))
-    return net.air(mel.clamp(-11.51, -4), noise.to(mel.device)), envelope(x.to(mel.device), mel)
+    x = x.to(mel.device)
+    source = mel
+    if hasattr(net, "inhale"):
+        from reading_inhale import condition
+        source = condition(net.inhale, x, mel, net.inhale_mix)
+    return net.air(source.clamp(-11.51, -4), noise.to(mel.device)), envelope(x, mel)
 
 
 def blend(audio, layer, offset=0):

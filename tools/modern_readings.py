@@ -61,11 +61,15 @@ if __name__ == "__main__":
     cli.add_argument("engines", choices=CHOICES, nargs="+")
     cli.add_argument("--dictionary", type=Path, default=WORK/"hard20/pronunciation.dict")
     cli.add_argument("--models", type=Path)
+    cli.add_argument("--prompts", type=Path, default=ROOT/"protocol/modern-english.json")
     cli.add_argument("--corpus", type=Path, default=WORK/"four-books/clips.json")
     args = cli.parse_args()
     torch.set_num_threads(1)
     os.environ["PATH"] = str(ROOT/"local/bin")+os.pathsep+os.environ.get("PATH", "")
-    cases = json.loads((ROOT/"protocol/modern-english.json").read_bytes())["cases"]
+    cases = json.loads(args.prompts.read_bytes())["cases"]
+    keys = [key for key, text in cases]
+    if not keys or len(keys) != len(set(keys)) or not all(k.isidentifier() for k in keys):
+        cli.error("Expected distinct prompt identifiers")
     novel(cases, args.corpus)
     lexicon = read_lexicon(args.dictionary)
     for kind in args.engines:

@@ -1,6 +1,7 @@
 # Neural decoding of sustained pauses
 
-The default is [Diction](neural-phrase.md) with the seed 322 pause decoder.
+Air combines [Diction](neural-phrase.md) with the seed 322 pause decoder.
+The [current default](neural-inhale.md) extends this model.
 The words, frame counts and predicted spectrogram are unchanged. This stage
 addresses pitched noise during an existing pause. Predicting where Cori
 inhales remains open.

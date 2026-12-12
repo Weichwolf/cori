@@ -39,7 +39,9 @@ mkdir -p "$w/neural"
 python "$s/reading_gaps.py" "$w/four-books" "$w/contour/attention.pt" "$w/gap-comma" --seed 321
 python "$s/reading_pronunciation.py" "$w" "$w/gap-comma/attention.pt" "$w/diction"
 python "$s/reading_air.py" "$w" "$w/diction/attention.pt"
-cp "$w/air322/attention.pt" "$w/neural/neural.pt"
+python "$s/reading_inhale.py" "$w" "$w/air322/attention.pt"
+python "$s/reading_pronunciation.py" "$w" "$w/long322/attention.pt" "$w/air-glides" --glides
+cp "$w/air-glides/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -137,7 +139,8 @@ See [word-level results and pause selection](neural-timing.md) and
 [phrase context and pronunciation](neural-phrase.md) for the current
 CLI checkpoint and remaining acoustic deficits. See [separate timing and
 unprinted pauses](neural-breaks.md) for the next two comparisons. The current
-default adds [neural pause decoding](neural-air.md) to Diction.
+default adds [neural pause decoding](neural-air.md), [breathing and restored
+glides](neural-inhale.md) to Diction.
 
 ## Earlier screening runs
 

@@ -130,6 +130,36 @@ class Synthesis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(state(acoustic), dict(config, vocab={"a":1}))
 
+    def test_glide_variants(self):
+        from reading_pronunciation import restore_glides
+        from labial import Pronunciations
+        lex = Pronunciations()
+        lex.update(square=("s", "k", "ɛː"), quick=("k", "w", "ɪ", "k"),
+                   squirrel=("s", "k", "ɪ", "ə", "l"))
+        lex.rounded.update(square=(1,), quick=(0,), squirrel=(1,))
+        variants = {}
+        restore_glides(lex, variants)
+        self.assertEqual(variants["square"], ("s", "k", "w", "ɛː"))
+        self.assertNotIn("quick", variants)
+        self.assertEqual(variants["squirrel"], ("s", "k", "w", "ɪ", "ɹ", "ə", "l"))
+
+    def test_inhale(self):
+        import torch
+        from reading_inhale import Inhale, condition, WIDTH
+        with torch.random.fork_rng(devices=[]):
+            model = Inhale()
+            x = torch.zeros(1, 4, WIDTH+12)
+            x[..., 2] = torch.tensor([2, 1, 1, 1])
+            x[..., -2] = (torch.tensor([90., 40., 65., 90.])/7).log()
+            mel = torch.full((1, 4, 80), -10.)
+            median, upper = model(x)
+            self.assertTrue((upper >= median).all())
+            source = condition(model, x, mel, "long")
+            torch.testing.assert_close(source[:, :2], mel[:, :2])
+            expected = torch.lerp(median, upper, .6)
+            torch.testing.assert_close(source[:, 2], (mel[:, 2]+expected[:, 2])/2)
+            torch.testing.assert_close(source[:, 3], expected[:, 3])
+
     def test_reading_pronunciation(self):
         from collections import Counter
         from reading_pronunciation import recover

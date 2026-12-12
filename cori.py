@@ -112,6 +112,11 @@ def load_network(state):
         from reading_air import Air
         net.air = Air()
         net.air.load_state_dict(state["air"])
+    if reading and "inhale" in state:
+        from reading_inhale import Inhale
+        net.inhale = Inhale()
+        net.inhale.load_state_dict(state["inhale"])
+        net.inhale_mix = state["inhale_mix"]
     if reading and "timing" in state:
         from reading_net import PhoneTiming
         net.timing = PhoneTiming(len(vocab)+1, state["width"], state.get("stress", False))

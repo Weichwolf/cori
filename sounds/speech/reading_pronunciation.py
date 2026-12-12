@@ -51,10 +51,24 @@ def recover(word, original, variants):
     return phones if pos == len(original) else original
 
 
+def restore_glides(lex, changes):
+    """Realize dictionary labialization using the reader's supported /w/ phone."""
+    from labial import expand
+    for word in lex.rounded:
+        phones = changes.get(word, lex[word])
+        expanded = expand(word, phones, lex)
+        if expanded != phones:
+            changes[word] = expanded
+    # The singular dictionary entry drops intervocalic /r/ retained by the plural.
+    if changes.get("squirrel") == ("s", "k", "w", "ɪ", "ə", "l"):
+        changes["squirrel"] = ("s", "k", "w", "ɪ", "ɹ", "ə", "l")
+
+
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     for name in ("work", "checkpoint", "output"):
         parser.add_argument(name, type=Path)
+    parser.add_argument("--glides", action="store_true")
     args = parser.parse_args()
     state = torch.load(args.checkpoint, weights_only=True, map_location="cpu")
     lex = read_lexicon(args.work/"hard20/pronunciation.dict")
@@ -62,9 +76,17 @@ if __name__ == "__main__":
     for word, variants in counts(args.work).items():
         if word in lex:
             phones = recover(word, lex[word], variants)
+            if args.glides and word == "amiable":
+                # The dictionary gives both onsets equal weight.
+                preferred = ("ej",)+lex[word][1:]
+                if variants[preferred] >= max(6, variants.total()*2/3):
+                    phones = preferred
             if phones != lex[word] and set(phones) <= state["vocab"].keys():
                 changes[word] = phones
+    if args.glides:
+        restore_glides(lex, changes)
+        changes = {w:p for w,p in changes.items() if set(p) <= state["vocab"].keys()}
     state["pronunciations"] = changes
     args.output.mkdir()
     torch.save(state, args.output/"attention.pt")
-    print(len(changes), "variants", sorted(changes))
+    print(len(changes), "variants")
