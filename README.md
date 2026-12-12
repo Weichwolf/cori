@@ -10,12 +10,14 @@ correction](docs/neural-detail.md) separates side from said. Two
 [phrase models](docs/neural-melody.md) predict the pitch contour together.
 [Four learned gains](docs/neural-contour.md) adjust pitch movement at different
 time scales. A [BERT phrase model](docs/neural-semantics.md) supplies
-pauses inside unpunctuated clauses. A frozen neural vocoder
+pauses inside unpunctuated clauses. A [phone timing model](docs/neural-segments.md)
+uses word stress and sentence context to adjust the duration of each sound.
+A frozen neural vocoder
 converts its predicted spectrogram into a waveform. A small [pause decoder](docs/neural-air.md)
 trained on Cori supplies the sound between speech segments in long gaps.
 
 See the [neural lab, setup and experiment matrix](docs/control-lab.md).
-With the selected local model, UK dictionary and
+With the selected local model, UK dictionary, [stress file](docs/neural-segments.md#setup) and
 [local BERT files](docs/neural-semantics.md#local-setup), run
 
 ```sh

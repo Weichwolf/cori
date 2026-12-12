@@ -17,6 +17,7 @@ and place the English EWT tagger at
 local/cori-speech/hard20/english.udpipe. The CLI runs without that tagger.
 For Joint 8 training and playback, also install safetensors and prepare
 the [two BERT files](neural-semantics.md#local-setup) locally.
+The selected reader also requires the [stress dictionary](neural-segments.md#setup).
 Each training command creates a fresh output directory. Use a new name for reruns.
 
 The acoustic network learns only from Cori. The frozen
@@ -57,7 +58,9 @@ python tools/vowel_trials.py "$w/side"
 python tools/form_trials.py "$w/side/selected/attention.pt" "$w/forms2"
 python tools/contour_trials.py "$w/forms2/learned/attention.pt" "$w/bands"
 python tools/semantic_trials.py "$w/bands/balance348/attention.pt" "$w/semantics"
-cp "$w/semantics/joint8/attention.pt" "$w/neural/neural.pt"
+python tools/segment_trials.py "$w/semantics/joint8/attention.pt" "$w/seg-long" \
+    --modes wide --seeds 364 365 366 367 --epochs 40
+cp "$w/seg-long/diction/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -167,6 +170,7 @@ The [generator adaptation trials](neural-vocoder.md) tune the final HiFi-GAN lay
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
 The selected reader adds [contextual pause prediction](neural-semantics.md).
 The [word timing and pitch experiments](neural-prominence.md) compare contextual duration corrections.
+The CLI now uses [contextual phone durations](neural-segments.md) with Joint 8.
 The earlier [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.
 The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.

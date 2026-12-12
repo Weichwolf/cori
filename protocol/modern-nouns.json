@@ -1,0 +1,11 @@
+{
+  "purpose": "Fresh pronunciation contrasts between a noun and verb, and the dental onset of drew.",
+  "cases": [
+    ["mail", "A letter arrived in a large blue envelope."],
+    ["post", "I need two envelopes and a book of stamps."],
+    ["mist", "A thick mist enveloped the village."],
+    ["draw", "She drew a picture of her little brother."],
+    ["line", "The teacher drew a line across the board."],
+    ["drew", "Drew had left his coat on the bus."]
+  ]
+}

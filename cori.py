@@ -184,7 +184,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
-    positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") or "accent" in state else None
+    use_stress = state.get("stress") or "accent" in state or "segments" in state
+    positions = lexical_stress.load(WORK/"hard20/stress.dict") if use_stress else None
     breaks = {}
     if "boundaries" in state:
         from reading_boundaries import predict as predict_boundaries
@@ -223,6 +224,10 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         # Zero is the padding index and can induce voiced tails on sustained pauses.
         neighbors = features[:, :5]
         neighbors[neighbors == 0] = vocab[SILENCE]
+    if "segments" in state:
+        from reading_segments import adjust
+        counts = adjust(text, features, counts, vocab[SILENCE], state["segments"],
+                        state.get("segment_strength", 1.))
     if "prominence" in state:
         from reading_prominence import predict as predict_prominence
         counts, shift = predict_prominence(text, features, counts, vocab[SILENCE], state["prominence"])
