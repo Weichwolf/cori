@@ -41,7 +41,7 @@ def vocoder(device):
     return Vocoder(device)
 
 
-def pronounce(text, lexicon, vocab, clauses=False):
+def pronounce(text, lexicon, vocab, clauses=False, stress=None):
     text = TITLE_PERIOD.sub(r"\1", chunks(text)) if clauses else chunks(text)
     words = set(WORD.findall(text))
     if not words:
@@ -80,31 +80,48 @@ def pronounce(text, lexicon, vocab, clauses=False):
     if clauses:
         from control_clause import attach
         inputs = np.column_stack([inputs, attach(text, onset)])
+    if stress is not None:
+        from control_clause import stress_features
+        words = WORD.findall(text)
+        inputs = np.column_stack([inputs, stress_features(words, labels, onset, stress)])
     return inputs, pauses
 
 
 @torch.inference_mode()
-def predict(text, lexicon, state):
+def predict(text, lexicon, state, *, pitch_trace=None):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     reading = state["kind"] == "reading"
     if reading:
         from reading_net import Reading
-        net = Reading(len(vocab)+1, state["width"], state["attention"], state.get("pitch_bins", False))
+        net = Reading(len(vocab)+1, state["width"], state["attention"], state.get("pitch_bins", False), state.get("stress", False))
     else:
         net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
     net.load_state_dict(state["net"])
     net.eval()
-    features, pauses = pronounce(text, lexicon, vocab, clauses)
+    import lexical_stress
+    positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") else None
+    features, pauses = pronounce(text, lexicon, vocab, clauses, positions)
     _, dur = net.phones(torch.tensor(features, dtype=torch.float32))
     counts = (7*dur.exp()).round().long().clamp(3, 25).numpy()
     for i, length in pauses.items():
         counts[i] = length if not clauses or i in (0, len(counts)-1) else int((7*dur[i].exp()).round().clamp(4, 100))
+    if "gaps" in state:
+        from reading_gaps import durations, MARKS
+        from vocoder import RATE, STEP
+        internal = [i for i in pauses if i not in (0, len(counts)-1)]
+        gaps = durations(text, state["gaps"], state.get("gap_marks", MARKS))
+        for i, ms in zip(internal, gaps, strict=True):
+            if ms is not None:
+                counts[i] = round(ms*RATE/(1000*STEP))
     x = torch.from_numpy(expand(features, counts))[None]
     if reading:
         device = "cuda" if torch.cuda.is_available() else "cpu"
         valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
-        mel = net.to(device)(x.to(device), valid)[0]
+        mel, _, pitch, voice, _ = net.to(device)(x.to(device), valid)
+        if pitch_trace is not None:
+            pitch_trace.update(hz=(194*(pitch[0]/5).exp()).cpu().numpy(),
+                               voiced=voice[0].sigmoid().cpu().numpy())
         return vocoder(device)(mel).cpu()
     return net(x)[0]
 

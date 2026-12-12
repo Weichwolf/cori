@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cori import WORK, predict, read_lexicon
 from control_synth import write_pcm
-from vocoder import RATE
+from vocoder import RATE, STEP
 
 
 def describe(path):
@@ -30,6 +30,21 @@ def describe(path):
     cents = 1200*np.log2(voiced/194)
     return np.array([len(x)/rate, len(voiced)/len(pitch), np.median(voiced),
                      np.std(cents), np.percentile(cents, 90)-np.percentile(cents, 10)])
+
+
+def transfer(wave, hz, voiced):
+    """Compare predicted and rendered pitch at the same clock, without original audio."""
+    track = parselmouth.Sound(wave.astype(float), RATE).to_pitch(.01, 85, 420)
+    indices = np.rint(track.xs()*RATE/STEP).astype(int).clip(0, len(hz)-1)
+    f0 = track.selected_array["frequency"]
+    shared = (f0 > 0) & (voiced[indices] > .5)
+    if shared.sum() < 2:
+        raise ValueError("Insufficient common voiced frames")
+    a = 1200*np.log2(hz[indices[shared]]/194)
+    b = 1200*np.log2(f0[shared]/194)
+    return [float(np.ptp(np.percentile(v, [10, 90]))) for v in (a, b)]+[
+        float(np.corrcoef(a, b)[0, 1]) if a.std() and b.std() else 0.,
+        float(np.median(abs(a-b))), float(shared.mean())]
 
 
 def compare(root, output, cases):
@@ -68,9 +83,15 @@ if __name__ == "__main__":
         cli.error("Missing chapter-six texts")
     args.output.mkdir()
     cases = []
+    traces = {}
     for path in texts:
         name = path.name.split("--")[0]
         cases.append(name)
-        y = predict(path.read_text(), lexicon, state)[0].numpy()
+        trace = {}
+        y = predict(path.read_text(), lexicon, state, pitch_trace=trace)[0].numpy()
+        traces[name] = transfer(y, **trace)
         write_pcm(y, args.output/(name+".wav"), RATE)
+    print("predicted/rendered P90-P10, correlation, error cents, shared fraction",
+          np.median(list(traces.values()), axis=0).round(3))
+    (args.output/"transfer.json").write_text(json.dumps(traces))
     compare(args.texts, args.output, cases)

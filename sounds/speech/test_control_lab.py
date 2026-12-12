@@ -27,6 +27,13 @@ class LabData(unittest.TestCase):
         with self.assertRaises(ValueError):
             attach("Why now?", [0, 1, 0])
 
+    def test_stress(self):
+        from control_clause import stress_features
+        x = stress_features(["return"], ["#", "ɹ", "ɪ", "t", "ɜː", "n", "#"],
+                            [0, 1, 0, 0, 0, 0, 0], {("return", 2): 1})
+        np.testing.assert_array_equal(np.flatnonzero(x[:, 8]), [4])
+        self.assertFalse(x[[0, -1]].any())
+
     def test_preview(self):
         self.assertIsNone(preview_words("one two three four can'", 5, False))
         self.assertEqual(preview_words("one two three four can't ", 5, False)[-1], "can't")
@@ -87,6 +94,31 @@ class Synthesis(unittest.TestCase):
                 self.assertTrue(torch.allclose(y[1, :14], model(x[1:, :14], mask[1:, :14])[0][0],
                                                atol=1e-5))
             self.assertEqual(spectrum(torch.zeros(2048)).shape, (9, 80))
+
+    def test_gap_boundary(self):
+        import torch
+        from reading_gaps import BINS, boundaries, median
+        markers = list(boundaries("Dr. Jones, are you sure?! I am."))
+        self.assertEqual([(i, m) for i, m, _ in markers], [(2, ","), (5, "?")])
+        distribution = torch.eye(BINS)
+        self.assertEqual(median(distribution)[0], 0)
+        self.assertEqual(median(distribution)[5], 250)
+        self.assertFalse(list(boundaries("Yes.")))
+        from reading_gaps import durations, network
+        model = network(len(markers[0][2])).state_dict()
+        result = durations("Dr. Jones, are you sure?! I am.", model, ",")
+        self.assertEqual(len(result), 2)
+        self.assertGreaterEqual(result[0], 0)
+        self.assertIsNone(result[1])
+
+    def test_movement(self):
+        import torch
+        from reading_net import movement
+        x = torch.arange(16).float()[None]
+        voiced = torch.ones_like(x)
+        self.assertEqual(movement(x+3, x, voiced), 0)
+        self.assertGreater(movement(x*2, x, voiced), 0)
+        self.assertEqual(movement(x*2, x, voiced*0), 0)
 
     def test_wave_head(self):
         import torch

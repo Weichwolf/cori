@@ -36,7 +36,8 @@ done
 python "$s/reading_net.py" "$w" "$w/binned" --steps 3500 --arch attention --pitch-bins
 python "$s/reading_net.py" "$w" "$w/contour" --seed 321 --steps 3000 --arch attention --pitch-bins --contour --warm "$w/binned/attention.pt"
 mkdir -p "$w/neural"
-cp "$w/contour/attention.pt" "$w/neural/neural.pt"
+python "$s/reading_gaps.py" "$w/four-books" "$w/contour/attention.pt" "$w/gap-comma" --seed 321
+cp "$w/gap-comma/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -129,6 +130,9 @@ generated voice runs through. On new texts, the phone question needs a clearer
 intonation change. “Not the whole meeting” lacks contrast. No listening
 qualification yet. The CLI is batch inference. Streaming, full alignment
 metrics, blind listening and fresh prose outside development remain open.
+
+See [word-level results and pause selection](neural-timing.md) for the current
+CLI checkpoint and the remaining acoustic deficits.
 
 ## Earlier screening runs
 

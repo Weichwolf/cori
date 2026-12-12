@@ -30,7 +30,7 @@ class Batches:
         return torch.where(clock < length[:, None], start[:, None]+clock, -1)
 
 
-def load(folder, units, device, validation, mels=None):
+def load(folder, units, device, validation, mels=None, stress=None):
     from control_net import context, expand
     vocab = {SILENCE: 1}
     records = json.loads(units.read_bytes())
@@ -62,6 +62,10 @@ def load(folder, units, device, validation, mels=None):
             if ids[0] != 0 or ids[-1]+1 != len(words):
                 raise ValueError("Invalid word alignment")
             features = np.column_stack([phones[i:j], word_features(words, mark, prev)[ids]])
+            if stress is not None:
+                from control_clause import stress_features
+                extra = stress_features(words, labels[i:j], onset[i:j], stress)
+                features = np.column_stack([features, extra])
             if mels is None:
                 selected = slice(a, b)
                 audio.append(waveform[a*HOP:b*HOP].astype(np.float16))

@@ -15,6 +15,9 @@ python cori.py neural "The sea was quiet."
 python cori.py neural "Did it open on your phone?" -o local/phone.wav
 ```
 
+See the [aligned neural speech results](docs/neural-timing.md) for pitch, word
+durations and listening comparisons.
+
 ## Earlier research
 
 See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),

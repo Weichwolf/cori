@@ -11,7 +11,7 @@ from torch import nn
 import torch.nn.functional as F
 
 from clause_batches import load
-from control_clause import WIDTH
+from control_clause import WIDTH, STRESS_WIDTH
 from control_net import VALID
 
 
@@ -28,10 +28,11 @@ class Residual(nn.Module):
 
 
 class Reading(nn.Module):
-    def __init__(self, size, width=192, attention=True, pitch_bins=False):
+    def __init__(self, size, width=192, attention=True, pitch_bins=False, stress=False):
         super().__init__()
+        self.features = WIDTH+(STRESS_WIDTH if stress else 0)
         self.embed = nn.Embedding(size, 32)
-        self.encode = nn.Sequential(nn.Linear(165+WIDTH, width), nn.SiLU(),
+        self.encode = nn.Sequential(nn.Linear(165+self.features, width), nn.SiLU(),
                                     nn.Linear(width, width), nn.LayerNorm(width))
         self.duration = nn.Sequential(nn.Linear(width, width), nn.SiLU(), nn.Linear(width, 1))
         self.clock = nn.Linear(2, width)
@@ -45,7 +46,7 @@ class Reading(nn.Module):
 
     def phones(self, x):
         phones = self.embed(x[..., :5].long()).flatten(-2)
-        h = self.encode(torch.cat((phones, x[..., 5:10+WIDTH]), -1))
+        h = self.encode(torch.cat((phones, x[..., 5:10+self.features]), -1))
         return h, self.duration(h).squeeze(-1)
 
     def forward(self, x, valid, teacher=None):
@@ -75,7 +76,20 @@ class Reading(nn.Module):
         return self.mel(h).float()*2-6, duration.float(), pitch, voice, energy
 
 
-def loss(net, inputs, targets, ids, contour=False):
+def movement(pitch, target, voiced):
+    """Compare local melodic intervals within voiced regions at multiple scales."""
+    error = pitch-target
+    terms = []
+    for lag in (4, 12, 32, 64):
+        if lag >= error.size(1):
+            continue
+        pair = voiced[:, lag:]*voiced[:, :-lag]
+        delta = error[:, lag:]-error[:, :-lag]
+        terms.append((delta.abs()*pair).sum()/pair.sum().clamp_min(1))
+    return sum(terms)/max(1, len(terms))
+
+
+def loss(net, inputs, targets, ids, contour=False, intervals=False):
     valid = ids >= 0
     rows = inputs[ids].float().masked_fill(~valid[..., None], 0)
     target = targets[ids].float()
@@ -101,6 +115,8 @@ def loss(net, inputs, targets, ids, contour=False):
             centre = (z*voiced).sum(1)/count
             return ((((z-centre[:, None]).square()*voiced).sum(1)/count)+1e-4).sqrt()
         pitch_loss = pitch_loss+.45*(spread(pitch)-spread(tone)).abs().mean()
+    if intervals:
+        pitch_loss = pitch_loss+movement(pitch, tone, voiced)
     delta = mel-target
     detail = mean(delta.diff(dim=1).abs().mean(2), valid[:, 1:])
     return torch.stack([mean(delta.abs().mean(2)), detail, timing,
@@ -109,14 +125,17 @@ def loss(net, inputs, targets, ids, contour=False):
                         mean((energy-power).abs())])
 
 
-def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=False, contour=False):
+def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=False, contour=False, stress=False, intervals=False):
     vocab, x, mel, train_set, val_set = data
     torch.manual_seed(seed)
-    net = Reading(len(vocab)+1, width, attention, pitch_bins).cuda()
+    net = Reading(len(vocab)+1, width, attention, pitch_bins, stress).cuda()
     if warm:
         initial = torch.load(warm, weights_only=True, map_location="cuda")
         if initial["vocab"] != vocab or initial["attention"] != attention:
             raise ValueError("Vocabulary mismatch")
+        if stress and not initial.get("stress"):
+            # Preserve every old prediction at the start of the paired comparison.
+            initial["net"]["encode.0.weight"] = F.pad(initial["net"]["encode.0.weight"], (0, STRESS_WIDTH))
         net.load_state_dict(initial["net"])
     opt = torch.optim.AdamW(net.parameters(), lr=.0003 if warm else .001, fused=True)
     weights = torch.tensor([1., .35, .6, .2, .15, .25], device="cuda")
@@ -132,7 +151,7 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
     start = time.monotonic()
     for step in range(1, steps+1):
         opt.zero_grad(set_to_none=True)
-        costs = loss(net, x, mel, train_set.sample(4096, rng), contour)
+        costs = loss(net, x, mel, train_set.sample(4096, rng), contour, intervals)
         (costs @ weights).backward()
         nn.utils.clip_grad_norm_(net.parameters(), 1.)
         opt.step()
@@ -150,7 +169,7 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
                 temp = output.with_suffix(".tmp")
                 torch.save(dict(kind="reading", net=net.state_dict(), vocab=vocab,
                                 width=width, attention=attention, seed=seed, step=step, pitch_bins=pitch_bins,
-                                validation=score.tolist(), contour=contour, clauses=True), temp)
+                                validation=score.tolist(), intervals=intervals, contour=contour, clauses=True, stress=stress), temp)
                 temp.replace(output)
             print(output.stem, step, np.round(score.tolist(), 4), round(time.monotonic()-start, 2),
                   "s", round(torch.cuda.max_memory_allocated()/2**20), "MiB", flush=True)
@@ -163,7 +182,9 @@ if __name__ == "__main__":
     cli.add_argument("--width", type=int, default=192)
     cli.add_argument("--steps", type=int, default=1500)
     cli.add_argument("--seed", type=int, default=320)
+    cli.add_argument("--intervals", action="store_true")
     cli.add_argument("--contour", action="store_true")
+    cli.add_argument("--stress", type=Path)
     cli.add_argument("--pitch-bins", action="store_true")
     cli.add_argument("--warm", type=Path)
     cli.add_argument("--arch", choices=["both", "attention", "local"], default="both")
@@ -173,8 +194,10 @@ if __name__ == "__main__":
     args.output.mkdir()
     torch.set_float32_matmul_precision("high")
     w = args.work
-    data = load(w/"control-all", w/"clause-units.json", "cuda", VALID, w/"mel22")
+    import lexical_stress
+    positions = lexical_stress.load(args.stress) if args.stress else None
+    data = load(w/"control-all", w/"clause-units.json", "cuda", VALID, w/"mel22", positions)
     for arch in ("attention", "local"):
         if args.arch in (arch, "both"):
             train(data, args.output/(arch+".pt"), args.steps, args.width,
-                  arch == "attention", args.seed, args.warm, args.pitch_bins, args.contour)
+                  arch == "attention", args.seed, args.warm, args.pitch_bins, args.contour, bool(args.stress), args.intervals)

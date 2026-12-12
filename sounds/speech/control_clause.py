@@ -108,3 +108,30 @@ if __name__ == "__main__":
         cli.add_argument(name, type=Path)
     args = cli.parse_args()
     prepare(args.root, args.data, args.output)
+
+
+STRESS_WIDTH = 12
+
+
+def stress_features(words, labels, onset, positions):
+    """Mark unambiguous primary nuclei and phone position within a word."""
+    from bank import VOWELS
+    starts = np.flatnonzero(onset)
+    if len(starts) != len(words) or len(labels) != len(onset):
+        raise ValueError("Inconsistent phone and word boundaries")
+    result = np.zeros((len(labels), STRESS_WIDTH), dtype=np.float32)
+    for word, start, stop in zip(words, starts, [*starts[1:], len(labels)], strict=True):
+        while stop > start and labels[stop-1] == "#":
+            stop -= 1
+        vowels = [i for i in range(start, stop) if labels[i][0] in VOWELS]
+        if not vowels:
+            continue
+        primary = positions.get((word, len(vowels)))
+        anchor = vowels[primary] if primary is not None else -1
+        for i in range(start, stop):
+            result[i] = [i == start, i == stop-1, (i-start)/max(1, stop-start-1),
+                         i in vowels, i == vowels[0], i == vowels[-1],
+                         min(len(vowels), 4)/4, anchor >= 0, i == anchor,
+                         anchor >= 0 and i == anchor-1, anchor >= 0 and i == anchor+1,
+                         anchor >= 0 and i > anchor]
+    return result
