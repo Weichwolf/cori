@@ -110,6 +110,10 @@ def audit_bank(directory, data, forbidden):
             raise ValueError("Missing or reserved phrase form tracks")
     if model.get("comma_duration") and not model.get("comma_tracks"):
         raise ValueError("Missing comma duration training chapters")
+    if "stress_clock" in model:
+        tracks = model.get("stress_clock_tracks", [])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Invalid stress duration training chapters")
     if "phrase_net" in model:
         tracks = model["phrase_net"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:

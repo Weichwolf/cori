@@ -256,10 +256,12 @@ def span_cost(parts,elapsed,goals,word):
 
 
 def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, link_weight=0.,
-                  span_weight=0.,targets=None,join_cost=None):
+                  span_weight=0.,targets=None,join_cost=None,repeat_cost=0.):
     # The path keeps its last sample, since join cost depends on both sides.
     choices = [dict() for _ in phones]
     choices[0][None] = (0.0, [], 0.)
+    if not math.isfinite(repeat_cost) or repeat_cost < 0:
+        raise ValueError("Expected nonnegative repetition cost")
     if not math.isfinite(span_weight) or span_weight<0:
         raise ValueError("Expected nonnegative word duration weight")
     if span_weight:
@@ -305,9 +307,19 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
             fragments = [word_spans(units,index,end,targets,edges) for end,units,_ in options]
         for rank,path,elapsed in choices[index].values():
             previous = path[-1][0] if path else None
+            if repeat_cost:
+                recent = set()
+                age = 0
+                for past, _ in reversed(path):
+                    age += past["stop"]-past["start"]
+                    if age > .6*RATE:
+                        break
+                    recent.add(past["file"])
             for option,(end,units,fallback) in enumerate(options):
                 suggested = accumulated[end]-accumulated[index]
                 next_rank = rank + JOIN_COST + (1.7 if fallback else 0)
+                if repeat_cost and any(u["file"] in recent for u in units):
+                    next_rank += repeat_cost
                 if boundaries and not fallback and end-index>=3:
                     # Both adjacent phones must lie strictly inside this take.
                     links = sum(j in boundaries for j in range(index+1,end-1))
@@ -660,6 +672,12 @@ class Voice:
                 if reading := self.bank["phrase_model"].get("reading_register"):
                     from reading_register import adjust as adjust_reading
                     word_targets = adjust_reading(reading,words,mark,word_targets)
+                if weights := self.bank["phrase_model"].get("stress_clock"):
+                    from stress_clock import adjust as adjust_stress
+                    if not self.phrase_net:
+                        raise ValueError("Stress timing requires the stress-aware phrase network")
+                    lengths = adjust_stress(words, desired, word_ranges, lengths,
+                                            self.phrase_net[2], weights)
                 if observe_clause is not None:
                     observe_clause(words, mark, desired, word_ranges, lengths, word_targets)
                 if weight := self.bank["phrase_model"].get("selection_pitch"):
@@ -680,7 +698,8 @@ class Voice:
             if self.expression and self.bank["phrase_model"].get("flank_weight"):
                 flank_cost = self.expression.flank_cost
             selected = choose_phrase(desired,self.selection,pitches,lengths,word_ranges,self.lexical,
-                                     link_weight,self.bank.get("phrase_model",{}).get("span_weight",0.),targets,flank_cost)
+                                     link_weight,self.bank.get("phrase_model",{}).get("span_weight",0.),targets,flank_cost,
+                                     self.bank.get("phrase_model",{}).get("repeat_cost",0.))
             if self.expression:
                 annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),targets)
             else:

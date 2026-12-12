@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+import json
+from pathlib import Path
+import tempfile
+import unittest
+
+import numpy as np
+
+from bank import RATE
+from breath import apply_control
+from fit_pcm import address_plan, basis, gain, inventory
+from fit_parallel import choices
+from intonation import mix_bent, phase_table
+from long_sustains import choose_take
+from finish_bank import sustain
+
+
+class JointTests(unittest.TestCase):
+    def test_control_curve(self):
+        samples = np.arange(-1500, 1500)
+        control = [(0, 15), (141, 125), (1907, 63), (2700, 80)]
+        curve = gain(dict(frames=len(samples), breath=control))
+        np.testing.assert_array_equal(np.rint(samples*curve), apply_control(samples, control))
+
+    def test_frozen_trajectory(self):
+        rng = np.random.default_rng(2)
+        x, y = [rng.integers(-10000, 10000, size=n) for n in (305, 606)]
+        score = dict(frames=1400, bend_range=3, wheel=[(23, -7980), (280, 7100)],
+                     events=[dict(at=10, frames=800, file="x"),
+                             dict(at=125, frames=1200, file="y", storage_rate=22050)])
+        clock, index, row = address_plan(score, {"x": (0, len(x)), "y": (len(x)+7, len(y))})
+        src = np.concatenate([np.pad(a, (3, 4)) for a in (x, y)])
+        taps = src[index[:, None]+np.arange(8)]
+        values = np.rint((taps*phase_table()[row]).sum(1)/(1 << 21))
+        result = np.zeros(score["frames"])
+        np.add.at(result, clock, values)
+        np.testing.assert_array_equal(result, mix_bent(score, {"x": x, "y": y}.get))
+
+    def test_band_reconstruction_and_edges(self):
+        pcm = np.random.default_rng(8).integers(-6000, 6000, size=4410)
+        for rate in (RATE, RATE//2):
+            u = dict(start=200, stop=4000, phones=["ə", "b"], file="test", storage_rate=rate)
+            b, left, right, w = basis(pcm, u, {"ə": 0, "b": 1})
+            self.assertFalse(b[:9].any() or b[-9:].any())
+            np.testing.assert_allclose(b[100:-100].sum(1), pcm[100:-100], atol=.003)
+            np.testing.assert_allclose((left*(1-w)+right*w)[[0,-1]], [0,1])
+            self.assertFalse(basis(pcm, dict(u, loop=[500, 1000]), {"ə": 0, "b": 1})[0].any())
+
+    def test_later_repeat(self):
+        x = np.rint(6400*np.sin(2*np.pi*np.arange(RATE)/210)).astype("<i2")
+        u, _ = sustain(x, "a", 1, RATE//2)
+        u.update(selector=42, key=8, velocity=97, file="one")
+        new, _ = choose_take(u, x, RATE//2, 4000)
+        self.assertGreater(new["loop"][1], u["loop"][1])
+        self.assertEqual(new["key"], 8)
+        self.assertIsNone(choose_take(u, x, RATE//2, 1200))
+
+    def test_integer_settings(self):
+        profiles = list(choices())
+        self.assertGreater(len(profiles), 100)
+        for control, power in profiles:
+            self.assertTrue(all(0 <= v <= 127 for v in control))
+            self.assertTrue(np.all((power >= 0) & (power <= 4)))
+
+    def test_inventory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            for track, ident in [(6, "06-0001"), (1, "13-0012")]:
+                row = dict(track=track, id=ident, role="inventory")
+                (path/"inventory.json").write_text(json.dumps([row]))
+                with self.assertRaises(ValueError):
+                    inventory(path)
+
+    def test_repeat_penalty_preserves_phone_sequence(self):
+        from speech import choose_phrase
+        def region(labels, key):
+            return dict(phones=list(labels), file=str(key), key=key, velocity=97, track=1,
+                        pitch_start=210, pitch_end=210, start=80, stop=1080,
+                        level_start=-25, level_end=-25, source_start=50, source_stop=1050)
+        choices = {("s", "t"): [region("st", 51), region("st", 52)],
+                   ("t", "s"): [region("ts", 53)]}
+        selected = choose_phrase(list("stst"), choices, [210]*4, [1000]*4, repeat_cost=9)
+        self.assertEqual([u["key"] for u, _ in selected], [51, 53, 52])
+        with self.assertRaises(ValueError):
+            choose_phrase(list("stst"), choices, [210]*4, [1000]*4, repeat_cost=-1)
+
+    def test_stress_roles(self):
+        from stress_clock import adjust
+        labels = ["k", "ə", "p", "iː", "t", "ɪ"]
+        spans = [100]*6
+        result = adjust(["sample"], labels, [(0, 5, "sample")], spans,
+                        {("sample", 3): 1}, {"lə": -310, "p": 100, "r": -50})
+        self.assertEqual(result, [100, 73, 100, 111, 100, 95])
+        self.assertEqual(spans, [100]*6)

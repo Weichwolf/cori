@@ -152,6 +152,8 @@ class Expression:
         length = self.nucleus_length(unit,deficit)
         field = "local_gate_weight" if multisyllabic else "single_gate_weight"
         weight = self.model.get(field,0.)
+        if final and multisyllabic:
+            weight = self.model.get("final_gate_weight", weight)
         if final and not multisyllabic and self.model.get("keep_final_gate"):
             return length
         if not weight or "loop" not in unit:

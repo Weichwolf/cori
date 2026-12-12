@@ -4,10 +4,11 @@ Cori is a private research project for British English speech at audiobook quali
 It uses Cori Samuel’s LibriVox recordings to study how much a single
 Blofeld-inspired synthesizer part can say through MIDI.
 
-**Start on the GPU host with [issue #2](https://github.com/Weichwolf/cori/issues/2)
-and [the handoff](docs/handoff.md).** The Python CPU reference works today.
-GPU training, exact bank reconstruction and audiobook-level listening acceptance
-are open. No recordings or playable bank are distributed here.
+See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),
+[CUDA comparison](docs/gpu-synth.md), [text decoder](docs/decoder.md) and
+[joint experiments](docs/joint.md). The Python reference runs on CPU.
+The GPU training tools use PyTorch and Triton. Audiobook listening
+qualification remains open. Recordings and playable banks stay local.
 
 ## Signal path
 
@@ -18,7 +19,7 @@ are open. No recordings or playable bank are distributed here.
    The Python reference implements interpolation, looped vowels, articulation,
    a shared pitch wheel and filter controls. At 44.1 kHz and 120 BPM, 22,050 PPQ
    maps one tick to one audio frame.
-3. **Training** will alternate between text-model updates, discrete sample search
+3. **Training** alternates between text-model updates, discrete sample search
    and synthesizer parameter optimization. The reference renderer remains the
    final check after quantization. A neural decoder in playback would defeat the
    hardware objective.
