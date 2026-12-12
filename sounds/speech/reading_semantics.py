@@ -125,7 +125,6 @@ def vectors(clauses, device, *, all_words=False):
 
 def score(rows, bundle):
     from reading_breaks import describe
-    from reading_boundaries import LEVELS, network
     x = torch.tensor([describe(words, i, mark, previous)
                       for _, words, mark, previous in rows
                       for i in range(2, len(words)-1)], dtype=torch.float32)
@@ -133,6 +132,17 @@ def score(rows, bundle):
         device = "cuda" if torch.cuda.is_available() else "cpu"
         features = vectors([(words, mark) for _, words, mark, _ in rows], device)
         x = torch.cat([x, .25*features.cpu()], 1)
+    return estimate(x, [len(words)-3 for _, words, _, _ in rows], bundle)
+
+
+def estimate(x, lengths, bundle):
+    from reading_boundaries import LEVELS, network
+    if "depth" in bundle:
+        from reading_breaths import probabilities
+        p = probabilities(x, lengths, bundle)
+        if "prior" in bundle:
+            p = torch.lerp(p, estimate(x, lengths, bundle["prior"]), .5)
+        return p
     result = []
     for weights in bundle["states"]:
         net = network(x.size(1), len(LEVELS)+(2 if bundle["joint"] else 0))

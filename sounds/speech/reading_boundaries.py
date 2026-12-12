@@ -174,6 +174,11 @@ def predict(text, bundle):
         scores = probabilities(bundle, torch.from_numpy(np.concatenate(data)))
     result = {}
     for row, block in zip(rows, scores.split([len(row[1])-3 for row in rows]), strict=True):
+        if "spacing" in bundle:
+            from reading_breaths import select
+            peaks = select(block, bundle["threshold"], bundle["spacing"])
+            result.update({row[0]+i+2: ms/1000 for i, ms in peaks.items()})
+            continue
         p = block[:, LEVELS.index(120)]
         i = int(p.argmax())
         if p[i] >= .5:

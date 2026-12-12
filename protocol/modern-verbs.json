@@ -1,0 +1,13 @@
+{
+  "purpose": "Fresh development prompts for conflicting final vowels in verb families.",
+  "cases": [
+    ["relied", "The village relied on a single delivery of fresh food each week."],
+    ["reply", "I'll reply to your message when I get home."],
+    ["apply", "Can I apply for a new passport online?"],
+    ["supply", "We supply spare parts for electric bikes."],
+    ["multiply", "Multiply the number of seats by the price of a ticket."],
+    ["intensify", "The storm is expected to intensify overnight."],
+    ["spied", "She spied a tiny camera above the door."],
+    ["denying", "Nobody is denying that the old system was slow."]
+  ]
+}

@@ -11,7 +11,7 @@ separates kite from quite and thin from thing. Two
 [phrase models](docs/neural-melody.md) predict the pitch contour together.
 [Four learned gains](docs/neural-contour.md) adjust pitch movement at different
 time scales. Four [sentence Transformers](docs/neural-sentence-pitch.md)
-adjust pitch within each word. A [BERT phrase model](docs/neural-semantics.md) supplies
+adjust pitch within each word. The [pause models](docs/neural-breaths.md) predict multiple
 pauses inside unpunctuated clauses. A [phone timing model](docs/neural-segments.md)
 uses word stress and sentence context to adjust the duration of each sound.
 A frozen neural vocoder
