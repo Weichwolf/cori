@@ -69,8 +69,14 @@ def locate(text,parse,model):
         tokens = list(WORD.finditer(part))
         if len(tokens)>=4:
             words = [token.group() for token in tokens]
-            risk,confidence,index = estimate(*design(words,parse),model)
-            if risk>=CLAUSE_THRESHOLD and confidence>=LOCATION_THRESHOLD:
+            if "layers" in model:
+                from break_net import cut
+                index = cut(words,parse,model)
+            else:
+                risk,confidence,index = estimate(*design(words,parse),model)
+                if not (risk>=CLAUSE_THRESHOLD and confidence>=LOCATION_THRESHOLD):
+                    index = None
+            if index is not None:
                 end = tokens[index-1].end()
                 parts[j] = part[:end]+","+part[end:]
                 cuts.add(total+index)

@@ -595,7 +595,7 @@ class Voice:
                         if part[-1]=="." and pause is not None and PARAGRAPH.match(tail):
                             pause += reading.get("paragraph",0)
                 if part=="," and word_count in inferred:
-                    pause = PAUSE_MS
+                    pause = self.bank["phrase_model"]["breath_group"].get("pause_ms",PAUSE_MS)
                 if pause is not None:
                     extra = max(0,pause/1000-2*CLAUSE_EDGE_SECONDS)
                 else:
@@ -734,6 +734,9 @@ class Voice:
             if observe_target is not None:
                 for position,(start,last,_) in enumerate(word_ranges):
                     observe_target(words,position,desired[start:last+1],mark,lengths[start:last+1])
+            if self.expression and "reading_rate" in self.bank["phrase_model"]:
+                from reading_rate import scale
+                lengths = scale(self.bank["phrase_model"]["reading_rate"],lengths)
             targets = lengths
             if self.expression:
                 lengths = self.expression.source_lengths(lengths,word_ranges,word_targets,desired)

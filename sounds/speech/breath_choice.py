@@ -80,6 +80,10 @@ def pace(words,ranges,durations,parse,model):
     from bank import RATE
     if len(words)<4:
         return durations
+    if "layers" in model:
+        from break_net import inputs,probabilities
+        probability = probabilities(inputs(words,parse),model["layers"])
+        return distribute(ranges,durations,probability,.35*RATE,model["focus"])
     p = softmax(matrix(words,parse)@np.asarray(model["choice"])/100)
     if 1-p[0]<model.get("threshold",0):
         return durations
