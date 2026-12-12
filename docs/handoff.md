@@ -27,6 +27,7 @@ python tools/corpus.py fetch
 curl -fL https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip -o "$work/vosk.zip"
 unzip -q "$work/vosk.zip" -d "$work"
 python tools/corpus.py prepare --recognizer "$work/vosk-model-small-en-us-0.15"
+python tools/verify_cuts.py
 python tools/corpus.py audit
 python tools/corpus.py merge
 ```
@@ -34,7 +35,10 @@ python tools/corpus.py merge
 The fetcher downloads the four Archive.org editions and matching Gutenberg
 texts and checks the MP3 sizes and MD5s. It reuses verified local files.
 Inspect any source or alignment drift before merging. Never silently overwrite
-the frozen protocols to make a new run pass. The historical merge contains
+the frozen protocols to make a new run pass. Run the source check before
+training. It performs fresh FFmpeg decodes of the eight evaluation
+chapters and compares the full 44.1 kHz tracks and 48 published 16 kHz
+cuts byte for byte. It also verifies each transcript against its chapter. The historical merge contains
 6,490 aligned inventory clips. One Black Beauty clip was unaligned.
 
 | Book | Archive identifier | Gutenberg | Reserved track IDs |
@@ -139,6 +143,9 @@ Run the audit before building any bank. It checks each clip's role and
 transcript, resolves all twelve frozen passages per book, and reports
 aligned inventory hours, skips and unknown phone intervals. Inspect
 unknown phones separately before using any passages for evaluation.
+
+See the [Guide development probe](guide-probe.md) for the paired-bank
+comparison, streaming regression and listening notes.
 
 ### Split isolation and pronunciation probe
 
@@ -260,5 +267,5 @@ pitch estimator. In 439 Guide pairs, the median differences were 5.87 dB,
 200.53 cents (3,356 of 3,623 voiced frames comparable) and 20 ms.
 The 90th percentiles were 8.09 dB, 594.63 cents and 80 ms. These pairs
 are mostly common words. Context outside the trigram, stress, alignment
-and pitch tracking can differ. This is a calibration sample, not a lower
-bound on the error of a text model or a replacement for listening.
+and pitch tracking can differ. Use this sample to calibrate the metrics. Model errors and listening
+acceptance still require independent checks.

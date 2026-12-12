@@ -169,7 +169,7 @@ def audit_bank(directory, data, forbidden):
 
 
 def early_releases(replay, units):
-    """Check actual source-phase coverage at Note Off for tuned one-shot regions."""
+    """Check one-shot coverage at Note Off for direct, fixed-rate and bent playback."""
     from intonation import wheel_phase, PHASE_ONE
     phases = {}
     shortened = []
@@ -178,12 +178,18 @@ def early_releases(replay, units):
             continue
         unit = units[event["file"]]
         rate = unit.get("storage_rate",RATE)
-        if rate not in phases:
-            phases[rate] = wheel_phase(replay,rate)
-        at = event["at"]
-        phase = phases[rate]
-        reached = int(phase[at+event["frames"]]-phase[at])
-        missing = (unit["frames"]*rate//RATE)*PHASE_ONE-reached
+        if replay.get("bend_range"):
+            if rate not in phases:
+                phases[rate] = wheel_phase(replay, rate)
+            at = event["at"]
+            phase = phases[rate]
+            reached = int(phase[at + event["frames"]] - phase[at])
+            missing = (unit["frames"] * rate // RATE) * PHASE_ONE - reached
+        else:
+            # Direct playback slices the output of tuned_pcm in output frames.
+            step = event.get("sample_increment", PHASE_ONE)
+            expected = round(unit["frames"] * PHASE_ONE / step)
+            missing = (expected - event["frames"]) * PHASE_ONE
         if missing>0:
             shortened.append(dict(index=index,file=event["file"],key=unit["key"],
                                   missing_ms=round(missing*1000/(rate*PHASE_ONE),4)))

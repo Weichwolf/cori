@@ -2132,6 +2132,35 @@ class RegionLayout(unittest.TestCase):
         self.assertEqual(order[-1],KEY_COUNT)
         self.assertEqual(sorted(order),list(range(len(units))))
 
+    def test_direct_retrigger_preserves_release_and_later_spacing(self):
+        from midi_speech import DIN_FRAMES
+        from speech import protect_direct_releases
+
+        events = [dict(at=t, key=k, velocity=v, frames=1000)
+                  for t,k,v in [(0,60,97), (800,60,99), (1550,61,97)]]
+        score = dict(events=events, frames=3000, advance=2600)
+        protect_direct_releases(score)
+        self.assertEqual(events[0]["gate"], 1000)
+        self.assertEqual(events[1]["at"], 1000 + DIN_FRAMES)
+        self.assertEqual(events[2]["at"] - events[1]["at"], 750)
+        self.assertEqual(score["advance"], 2800 + DIN_FRAMES)
+        self.assertEqual(score["frames"], 3200 + DIN_FRAMES)
+        self.assertEqual(note_messages(score)[1][0], 1000)
+
+    def test_unbent_release_coverage(self):
+        from book_cases import early_releases
+
+        regions = {"x": dict(key=60, frames=4410)}
+        note = dict(at=10, frames=4410, file="x")
+        score = dict(events=[note], frames=5500)
+        self.assertEqual(early_releases(score, regions), [])
+        note["frames"] -= 441
+        self.assertEqual(early_releases(score, regions)[0]["missing_ms"], 10)
+        note.update(sample_increment=2 * PHASE_ONE, frames=2205)
+        self.assertEqual(early_releases(score, regions), [])
+        note["frames"] -= 441
+        self.assertEqual(early_releases(score, regions)[0]["missing_ms"], 10)
+
     def test_phase_coverage(self):
         from book_cases import early_releases
 

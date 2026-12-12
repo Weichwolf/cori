@@ -6,5 +6,23 @@
     "aligned_seconds": 3732.855,
     "unaligned_ids": [],
     "unknown_phones": 330
+  },
+  "frankenstein": {
+    "manifest_sha256": "ea2bf034f40a6c330f8b7bbcea611c30ec64d1c66c0e14f52793909af19092e8",
+    "protocol_sha256": "3f1bdaa52352ed2003324f906f6a02cade133ceab6745e9fef45654059cc9dd1",
+    "aligned_clips": 2300,
+    "aligned_seconds": 22913.389,
+    "unaligned_ids": [],
+    "unknown_phones": 1157
+  },
+  "black-beauty": {
+    "manifest_sha256": "e3ecdf6404bcd00fa2e589ab5eb915be062cd5888f78143320c88167f8615a89",
+    "protocol_sha256": "48170a039b87bda2e9612375dd75f3474ea97ffb9bc900d3c26ee3801a01e772",
+    "aligned_clips": 1713,
+    "aligned_seconds": 17040.374,
+    "unaligned_ids": [
+      "320-0013"
+    ],
+    "unknown_phones": 575
   }
 }

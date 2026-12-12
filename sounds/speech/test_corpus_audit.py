@@ -80,3 +80,13 @@ class FrozenSplits(unittest.TestCase):
         row = {"track": 201, "role": "inventory", "id": "201-0000"}
         with self.assertRaisesRegex(ValueError, "does not belong"):
             partition_clips("guide-to-men", [row])
+
+    def test_bank_source_tracks(self):
+        from build_bank import recording_sources
+
+        self.assertEqual(recording_sources([101, 108]), [
+            "https://archive.org/details/guidetomen_1002_librivox"])
+        self.assertEqual(len(recording_sources([301, 1, 201, 101, 302])), 4)
+        for tracks in ([], [6], [1, 109], [200], [350]):
+            with self.assertRaises(ValueError):
+                recording_sources(tracks)
