@@ -41,7 +41,7 @@ def vocoder(device):
     return Vocoder(device)
 
 
-def pronounce(text, lexicon, vocab, clauses=False, stress=None):
+def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None):
     text = TITLE_PERIOD.sub(r"\1", chunks(text)) if clauses else chunks(text)
     words = set(WORD.findall(text))
     if not words:
@@ -49,6 +49,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None):
     # The alignment dictionary lists /sajd/ for the past tense of say.
     if "said" in words:
         lexicon["said"] = ("s", "ɛ", "d")
+    # The dictionary changes the vowel of "open" in the prefixed forms.
+    for word in words.intersection({"reopen", "reopened", "reopens", "reopening"}):
+        if lexicon.get(word, ())[:3] == ("ɹ", "iː", "ɒ") and word[2:] in lexicon:
+            lexicon[word] = ("ɹ", "iː")+lexicon[word[2:]]
     missing = sorted(words-lexicon.keys())
     if missing:
         extend_uk(lexicon, missing)
@@ -61,7 +65,7 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None):
                 onset.append(0)
             continue
         pronunciation = []
-        for raw in lexicon[token]:
+        for raw in (variants or {}).get(token, lexicon[token]):
             label = raw if raw in vocab else FALLBACK.get(raw, raw)
             if label not in vocab and set(label) <= vocab.keys():
                 pronunciation.extend(label)
@@ -93,7 +97,9 @@ def load_network(state):
     reading = state["kind"] == "reading"
     if reading:
         from reading_net import Reading
-        net = Reading(len(vocab)+1, state["width"], state["attention"], state.get("pitch_bins", False), state.get("stress", False))
+        net = Reading(len(vocab)+1, state["width"], state["attention"],
+                      state.get("pitch_bins", False), state.get("stress", False),
+                      state.get("phrase", False))
     else:
         net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
     net.load_state_dict(state["net"])
@@ -105,7 +111,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
     clauses = state.get("clauses", False)
     import lexical_stress
     positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") else None
-    features, pauses = pronounce(text, lexicon, vocab, clauses, positions)
+    features, pauses = pronounce(text, lexicon, vocab, clauses, positions, state.get("pronunciations"))
     device = next(net.parameters()).device
     _, dur = net.phones(torch.tensor(features, dtype=torch.float32, device=device))
     dur = dur.cpu()

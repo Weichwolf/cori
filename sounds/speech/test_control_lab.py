@@ -95,6 +95,37 @@ class Synthesis(unittest.TestCase):
                                                atol=1e-5))
             self.assertEqual(spectrum(torch.zeros(2048)).shape, (9, 80))
 
+    def test_reading_pronunciation(self):
+        from collections import Counter
+        from reading_pronunciation import recover
+        def choose(word, old, new, count=8):
+            return recover(word, tuple(old), Counter({tuple(new):count, tuple(old):3}))
+        self.assertEqual(choose("three", "tri", "θri"), tuple("θri"))
+        self.assertEqual(choose("three", "tri", "θri", 5), tuple("tri"))
+        self.assertEqual(choose("asked", "ast", "askt"), tuple("askt"))
+        self.assertEqual(choose("living", "livin", "liviŋ"), tuple("liviŋ"))
+        self.assertEqual(choose("elude", "lud", "əlud"), tuple("əlud"))
+        self.assertEqual(choose("read", "rid", "rɛd"), tuple("rid"))
+        self.assertEqual(choose("used", "juzd", "juz"), tuple("juzd"))
+
+    def test_phrase_context(self):
+        import torch
+        from reading_net import PhraseContext
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(17)
+            context = PhraseContext(32).eval()
+            x = torch.randn(2, 48, 32)
+            valid = torch.ones(2, 48, 1, dtype=torch.bool)
+            valid[0, 13:] = False
+            initial = context(x, valid)
+            self.assertEqual(initial.count_nonzero(), 0)
+            initial.sum().backward()
+            self.assertGreater(context.project[-1].weight.grad.abs().sum(), 0)
+            context.project[-1].reset_parameters()
+            y = context(x, valid)
+            self.assertEqual(y[0, 13:].count_nonzero(), 0)
+            torch.testing.assert_close(y[:1, :13], context(x[:1, :13], valid[:1, :13]))
+
     def test_gap_boundary(self):
         import torch
         from reading_gaps import BINS, boundaries, median

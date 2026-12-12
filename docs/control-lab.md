@@ -37,7 +37,8 @@ python "$s/reading_net.py" "$w" "$w/binned" --steps 3500 --arch attention --pitc
 python "$s/reading_net.py" "$w" "$w/contour" --seed 321 --steps 3000 --arch attention --pitch-bins --contour --warm "$w/binned/attention.pt"
 mkdir -p "$w/neural"
 python "$s/reading_gaps.py" "$w/four-books" "$w/contour/attention.pt" "$w/gap-comma" --seed 321
-cp "$w/gap-comma/attention.pt" "$w/neural/neural.pt"
+python "$s/reading_pronunciation.py" "$w" "$w/gap-comma/attention.pt" "$w/diction"
+cp "$w/diction/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -131,8 +132,9 @@ intonation change. “Not the whole meeting” lacks contrast. No listening
 qualification yet. The CLI also supports [sentence streaming](neural-stream.md).
 Blind listening and fresh prose outside development remain open.
 
-See [word-level results and pause selection](neural-timing.md) for the current
-CLI checkpoint and the remaining acoustic deficits.
+See [word-level results and pause selection](neural-timing.md) and
+[phrase context and pronunciation](neural-phrase.md) for the current
+CLI checkpoint and remaining acoustic deficits.
 
 ## Earlier screening runs
 

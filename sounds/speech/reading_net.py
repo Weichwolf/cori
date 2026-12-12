@@ -27,8 +27,38 @@ class Residual(nn.Module):
         return (x+self.mix(self.temporal(z.transpose(1, 2)).transpose(1, 2)))*mask
 
 
+class PhraseContext(nn.Module):
+    """Predict slow changes on a coarser clock with a zero initial contribution."""
+
+    def __init__(self, width):
+        super().__init__()
+        self.blocks = nn.ModuleList(Residual(width, d) for d in (1, 2, 4))
+        self.project = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, width))
+        nn.init.zeros_(self.project[-1].weight)
+        nn.init.zeros_(self.project[-1].bias)
+
+    def forward(self, h, mask):
+        stride = 8
+        pad = (-h.shape[1]) % stride
+
+        def pool(x):
+            return F.pad(x, (0, 0, 0, pad)).unflatten(1, (-1, stride)).sum(2)
+
+        count = pool(mask)
+        active = count > 0
+        z = pool(h*mask)/count.clamp_min(1)
+        for block in self.blocks:
+            z = block(z, active)
+        z = self.project(z)
+        # Extend the final centre through padding for consistent interpolation.
+        last = (active.sum(1)-1).clamp_min(0)
+        z = torch.where(active, z, z.gather(1, last[:, :, None].expand(-1, 1, z.size(2))))
+        up = F.interpolate(z.transpose(1, 2), scale_factor=stride, mode="linear", align_corners=False)
+        return up.transpose(1, 2)[:, :h.size(1)]*mask
+
+
 class Reading(nn.Module):
-    def __init__(self, size, width=192, attention=True, pitch_bins=False, stress=False):
+    def __init__(self, size, width=192, attention=True, pitch_bins=False, stress=False, phrase=False):
         super().__init__()
         self.features = WIDTH+(STRESS_WIDTH if stress else 0)
         self.embed = nn.Embedding(size, 32)
@@ -44,6 +74,8 @@ class Reading(nn.Module):
         self.back = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 2, 1))
         self.mel = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 80))
 
+        self.phrase = PhraseContext(width) if phrase else None
+
     def phones(self, x):
         phones = self.embed(x[..., :5].long()).flatten(-2)
         h = self.encode(torch.cat((phones, x[..., 5:10+self.features]), -1))
@@ -57,6 +89,8 @@ class Reading(nn.Module):
             h = block(h, mask)
         if self.attention:
             h = h+self.attention(h, h, h, key_padding_mask=~valid, need_weights=False)[0]
+        if self.phrase is not None:
+            h = h+self.phrase(h, mask)
         pitch, voice, energy = self.prosody(h).float().unbind(-1)
         prob = voice.sigmoid()
         control = torch.stack((pitch*prob, prob, energy), -1)
@@ -125,11 +159,11 @@ def loss(net, inputs, targets, ids, contour=False, intervals=False):
                         mean((energy-power).abs())])
 
 
-def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=False, contour=False, stress=False, intervals=False):
+def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=False, contour=False, stress=False, intervals=False, phrase=False):
     vocab, x, mel, train_set, val_set = data
     torch.manual_seed(seed)
-    net = Reading(len(vocab)+1, width, attention, pitch_bins, stress).cuda()
-    gap_state = {}
+    net = Reading(len(vocab)+1, width, attention, pitch_bins, stress, phrase).cuda()
+    side_state = {}
     if warm:
         initial = torch.load(warm, weights_only=True, map_location="cuda")
         if initial["vocab"] != vocab or initial["attention"] != attention:
@@ -137,8 +171,10 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
         if stress and not initial.get("stress"):
             # Preserve every old prediction at the start of the paired comparison.
             initial["net"]["encode.0.weight"] = F.pad(initial["net"]["encode.0.weight"], (0, STRESS_WIDTH))
+        if phrase and not initial.get("phrase"):
+            initial["net"].update({"phrase."+k:v for k,v in net.phrase.state_dict().items()})
         net.load_state_dict(initial["net"])
-        gap_state = {k:initial[k] for k in ("gaps", "gap_marks", "gap_seed") if k in initial}
+        side_state = {k:initial[k] for k in ("gaps", "gap_marks", "gap_seed", "pronunciations") if k in initial}
     opt = torch.optim.AdamW(net.parameters(), lr=.0003 if warm else .001, fused=True)
     weights = torch.tensor([1., .35, .6, .2, .15, .25], device="cuda")
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00008)
@@ -171,7 +207,7 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
                 temp = output.with_suffix(".tmp")
                 torch.save(dict(kind="reading", net=net.state_dict(), vocab=vocab,
                                 width=width, attention=attention, seed=seed, step=step, pitch_bins=pitch_bins,
-                                validation=score.tolist(), intervals=intervals, contour=contour, clauses=True, stress=stress, **gap_state), temp)
+                                validation=score.tolist(), intervals=intervals, contour=contour, clauses=True, stress=stress, phrase=phrase, **side_state), temp)
                 temp.replace(output)
             print(output.stem, step, np.round(score.tolist(), 4), round(time.monotonic()-start, 2),
                   "s", round(torch.cuda.max_memory_allocated()/2**20), "MiB", flush=True)
@@ -185,6 +221,7 @@ if __name__ == "__main__":
     cli.add_argument("--steps", type=int, default=1500)
     cli.add_argument("--seed", type=int, default=320)
     cli.add_argument("--sentences", action="store_true")
+    cli.add_argument("--phrase", action="store_true")
     cli.add_argument("--intervals", action="store_true")
     cli.add_argument("--contour", action="store_true")
     cli.add_argument("--stress", type=Path)
@@ -203,4 +240,4 @@ if __name__ == "__main__":
     for arch in ("attention", "local"):
         if args.arch in (arch, "both"):
             train(data, args.output/(arch+".pt"), args.steps, args.width,
-                  arch == "attention", args.seed, args.warm, args.pitch_bins, args.contour, bool(args.stress), args.intervals)
+                  arch == "attention", args.seed, args.warm, args.pitch_bins, args.contour, bool(args.stress), args.intervals, args.phrase)
