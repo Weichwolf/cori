@@ -41,6 +41,54 @@ def prepare(base,book,recognizer,jobs):
         run("reserve_book.py",corpus,grids,base/"frozen","--book",book)
 
 
+def check_split(book, manifest, protocol, aligned):
+    reserved = set(RESERVED.get(book, HOLDOUT))
+    if set(protocol["excluded_bank_tracks"]) != reserved:
+        raise ValueError(f"Protocol exclusions differ for {book}")
+    rows = {}
+    for row in manifest:
+        clip = row["id"]
+        expected_role = "holdout" if row["track"] in reserved else "inventory"
+        if row["role"] != expected_role or not clip.startswith(f"{row['track']:02}-"):
+            raise ValueError(f"Unexpected track or role for {book} {clip}")
+        if clip in rows:
+            raise ValueError(f"Duplicate clip in {book}: {clip}")
+        rows[clip] = row
+    if {r["track"] for r in manifest if r["role"] == "holdout"} != reserved:
+        raise ValueError(f"Missing held-out chapters in {book}")
+    excerpts = protocol["blind_excerpts"]
+    if len(excerpts) != 12 or len({r["id"] for r in excerpts}) != 12:
+        raise ValueError(f"Expected twelve distinct frozen passages in {book}")
+    for row in excerpts:
+        clip = row["id"]
+        if row["role"] != "holdout" or rows.get(clip) != row or clip not in aligned:
+            raise ValueError(f"Missing or changed frozen passage in {book}: {clip}")
+
+
+def inspect_grids(book, base, manifest, grids):
+    from build_bank import read_tier
+
+    paths = {}
+    for path in grids.rglob("*.TextGrid"):
+        if path.stem in paths:
+            raise ValueError(f"Duplicate TextGrid in {book}: {path.stem}")
+        paths[path.stem] = path
+    unknown = 0
+    for row in manifest:
+        clip = row["id"]
+        label = base / "alignment" / "clips" / "cori" / f"{clip}.lab"
+        if label.read_text().strip() != row["text"].strip():
+            raise ValueError(f"Transcript mismatch in {book}: {clip}")
+        if clip not in paths:
+            continue
+        phones = read_tier(paths[clip], "phones")
+        if not phones or not read_tier(paths[clip], "words"):
+            raise ValueError(f"Empty alignment in {book}: {clip}")
+        if row["role"] == "inventory":
+            unknown += sum(p in {"spn", "<unk>", "unk"} for _, _, p in phones)
+    return set(paths), unknown
+
+
 def audit(work):
     expected = json.loads((ROOT/"protocol/inventory.json").read_bytes())
     sources = []
@@ -50,21 +98,23 @@ def audit(work):
         grids = base/("full-textgrids" if book=="frankenstein" else "textgrids")
         encoded = (corpus/"clips.json").read_bytes()
         manifest = json.loads(encoded)
-        reserved = set(RESERVED.get(book,HOLDOUT))
-        if {row["track"] for row in manifest if row["role"]=="holdout"}!=reserved:
-            raise ValueError(f"Unexpected held-out chapters in {book}")
-        if hashlib.sha256(encoded).hexdigest()!=expected[label]["manifest_sha256"]:
-            raise ValueError(f"Manifest drift for {book}. Inspect sources and tools before training.")
-        aligned = {p.stem for p in grids.rglob("*.TextGrid")}
-        if book=="frankenstein":
-            protocol = json.loads((ROOT/"protocol/frankenstein.json").read_bytes())
-            if not all(r in manifest and r["id"] in aligned for r in protocol["blind_excerpts"]):
-                raise ValueError("Missing frozen Frankenstein passages")
+        protocol = json.loads((ROOT / "protocol" / f"{book}.json").read_bytes())
+        digest = hashlib.sha256(encoded).hexdigest()
+        if digest != expected[label]["manifest_sha256"] or digest != protocol["manifest_sha256"]:
+            raise ValueError(f"Manifest drift for {book}: {digest}. Inspect sources before training.")
+        aligned, unknown = inspect_grids(book, base, manifest, grids)
+        check_split(book, manifest, protocol, aligned)
         train = [r for r in manifest if r["role"]=="inventory" and r["id"] in aligned]
         if len(train)!=expected[label]["aligned_clips"] or {r["track"] for r in train}!=set(expected[label]["tracks"]):
             raise ValueError(f"Inventory mismatch for {book}")
         sources.extend(["--book",label,corpus,grids])
-        print(book,len(train),"aligned inventory clips")
+        skipped = sum(r["role"] == "inventory" for r in manifest) - len(train)
+        seconds = sum(r["duration"] for r in train)
+        if skipped != expected[label]["unaligned_inventory_clips"] or abs(
+                seconds - expected[label]["aligned_seconds"]) > 0.001:
+            raise ValueError(f"Inventory duration or skip count changed for {book}")
+        print(f"{book}: {len(train)} aligned inventory clips, {seconds/3600:.3f} h, "
+              f"{skipped} skipped, {unknown} unknown phones, 12 frozen passages verified")
     return sources
 
 

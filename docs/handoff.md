@@ -112,3 +112,30 @@ shape, pitch, timing, energy, pause decisions and phase continuity. Enforce
 legal sample addressing, memory, CC quantization and DIN bandwidth throughout.
 Require CPU replay on final candidates. Keep improvements only when supported
 by listening and held-out development data.
+
+## Rebuild on trixie (issue #2)
+
+The source check on Debian 13.8 used Python 3.13.5, NumPy 2.5.5, SciPy
+1.18.1 and FFmpeg 7.1.6. All 117 VBR MP3 files matched the Archive.org
+sizes and MD5s. Their total reported duration was 79,940.7 seconds before
+segmentation. FFmpeg decoded every audio stream with error checking enabled.
+Some ID3 comments have invalid byte order marks. Keep the original files
+unchanged so the checksums remain verifiable. The four Gutenberg texts
+split into 29, 12, 27 and 49 sections in the table order above.
+
+The GeForce RTX 3060 reported 12,510,101,504 bytes via CUDA with driver
+620.70.10. A local cuBLAS 12.8.4.1 smoke test multiplied two 2048-square
+FP32 matrices of ones with alpha 1 and beta 0. After one warmup, 100
+operations took 218.196 ms measured on the host with device synchronization
+at both ends. Every element of the last result equalled 2048. This measures
+dense matrix multiplication only. The CUDA 12.8.93 compiler hit conflicting
+glibc math declarations, so the test called cuBLAS directly from host C++.
+
+Use Vosk 0.3.45 with small-en-us 0.15 and a separate conda-forge
+environment with Python 3.12 and Montreal Forced Aligner 3.3.10.
+The downloaded MFA releases were english_mfa acoustic 3.1.0,
+english_uk_mfa dictionary 3.1.0 and english_uk_mfa G2P 3.0.0.
+Run the audit before building any bank. It checks each clip's role and
+transcript, resolves all twelve frozen passages per book, and reports
+aligned inventory hours, skips and unknown phone intervals. Inspect
+unknown phones separately before using any passages for evaluation.
