@@ -3,7 +3,10 @@
 
 from hashlib import sha256
 import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
+import wave
 
 from tools.corpus import BOOKS, NAMES, ROOT, check_split, partition_clips
 from book_cases import select_blind
@@ -68,6 +71,7 @@ class FrozenSplits(unittest.TestCase):
 
     def test_reviewed_protocol_hashes(self):
         reports = json.loads((ROOT / "protocol/isolated-inventory.json").read_bytes())
+        self.assertEqual(set(reports), set(NAMES))
         for book, report in reports.items():
             with self.subTest(book=book):
                 path = ROOT / "protocol" / f"{book}.json"
@@ -90,3 +94,20 @@ class FrozenSplits(unittest.TestCase):
         for tracks in ([], [6], [1, 109], [200], [350]):
             with self.assertRaises(ValueError):
                 recording_sources(tracks)
+
+    def test_reference_cut_detects_shift_and_wrong_rate(self):
+        from tools.verify_cuts import compare_pcm
+
+        with TemporaryDirectory() as directory:
+            path = Path(directory) / "cut.wav"
+            raw = bytes(range(100))
+            with wave.open(str(path), "wb") as writer:
+                writer.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+                writer.writeframes(raw[32:64])
+            compare_pcm(path, 16000, raw, .001, .001)
+            with self.assertRaisesRegex(ValueError, "PCM differs"):
+                compare_pcm(path, 16000, raw, 17 / 16000, .001)
+            with self.assertRaisesRegex(ValueError, "WAV header"):
+                compare_pcm(path, 8000, raw, .002, .002)
+            with self.assertRaisesRegex(ValueError, "Invalid reference"):
+                compare_pcm(path, 16000, raw, .003, .001)

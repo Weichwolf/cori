@@ -48,9 +48,11 @@ PCM coverage, note 102 (zero based) in the long-first test lost 147 frames
 when MIDI key 36 retriggered with another velocity. Reserving the previous
 region's length plus one DIN message interval fixed this case. With local
 eSpeak NG 1.52.0, 111 notes and 222 messages replayed byte-identically.
-One run took 759 ms to initialize. The first block arrived 392 ms before
-its scheduled start with 450 ms preroll after initialization. This is a
-single trial and does not demonstrate bounded latency under other loads.
+Across 20 fresh processes median startup was 632.0 ms and the maximum
+was 651.3 ms. First-block delivery after initialization took 49.0 ms
+at the median and 50.6 ms at p95. Worst lead was 398.8 ms with 450 ms
+preroll. All 20 MIDI replays were byte-identical to the corresponding
+stream. Other loads, banks and longer sequences require separate tests.
 
 ## Exploratory ablations
 

@@ -26,7 +26,7 @@ mfa model download g2p english_uk_mfa
 python tools/corpus.py fetch
 curl -fL https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip -o "$work/vosk.zip"
 unzip -q "$work/vosk.zip" -d "$work"
-python tools/corpus.py prepare --recognizer "$work/vosk-model-small-en-us-0.15"
+python tools/corpus.py prepare --recognizer "$work/vosk-model-small-en-us-0.15" --jobs 2
 python tools/verify_cuts.py
 python tools/corpus.py audit
 python tools/corpus.py merge
@@ -269,3 +269,43 @@ The 90th percentiles were 8.09 dB, 594.63 cents and 80 ms. These pairs
 are mostly common words. Context outside the trigram, stress, alignment
 and pitch tracking can differ. Use this sample to calibrate the metrics. Model errors and listening
 acceptance still require independent checks.
+
+## Isolated four-book rebuild results
+
+The clean trixie run used four independent recognition workers (two
+when resuming Frankenstein) and two MFA jobs per split. The Guide repeat
+with two recognition workers matched byte for byte. Raw audio checksums
+and alignment files remain local. The verified merge contains 6,488 unique
+training clips on 108 tracks, totalling 64,319.084 seconds. The nine
+excluded tracks contributed no training rows, decoded links or grids.
+The 48 locked excerpts all resolved in the MIDI evaluation selector.
+The SHA-256 of the merged clips.json is
+`5cb086026ef7dd2dfe82d399ee8ba8e8b1516552331657d3189f33e36a625efa`.
+
+| Book | Aligned clips | Hours | Skipped | Unknown phone intervals | Clip change |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Frankenstein | 2,300 | 6.365 | 0 | 1,157 | −2 |
+| A Guide to Men | 397 | 1.037 | 0 | 330 | 0 |
+| The War of the Worlds | 2,078 | 5.731 | 0 | 1,332 | −1 |
+| Black Beauty | 1,713 | 4.733 | 1 | 575 | +1 |
+
+The missing Black Beauty alignment is 320-0013. Keep that clip out of
+training. Exclude regions with unresolved phones from sample selection.
+The isolated manifests have different hashes from the historical four
+because of the revised recognition and locked chapter cuts. The original
+protocols are still required and unchanged. The counts do not establish
+exact historical alignment or phaseprotect PCM reconstruction.
+
+The same natural-variation diagnostic as above produced these medians.
+
+| Book | Word pairs | Paired / reference voiced frames | Mel dB | F0 cents | Duration ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Frankenstein | 3,714 | 27,088 / 29,834 | 5.77 | 148.48 | 20 |
+| A Guide to Men | 439 | 3,356 / 3,623 | 5.87 | 200.53 | 20 |
+| The War of the Worlds | 3,161 | 20,738 / 23,028 | 5.41 | 136.75 | 20 |
+| Black Beauty | 4,501 | 32,597 / 36,200 | 5.91 | 194.10 | 20 |
+
+The 5 dB and 100 cent targets are stricter than the observed differences
+between natural readings for all four books. Keep them as experimental
+targets and investigate outliers by ear. Common short words dominate
+these comparisons and many valid readings can fit one text.

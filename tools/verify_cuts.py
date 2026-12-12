@@ -4,11 +4,13 @@
 
 import argparse
 import json
+from pathlib import Path
+import sys
 import wave
 
-from corpus import BOOKS, ROOT, TRACK_OFFSETS, book_path
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.corpus import BOOKS, ROOT, TRACK_OFFSETS, book_path
 from fetch_corpus import valid
-from prepare_corpus import ASR_RATE, SOURCE_RATE, book_chapters, clean, decode
 
 
 def compare_pcm(path, rate, raw, start=0, duration=None):
@@ -27,6 +29,8 @@ def compare_pcm(path, rate, raw, start=0, duration=None):
 
 
 def check(book):
+    from prepare_corpus import ASR_RATE, SOURCE_RATE, book_chapters, clean, decode
+
     base = book_path(ROOT / "local/cori-speech", book)
     source = base / "source"
     corpus = base / "alignment"
