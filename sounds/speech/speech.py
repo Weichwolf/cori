@@ -444,7 +444,10 @@ class Voice:
         if network := bank.get("phrase_model",{}).get("phrase_net"):
             from phrase_net import unpack
             from lexical_stress import load
-            self.phrase_net = network,unpack(network["layers"]),load(bank["directory"]/"stress.dict")
+            stress = self.expression.stress
+            if stress is None:
+                stress = load(bank["directory"]/"stress.dict")
+            self.phrase_net = network,unpack(network["layers"]),stress
         self.inventory = defaultdict(list)
         self.lexical = defaultdict(list)
         self.inhalations = []
@@ -1003,6 +1006,12 @@ def read_blocks(stream,links=(),trailing=(), *, lookahead=False,paragraphs=False
 
 
 def stream_midi(voice, directory):
+    if voice.expression:
+        # Cache the shared sustain spectra before accepting the first text block.
+        for choices in voice.expression.nuclei.values():
+            for unit in choices:
+                voice.expression.flank(unit,True)
+                voice.expression.flank(unit,False)
     print(json.dumps({"sample_rate":RATE,"format":"timed MIDI channel messages"}),flush=True)
     cursor = round(PRELUDE*RATE)
     links = voice.bank.get("phrase_model",{}).get("linked_commas",())

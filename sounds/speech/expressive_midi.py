@@ -99,6 +99,7 @@ class Expression:
                 raise ValueError("Word clock requires pitch feedback and depth in (0,1]")
         self.stress = None
         if (self.model.get("accent") or self.model.get("context_pitch") or self.model.get("focus_ms")
+                or self.model.get("stress_clock")
                 or self.model.get("breath",{}).get("context_levels")):
             from lexical_stress import load
             self.stress = load(directory/"stress.dict")

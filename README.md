@@ -5,8 +5,8 @@ It uses Cori Samuel’s LibriVox recordings to study how much a single
 Blofeld-inspired synthesizer part can say through MIDI.
 
 See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),
-[CUDA comparison](docs/gpu-synth.md), [text decoder](docs/decoder.md) and
-[joint experiments](docs/joint.md). The Python reference runs on CPU.
+[CUDA comparison](docs/gpu-synth.md), [text decoder](docs/decoder.md),
+[joint experiments](docs/joint.md) and [vowel motion](docs/holds.md). The Python reference runs on CPU.
 The GPU training tools use PyTorch and Triton. Audiobook listening
 qualification remains open. Recordings and playable banks stay local.
 
