@@ -23,6 +23,27 @@ HOP = round(.004*RATE)
 MARGIN = .017*RATE
 
 
+def pitch_instability(times,hz):
+    """Score large register jumps within a contiguous voiced region."""
+    if len(hz)<2:
+        return 0.
+    jumps = abs(1200*np.diff(np.log2(hz)))
+    adjacent = np.diff(times)<=.017*RATE
+    return float(np.clip((np.max(jumps[adjacent],initial=0.)-280)/500,0,1))
+
+
+def pitch_limits(unit,times,hz,bend_range):
+    """Estimate the reachable log pitch interval on each voiced source frame."""
+    from phone_envelope import anchors_for
+
+    marks = np.array(anchors_for(unit))
+    nearest = abs(times[:,None]-marks).argmin(1)
+    distance = np.minimum(times,unit["stop"]-times)*1000/RATE
+    margin = np.clip(45+10*(distance-5),45,bend_range*75)
+    cents = 1200*np.log2(hz/214)
+    return list(zip(nearest.tolist(),(cents-margin).tolist(),(cents+margin).tolist()))
+
+
 def sampled_pitch(signal,times):
     """Batch the 30 ms autocorrelations used by build_bank.level_and_pitch."""
     if not len(times):

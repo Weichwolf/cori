@@ -187,7 +187,7 @@ def pitch_distance(a, b):
 def cost(unit, previous, start_pitch, end_pitch, duration):
     fit = TARGET_PITCH_WEIGHT*(pitch_distance(unit["pitch_start"],start_pitch)
                               + pitch_distance(unit["pitch_end"],end_pitch))
-    fit += unit.get("closure_cost",0.)
+    fit += unit.get("closure_cost",0.) + unit.get("instability_cost",0.)
     elapsed = unit["stop"]-unit["start"]
     fit += TARGET_DURATION_WEIGHT*abs(math.log(elapsed/max(1,duration)))
     # Prefer quiet boundaries over a truncated syllable at a phrase edge.
@@ -272,12 +272,24 @@ def span_cost(parts,elapsed,goals,word):
     return penalty,elapsed
 
 
+def unreachable(unit,goals,start,end):
+    """Charge one point per 100 cents of residual error over 100 ms."""
+    loss = 0.
+    for offset,low,high in unit.get("pitch_limits",()):
+        goal = goals[min(start+offset,end)]
+        if goal is not None:
+            loss += max(0.,goal-high) if unit.get("reach_up") else max(0.,low-goal,goal-high)
+    return loss*.0008
+
+
 def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, link_weight=0.,
                   span_weight=0.,targets=None,join_cost=None,repeat_cost=0.,lateral_cost=0.,
-                  dental_cost=0.,dental_release=0.):
+                  dental_cost=0.,dental_release=0.,register=None,extra_join_cost=0.):
     # The path keeps its last sample, since join cost depends on both sides.
     choices = [dict() for _ in phones]
     choices[0][None] = (0.0, [], 0.)
+    if not math.isfinite(extra_join_cost) or extra_join_cost<0:
+        raise ValueError("Expected nonnegative extra join cost")
     if not math.isfinite(dental_cost) or dental_cost<0:
         raise ValueError("Expected a nonnegative dental cost")
     if not math.isfinite(dental_release) or dental_release<0:
@@ -346,6 +358,12 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
             for option,(_,units,fallback) in enumerate(options):
                 if not fallback and units[0].get("dentals"):
                     penalties[option] += dental_cost*dental_penalty(units[0],dental,index,releases,dental_release)
+        if register is not None:
+            pitch_goals,weight = register
+            if penalties is None:
+                penalties = [0.]*len(options)
+            for option,(end,units,_) in enumerate(options):
+                penalties[option] += weight*sum(unreachable(u,pitch_goals,index,end) for u in units)
         for rank,path,elapsed in choices[index].values():
             previous = path[-1][0] if path else None
             if repeat_cost:
@@ -359,6 +377,7 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
             for option,(end,units,fallback) in enumerate(options):
                 suggested = accumulated[end]-accumulated[index]
                 next_rank = rank + JOIN_COST + (1.7 if fallback else 0)
+                next_rank += extra_join_cost*len(units)
                 if penalties is not None:
                     next_rank += penalties[option]
                 if repeat_cost and any(u["file"] in recent for u in units):
@@ -504,6 +523,12 @@ class Voice:
         if bank.get("phrase_model",{}).get("bend_variants",{}).get("enabled"):
             from bend_variants import index
             self.bend_variants = index(bank["units"])
+        instability = bank.get("phrase_model",{}).get("instability_weight",0.)
+        self.reach = bank.get("phrase_model",{}).get("reach_weight",0.)
+        if not math.isfinite(self.reach) or self.reach<0:
+            raise ValueError("Invalid pitch reach weight")
+        if not math.isfinite(instability) or instability<0:
+            raise ValueError("Invalid pitch instability weight")
         for position,unit in enumerate(playback_zones(bank)):
             if "variant" in unit:
                 continue
@@ -520,6 +545,15 @@ class Voice:
                 continue
             if unit.get("nucleus") or unit.get("aspirated") or unit.get("held_take"):
                 continue
+            if self.reach:
+                from expressive_midi import pitch_limits
+                limits = pitch_limits(unit,*self.expression.contour(unit["file"]),self.expression.bend_range)
+                unit = dict(unit,pitch_limits=limits,reach_up=self.expression.model.get("reach_up",False))
+            if instability:
+                from expressive_midi import pitch_instability
+                risk = pitch_instability(*self.expression.contour(unit["file"]))
+                if risk:
+                    unit = dict(unit,instability_cost=instability*risk)
             if lexemes := unit.get("lexemes"):
                 self.lexical[tuple(lexemes)].append(unit)
             elif not unit.get("word"):
@@ -769,12 +803,19 @@ class Voice:
             flank_cost = None
             if self.expression and self.bank["phrase_model"].get("flank_weight"):
                 flank_cost = self.expression.flank_cost
+            register = None
+            if self.reach:
+                goals = [None]*len(desired)
+                for (lo,hi,_),(_,hz) in zip(word_ranges,word_targets,strict=True):
+                    goals[lo:hi+1] = [1200*math.log2(hz/214)]*(hi-lo+1)
+                register = goals,self.reach
             selected = choose_phrase(desired,self.selection,pitches,lengths,word_ranges,self.lexical,
                                      link_weight,self.bank.get("phrase_model",{}).get("span_weight",0.),targets,flank_cost,
                                      self.bank.get("phrase_model",{}).get("repeat_cost",0.),
                                      self.bank.get("phrase_model",{}).get("lateral_cost",0.),
                                      self.bank.get("phrase_model",{}).get("dental_cost",0.),
-                                     self.bank.get("phrase_model",{}).get("dental_release",0.))
+                                     self.bank.get("phrase_model",{}).get("dental_release",0.),register,
+                                     self.bank.get("phrase_model",{}).get("extra_join_cost",0.))
             if self.expression:
                 annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),targets)
             else:
