@@ -70,6 +70,7 @@ if __name__ == "__main__":
     cli.add_argument("model", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--texts", type=Path, default=WORK/"hard20-wide")
+    cli.add_argument("--scripts", type=Path, help="Optional alternative punctuation for the same texts")
     cli.add_argument("--dictionary", type=Path, default=WORK/"hard20/pronunciation.dict")
     args = cli.parse_args()
     os.environ["PATH"] = str(ROOT/"local/bin")+os.pathsep+os.environ.get("PATH", "")
@@ -79,6 +80,13 @@ if __name__ == "__main__":
     if state["kind"] != "reading":
         cli.error("Expected a neural acoustic model")
     texts = sorted((args.texts/"synth/cori").glob("06-*--python.lab"))
+    if args.scripts:
+        from control_clause import clauses
+        edited = [args.scripts/path.name for path in texts]
+        for source, candidate in zip(texts, edited, strict=True):
+            if list(clauses(source.read_text(), True)) != list(clauses(candidate.read_text(), True)):
+                cli.error(f"Changed words or clause boundaries in {source.name}")
+        texts = edited
     if not texts:
         cli.error("Missing chapter-six texts")
     args.output.mkdir()

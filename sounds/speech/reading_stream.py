@@ -31,12 +31,23 @@ def trailing_frames(text, predicted, lead):
     return max(1, max(low, min(high, round(predicted)+lead))-lead)
 
 
-def cut(text, limit):
+def cut(text, limit, *, tag_gaps=False):
     """Wait for whitespace after punctuation and protect split words and titles."""
     stop = len(text)
     for match in BOUNDARY.finditer(text):
         if match.group() == "." and TITLE_BEFORE_PERIOD.search(text[:match.start()]):
             continue
+        if tag_gaps and match.group()[0] in "?!" and match.group()[-1] in '"”':
+            # Keep the reporting clause with its quotation. Wait for up to
+            # two complete words, bounded by a newline or 32 characters.
+            from reading_dialogue import attribution
+            tail = text[match.end():match.end()+32]
+            line = tail.partition("\n")[0]+(" " if "\n" in tail else "")
+            words = re.findall(r"[a-z]+(?=[^a-z])", line.lower())
+            if len(words) < 2 and len(tail) < 32 and "\n" not in tail:
+                break
+            if attribution(words):
+                continue
         stop = match.end()
         break
     # A long sentence can be segmented earlier at a natural clause break.
@@ -47,7 +58,7 @@ def cut(text, limit):
     return stop if stop < len(text) or text.endswith("\n") else None
 
 
-def sentences(stream, limit=48):
+def sentences(stream, limit=48, *, tag_gaps=False):
     if limit < 1:
         raise ValueError("Invalid word limit")
     decode = codecs.getincrementaldecoder("utf-8")()
@@ -56,7 +67,7 @@ def sentences(stream, limit=48):
     while True:
         raw = read(4096)
         pending += decode.decode(raw, final=not raw)
-        while (end := cut(pending, limit)) is not None:
+        while (end := cut(pending, limit, tag_gaps=tag_gaps)) is not None:
             piece, pending = pending[:end].strip(), pending[end:].lstrip()
             if WORD.search(chunks(piece)):
                 yield piece

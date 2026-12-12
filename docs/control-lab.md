@@ -64,7 +64,8 @@ python tools/contrast_trials.py "$w/contrast"
 python tools/sentence_pitch.py "$w/arcs2" --modes expressive --seeds 413 414 415 416
 python tools/breath_trials.py "$w/breathsB" --modes wide --seeds 419 420 421 422
 python tools/punctuation_trials.py "$w/punctS" --sentence --modes mark --seeds 425 426 427 428
-cp "$w/punctS/selected/attention.pt" "$w/neural/neural.pt"
+python tools/attribution_trials.py "$w/attribution"
+cp "$w/attribution/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -185,6 +186,7 @@ The [sentence peak comparison](neural-peaks.md) measures peak placement with ful
 The [joint vowel trials](neural-nuclei.md) test timing and pitch at stressed nuclei.
 The [level trials](neural-levels.md) compare phrase dynamics and waveform feedback.
 The [junction trials](neural-junctions.md) add pitch, level and pause activity targets to sentence punctuation.
+The [dialogue trials](neural-dialogue.md) select contextual pauses before reporting clauses.
 
 ## Earlier screening runs
 

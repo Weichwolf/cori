@@ -1,0 +1,17 @@
+{
+  "purpose": "Question and exclamation transitions into reporting clauses.",
+  "cases": [
+    ["who", "“Who's there?” she asked, turning towards the window."],
+    ["bike", "“Mind the bike!” he shouted."],
+    ["come", "“Are you coming with us?” I asked."],
+    ["late", "“We're too late!” she cried, looking at her watch."],
+    ["joke", "“Is this a joke?” he repeated."],
+    ["next", "“What happens next?” she asked."],
+    ["here", "“I'm over here!” I called, waving both arms."],
+    ["hear", "“Can they hear us?” he whispered."],
+    ["why", "“Why?” I asked. “What have you done?”"],
+    ["cold", "“It's freezing!” she exclaimed, pulling the blanket over her knees."],
+    ["lost", "“Have we lost them?” he asked, glancing in the mirror."],
+    ["stop", "“Stop!” they shouted, but the driver didn't hear them."]
+  ]
+}

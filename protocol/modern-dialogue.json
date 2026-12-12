@@ -1,0 +1,17 @@
+{
+  "purpose": "Direct speech, interruptions, replies and narrative controls.",
+  "cases": [
+    ["call", "“Please don't hang up,” she said. “I can explain.”"],
+    ["stairs", "At the foot of the stairs he stopped. “Did you hear that?”"],
+    ["receipt", "“That's not my signature,” he said, sliding the receipt back across the desk."],
+    ["power", "“The power is back!” she called. “Look at the windows!”"],
+    ["reply", "“Where are you going?” “Home,” I said."],
+    ["plan", "“I have a plan,” she whispered, “but you'll have to trust me.”"],
+    ["glass", "He looked at the empty glass. “I thought you said you weren't thirsty.”"],
+    ["door", "“Wait. Don't open that door.” The handle began to turn."],
+    ["message", "The message read, “Your train has been cancelled.”"],
+    ["taxi", "“A taxi?” He laughed. “At this hour?”"],
+    ["station", "We reached the station just before the rain started."],
+    ["counter", "The last customer left a newspaper on the counter."]
+  ]
+}

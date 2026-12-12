@@ -63,9 +63,13 @@ def benchmark(cases):
     lex = read_lexicon(WORK/"hard20/pronunciation.dict")
     measurements = []
     for key, text in cases:
-        for sentence in sentences(io.BytesIO(text.encode())):
+        inside = False
+        for sentence in sentences(io.BytesIO(text.encode()), tag_gaps=state.get("tag_gaps", False)):
             start = time.perf_counter()
-            x = frame_inputs(net, sentence, lex, state, streaming=True).to(device)
+            x = frame_inputs(net, sentence, lex, state, streaming=True, inside=inside).to(device)
+            if state.get("tag_gaps") or "dialogue" in state.get("prominence", {}):
+                from reading_dialogue import quoted
+                _, inside = quoted(sentence, inside)
             mel = net(x, torch.ones(x.shape[:2], device=device, dtype=torch.bool))[0]
             layer = texture(net, sentence, x, mel)
             pieces = []

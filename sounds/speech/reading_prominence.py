@@ -97,7 +97,7 @@ def apply(phones, counts, silence, adjustments, mode, vowels=None):
 
 
 @torch.inference_mode()
-def predict(text, phones, counts, silence, config):
+def predict(text, phones, counts, silence, config, *, inside=False):
     from vocoder import RATE, STEP
     parts = []
     previous = ""
@@ -122,7 +122,13 @@ def predict(text, phones, counts, silence, config):
             net = Prominence(config["semantic"], config["neighbors"], config.get("width", 64))
         net.load_state_dict(weights)
         scores.append(net.eval()(padded, valid)[valid])
-    adjustment = torch.stack(scores).mean(0).numpy()
+    result = torch.stack(scores).mean(0)
+    mode = config["mode"]
+    if "dialogue" in config:
+        from reading_dialogue import adjust
+        result = adjust(text, padded, valid, result, config["dialogue"], inside)
+        mode = "both"
+    adjustment = result.numpy()
     adjustment[:, 0] *= config.get("scale", 1.)
     if config.get("preserve"):
         cursor = 0
@@ -131,7 +137,7 @@ def predict(text, phones, counts, silence, config):
             adjustment[group, 0] = preserve(milliseconds[group], adjustment[group, 0])
             cursor += length
     vowels = np.isin(phones[:, 2], config["vowels"]) if "vowels" in config else None
-    return apply(phones, counts, silence, adjustment, config["mode"], vowels)
+    return apply(phones, counts, silence, adjustment, mode, vowels)
 
 def preserve(duration, changes):
     """Redistribute time within each clause at the original predicted pace."""

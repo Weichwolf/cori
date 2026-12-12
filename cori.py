@@ -222,7 +222,7 @@ def load_network(state):
     return net.eval()
 
 
-def frame_inputs(net, text, lexicon, state, streaming=False):
+def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
@@ -254,7 +254,19 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         from reading_gaps import durations, MARKS
         from vocoder import RATE, STEP
         internal = [i for i in pauses if i not in (0, len(counts)-1)]
-        gaps = durations(text, state["gaps"], state.get("gap_marks", MARKS))
+        marks = state.get("gap_marks", MARKS)
+        if state.get("tag_gaps") and ("?" in text or "!" in text):
+            from reading_dialogue import tags
+            tagged = tags(text, inside)
+        else:
+            tagged = []
+        if any(tagged):
+            from reading_gaps import boundaries
+            gaps = durations(text, state["gaps"], MARKS)
+            gaps = [ms if tag or mark in marks else None for tag, ms, (_, mark, _) in
+                    zip(tagged, gaps, boundaries(text), strict=True)]
+        else:
+            gaps = durations(text, state["gaps"], marks)
         for i, ms in zip(internal, gaps, strict=True):
             if ms is not None:
                 counts[i] = round(ms*RATE/(1000*STEP))
@@ -275,7 +287,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         counts, local_pitch = predict_nucleus(text, features, counts, vocab[SILENCE], state["nucleus"])
     if "prominence" in state:
         from reading_prominence import predict as predict_prominence
-        counts, shift = predict_prominence(text, features, counts, vocab[SILENCE], state["prominence"])
+        counts, shift = predict_prominence(text, features, counts, vocab[SILENCE], state["prominence"],
+                                           inside=inside)
     if "nucleus" in state:
         shift = shift+local_pitch
     frames = expand(features, counts)
@@ -310,9 +323,13 @@ def stream_audio(source, lexicon, state):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = load_network(state).to(device)
     decoder = vocoder(device, state)
-    for sentence in sentences(source):
+    inside = False
+    for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False)):
         with torch.inference_mode():
-            x = frame_inputs(net, sentence, lexicon, state, streaming=True).to(device)
+            x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside).to(device)
+            if state.get("tag_gaps") or "dialogue" in state.get("prominence", {}):
+                from reading_dialogue import quoted
+                _, inside = quoted(sentence, inside)
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
             mel = net(x, valid)[0]
         from reading_air import texture

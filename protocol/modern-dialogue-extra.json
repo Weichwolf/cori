@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent prompts for a second dialogue training run.",
+  "cases": [
+    ["platform", "“This is our stop,” he said. “Quick, get your bag!”"],
+    ["reply", "I waited for an answer. “Well?”"],
+    ["change", "“I said Tuesday,” she replied, “not Thursday.”"],
+    ["list", "“We've forgotten something.” She looked at the list again. “The milk!”"],
+    ["check", "“Can you check the address?” he asked, already halfway out of the car."],
+    ["letter", "She broke the seal. “It's from my brother.”"],
+    ["gone", "“Gone?” he repeated. “What do you mean, gone?”"],
+    ["alarm", "“Keep your voice down,” I whispered. “You'll wake the baby.”"],
+    ["clock", "I glanced at the clock. “We have exactly four minutes.”"],
+    ["fish", "“Look!” A silver fish had jumped clean out of the water."],
+    ["pay", "“Let me pay,” said the man in the grey coat."],
+    ["lights", "“Who turned the lights off?” Nobody answered."]
+  ]
+}
