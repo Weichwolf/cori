@@ -50,6 +50,37 @@ class Streaming(unittest.TestCase):
         self.assertGreater(trailing_frames('Yes.', 1, 6), trailing_frames('Yes!', 1, 6))
         self.assertLess(trailing_frames('Why?”', 200, 6), 80)
 
+    def test_pause_decoder(self):
+        import torch
+        from reading_air import Air, blend, texture
+        from reading_stream import STEP, blocks
+        with torch.random.fork_rng(devices=[]):
+            net = torch.nn.Module()
+            net.air = Air(8)
+            mel = torch.full((1, 67, 80), -9.)
+            x = torch.zeros(1, 67, 12)
+            for start, count, phone in ((0, 10, 1), (10, 15, 2), (25, 42, 1)):
+                section = x[:, start:start+count]
+                section[..., 2] = phone
+                section[..., -2] = np.log(count/7)
+                section[..., -1] = (torch.arange(count)+.5)*2/count-1
+            mel[:, 45:47] = -3.
+            state = torch.get_rng_state()
+            layer = texture(net, "Read this.", x, mel)
+            self.assertTrue(torch.equal(torch.get_rng_state(), state))
+            other = texture(net, "Read this.", x, mel)
+            self.assertTrue(torch.equal(layer[0], other[0]))
+            weight = layer[1][0]
+            self.assertEqual(weight[:29*STEP].count_nonzero(), 0)
+            self.assertEqual(weight[38*STEP], 1)
+            self.assertEqual(weight[45*STEP+STEP//2], 0)
+            self.assertEqual(weight[-4*STEP:].count_nonzero(), 0)
+            def decode(m):
+                return m[..., 0].repeat_interleave(STEP, dim=-1)
+            full = blend(decode(mel), layer)[0]
+            piecewise = torch.cat(list(blocks(mel, decode, size=17, layer=layer)))
+            torch.testing.assert_close(full, piecewise, rtol=0, atol=0)
+
     def test_halo_and_encoding(self):
         import torch
         from reading_stream import RATE, STEP, blocks, pcm, write

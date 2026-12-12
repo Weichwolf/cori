@@ -38,7 +38,8 @@ python "$s/reading_net.py" "$w" "$w/contour" --seed 321 --steps 3000 --arch atte
 mkdir -p "$w/neural"
 python "$s/reading_gaps.py" "$w/four-books" "$w/contour/attention.pt" "$w/gap-comma" --seed 321
 python "$s/reading_pronunciation.py" "$w" "$w/gap-comma/attention.pt" "$w/diction"
-cp "$w/diction/attention.pt" "$w/neural/neural.pt"
+python "$s/reading_air.py" "$w" "$w/diction/attention.pt"
+cp "$w/air322/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -135,7 +136,8 @@ Blind listening and fresh prose outside development remain open.
 See [word-level results and pause selection](neural-timing.md) and
 [phrase context and pronunciation](neural-phrase.md) for the current
 CLI checkpoint and remaining acoustic deficits. See [separate timing and
-unprinted pauses](neural-breaks.md) for the next two comparisons.
+unprinted pauses](neural-breaks.md) for the next two comparisons. The current
+default adds [neural pause decoding](neural-air.md) to Diction.
 
 ## Earlier screening runs
 

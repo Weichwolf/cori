@@ -4,7 +4,8 @@ Cori is a private research project for British English speech at audiobook quali
 The aim is to make new readings nearly indistinguishable from Cori Samuel’s
 LibriVox recordings. The current priority is fully neural single-speaker TTS.
 The text model learns Cori's reading from the four books. A frozen neural vocoder
-converts its predicted spectrogram into a waveform.
+converts its predicted spectrogram into a waveform. A small [pause decoder](docs/neural-air.md)
+trained on Cori supplies the sound between speech segments in long gaps.
 
 See the [neural lab, setup and experiment matrix](docs/control-lab.md).
 With a selected local model and UK dictionary, run

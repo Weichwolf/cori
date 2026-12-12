@@ -19,6 +19,7 @@ import torch
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from cori import WORK, frame_inputs, load_network, read_lexicon, vocoder
+from reading_air import blend, texture
 from reading_stream import sentences, blocks, RATE
 
 
@@ -66,14 +67,15 @@ def benchmark(cases):
             start = time.perf_counter()
             x = frame_inputs(net, sentence, lex, state, streaming=True).to(device)
             mel = net(x, torch.ones(x.shape[:2], device=device, dtype=torch.bool))[0]
+            layer = texture(net, sentence, x, mel)
             pieces = []
-            for y in blocks(mel, decoder):
+            for y in blocks(mel, decoder, layer=layer):
                 pieces.append(y.cpu())
                 if len(pieces) == 1:
                     first = time.perf_counter()-start
             elapsed = time.perf_counter()-start
             audio = torch.cat(pieces)
-            full = decoder(mel).cpu()[0]
+            full = blend(decoder(mel), layer).cpu()[0]
             peak = (audio-full).abs().max().item()*32000
             measurements.append(dict(case=key, seconds=len(audio)/RATE, first_ms=first*1000,
                                      elapsed_s=elapsed, peak_pcm_error=peak))

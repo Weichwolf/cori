@@ -182,7 +182,7 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
             initial["net"].update({"phrase."+k:v for k,v in net.phrase.state_dict().items()})
         net.load_state_dict(initial["net"])
         fields = ("timing", "gaps", "gap_marks", "gap_seed", "pronunciations", "breaks",
-                  "break_threshold", "break_seconds")
+                  "break_threshold", "break_seconds", "air", "air_seed", "air_step")
         side_state = {k:initial[k] for k in fields if k in initial}
     opt = torch.optim.AdamW(net.parameters(), lr=.0003 if warm else .001, fused=True)
     weights = torch.tensor([1., .35, .6, .2, .15, .25], device="cuda")

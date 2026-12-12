@@ -108,6 +108,10 @@ def load_network(state):
     else:
         net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
     net.load_state_dict(state["net"])
+    if reading and "air" in state:
+        from reading_air import Air
+        net.air = Air()
+        net.air.load_state_dict(state["air"])
     if reading and "timing" in state:
         from reading_net import PhoneTiming
         net.timing = PhoneTiming(len(vocab)+1, state["width"], state.get("stress", False))
@@ -167,7 +171,8 @@ def predict(text, lexicon, state, *, pitch_trace=None):
         if pitch_trace is not None:
             pitch_trace.update(hz=(194*(pitch[0]/5).exp()).cpu().numpy(),
                                voiced=voice[0].sigmoid().cpu().numpy())
-        return vocoder(device)(mel).cpu()
+        from reading_air import blend, texture
+        return blend(vocoder(device)(mel), texture(net, text, x, mel)).cpu()
     return net(x)[0]
 
 
@@ -183,7 +188,8 @@ def stream_audio(source, lexicon, state):
             x = frame_inputs(net, sentence, lexicon, state, streaming=True).to(device)
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
             mel = net(x, valid)[0]
-        yield from pcm(mel, decoder)
+        from reading_air import texture
+        yield from pcm(mel, decoder, texture(net, sentence, x, mel))
 
 
 def main():
