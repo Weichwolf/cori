@@ -500,7 +500,13 @@ class Voice:
         dental = bank.get("phrase_model",{}).get("dental_d")
         if dental is None and bank.get("phrase_model",{}).get("dental_cost"):
             raise ValueError("Dental selection requires source labels")
+        self.bend_variants = None
+        if bank.get("phrase_model",{}).get("bend_variants",{}).get("enabled"):
+            from bend_variants import index
+            self.bend_variants = index(bank["units"])
         for position,unit in enumerate(playback_zones(bank)):
+            if "variant" in unit:
+                continue
             if dental is not None and "d" in unit["phones"]:
                 mask = dental.get(str(position),0)
                 unit = dict(unit,dentals=[(j,bool(mask & (1<<j)))
@@ -1011,6 +1017,9 @@ def compile_voice(text, voice, bank_directory, *, continuing=False, next_word=No
     if model := voice.bank.get("phrase_model",{}).get("bend_filter"):
         from bend_filter import correct
         correct(score,voice.expression,model)
+    if voice.expression and voice.bend_variants:
+        from bend_variants import route
+        route(score,voice.bend_variants,voice.expression.bend_range)
     return score
 
 
@@ -1087,7 +1096,8 @@ def stream_midi(voice, directory):
         # Cache per-unit pitch estimates before accepting the first block
         # for configurations with little remaining delivery headroom.
         if (voice.expression.model.get("wheel_residual",{}).get("steady")
-                or voice.expression.model.get("final_hold")):
+                or voice.expression.model.get("final_hold")
+                or voice.expression.model.get("bend_variants")):
             for file in voice.expression.units:
                 voice.expression.contour(file)
         if filter_model := voice.expression.model.get("bend_filter"):

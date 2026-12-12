@@ -75,6 +75,8 @@ class Expression:
         self.transitions = defaultdict(list)
         self.releases = {}
         for unit in self.units.values():
+            if "variant" in unit:
+                continue
             if unit.get("held_take"):
                 self.held_takes[tuple(unit["phones"])].append(unit)
             elif unit.get("nucleus"):

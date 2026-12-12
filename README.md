@@ -11,8 +11,8 @@ See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),
 [lateral articulation](docs/laterals.md), [dental stops](docs/dental.md),
 [vowel register](docs/vowel-register.md), [pause placement](docs/pause-placement.md),
 [rounded stops](docs/labial.md), [word contrast](docs/word-contrast.md),
-[pitch correction](docs/wheel-residual.md), [vowel filtering](docs/bend-filter.md)
-and [source pitch at joins](docs/edge-register.md).
+[pitch correction](docs/wheel-residual.md), [vowel filtering](docs/bend-filter.md),
+[source pitch at joins](docs/edge-register.md) and [bend-specific samples](docs/bend-variants.md).
 The Python reference runs on CPU.
 The GPU training tools use PyTorch and Triton. Audiobook listening
 qualification remains open. Recordings and playable banks stay local.
