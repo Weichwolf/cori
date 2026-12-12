@@ -569,10 +569,10 @@ class Voice:
 
     def plan(self, text, *, observe_word=None, observe_pace=None, observe_target=None,
              continuing=False, next_word=None, observe_clause=None, previous_mark="."):
-        inferred = set()
+        inferred = {}
         if self.parse_clause and self.bank["phrase_model"].get("breath_group"):
-            from breath_group import locate,PAUSE_MS
-            text,inferred = locate(text,self.parse_clause,self.bank["phrase_model"]["breath_group"])
+            from breath_group import plan_breaks
+            text,inferred = plan_breaks(text,self.parse_clause,self.bank["phrase_model"]["breath_group"])
         word_count = 0
         links = self.bank.get("phrase_model",{}).get("linked_commas",())
         trailing = self.bank.get("phrase_model",{}).get("trailing_commas",())
@@ -612,7 +612,7 @@ class Voice:
                         if part[-1]=="." and pause is not None and PARAGRAPH.match(tail):
                             pause += reading.get("paragraph",0)
                 if part=="," and word_count in inferred:
-                    pause = self.bank["phrase_model"]["breath_group"].get("pause_ms",PAUSE_MS)
+                    pause = inferred[word_count]
                 if pause is not None:
                     extra = max(0,pause/1000-2*CLAUSE_EDGE_SECONDS)
                 else:

@@ -45,6 +45,36 @@ class PauseTests(unittest.TestCase):
         self.assertGreater(updated[2],3000)
         self.assertLessEqual(max(updated),3480)
 
+    def test_introductory_pause_is_a_fallback(self):
+        from breath_group import plan_breaks
+        from unittest.mock import patch
+
+        tree = (("ADP",2,"case"),("DET",2,"det"),("NOUN",6,"obl"),("ADP",4,"case"),
+                ("NOUN",2,"nmod"),("PRON",6,"nsubj"),("VERB",-1,"root"),("ADV",6,"advmod"))
+        text = "Stay. After the celebration in London she travelled home."
+        with patch("break_net.cut",return_value=None) as choose:
+            model = dict(layers=[],intro_ms=120)
+            parse = lambda words:tree
+            self.assertEqual(plan_breaks(text,parse,model),
+                             ("stay. after the celebration in london, she travelled home.",{6:120}))
+            self.assertEqual(plan_breaks(text,parse,dict(layers=[]))[1],{})
+            ambiguous = tree[:-1]+(("PRON",8,"expl"),("VERB",6,"ccomp"))
+            self.assertEqual(plan_breaks("After the celebration in London she thought there was",
+                                         lambda words:ambiguous,model)[1],{})
+            for value in (True,0,501):
+                with self.assertRaises(ValueError):
+                    plan_breaks(text,parse,dict(model,intro_ms=value))
+            choose.return_value = 3
+            self.assertEqual(plan_breaks(text,parse,dict(model,pause_ms=240))[1],{4:240})
+
+    def test_short_or_subordinate_introductions(self):
+        from breath_group import introductory_boundary
+
+        tree = (("ADP",2,"case"),("DET",2,"det"),("NOUN",4,"obl"),
+                ("PRON",4,"nsubj"),("VERB",-1,"root"),("ADV",4,"advmod"))
+        for text in ("in the car he travelled home","after which celebration he travelled home"):
+            self.assertIsNone(introductory_boundary(text.split(),lambda words:tree))
+
     def test_inventory_only(self):
         with TemporaryDirectory() as folder:
             path = Path(folder)/"cases.npz"

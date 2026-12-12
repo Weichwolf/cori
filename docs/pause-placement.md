@@ -152,3 +152,92 @@ for name in elastic leisure; do
     python "$s/check_stream.py" "$w/$name" "$w/$name-stream" --long-first --prose
 done
 ```
+
+## Long introductions before a personal subject
+
+Start with [Bvoice24](bend-filter.md). The pause network's four book
+settings all rank “country” above “oblivion” in 06-0006. They give
+0.40–0.49 before “he conducted” in 06-0020 and just 0.07–0.13 before
+“I include” in 06-0053. Changing the book setting alone appears unlikely
+to find these breaks reliably.
+
+Test an optional fallback when the original planner chooses no break.
+Look for an initial preposition, optionally after a coordinator, followed
+by a long noun group and then a personal pronoun tagged as a subject.
+Require 1.4 estimated seconds on the left excluding the coordinator and
+0.85 on the right. Exclude earlier verbs, auxiliaries and common relative
+and subordinate markers. Reject a second subject or expletive after the
+pronoun's governor. Use a planning comma to restart the phrase model
+and encode the resulting timing, articulation and melody in MIDI. The
+bank PCM and playback patch stay fixed.
+
+The inventory diagnostic counts aligned pairs matching the rule before
+checking for an existing cut. These are exploratory counts. The two
+development misses motivated the rule and the inventory informed its
+thresholds. The 0/120/250 columns give gap MAE in ms for constant delays,
+excluding changes in articulation and alignment.
+
+| Book | Candidates | ≥120 ms | ≤35 ms | Median ms | 0 | 120 | 250 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Frankenstein | 8 | 3 | 3 | 40 | 198.8 | 193.8 | 226.2 |
+| War of the Worlds | 9 | 7 | 2 | 210 | 218.9 | 145.6 | 117.8 |
+| Black Beauty | 9 | 8 | 1 | 310 | 264.4 | 164.4 | 96.7 |
+
+No examples qualified in A Guide to Men. The second-subject guard
+removed three long gaps from Black Beauty. On the fresh prompt
+“In the yellow letter from London I read yesterday there was a small
+surprise” it prevents a false pause before “I”. The original planner
+still splits “In the last chapter of the novel I finished yesterday the
+travellers return to Naples” before “I”.
+
+### CPU playback from serialized MIDI
+
+Only two of 32 development scores changed. Use Bvoice24's reference
+timings for arrivals and gaps. Count a miss where Cori pauses for at
+least 120 ms and the aligned replay has at most 35 ms. Use fresh
+alignments for the duration percentiles.
+
+| Run | Arrival MAE ms | Gap MAE ms | Misses | New | Duration p90 ms | Weak joins |
+|---|---:|---:|---:|---:|---:|---:|
+| Bvoice24 | 295.2 | 16.71 | 15 | 6 | 102 | 24 |
+| Intro120 | 291.3 | 16.36 | 13 | 6 | 110 | 25 |
+| Intro250 | 287.7 | 16.02 | 13 | 6 | 110 | 26 |
+
+Median errors remained 7.30 dB, 136.75 cents and 30 ms. Intro250
+increased impulse flags from 141 to 142 with 19 near boundaries in both.
+After “his friend” I hear a clearer restart on “he conducted” with
+Intro250 (260 ms vs 290 recorded). “Domestic circle” now has a distinct
+ending before “I include” (250 ms in both). The vowel in “circle” still
+sounds uneven. On “After a long walk in the rain she sat down by the
+fire” both versions separate “rain” from “she” clearly. “Fire” sounds
+strained. The missing pause after “seek him out” remains.
+
+Keep Intro250 as an optional timing comparison. The inventory evidence
+for Frankenstein is weak and the two examples cannot establish a general
+improvement. After the guard change all 32 Intro250 MIDI files and CPU
+renders reproduced byte for byte. Hybrid replay matched 12,609,373
+frames. The 2,880-zone bank estimate is 29,999,414 bytes. The prose
+stream gave identical MIDI and 40.8 ms minimum margin after startup.
+Independent readings remain sealed.
+
+Use the same shell helpers as in the vowel filtering experiment.
+
+```sh
+w="$PWD/local/cori-speech"
+s=sounds/speech
+python "$s/measure_intro.py" "$w/four-books" "$w/bvoice24/english.udpipe"
+for ms in 120 250; do
+    params=$(python - "$w/bvoice24/phrase-model.json" "$ms" <<'PY'
+import json,sys
+model = json.load(open(sys.argv[1]))["breath_group"]
+print(json.dumps(dict(breath_group=dict(model,intro_ms=int(sys.argv[2])))))
+PY
+)
+    variation bvoice24 "intro$ms" "$params"
+done
+evaluate_rhythm 32 wide intro120 intro250
+python "$s/measure_phrasing.py" "$w"/{bvoice24,intro120,intro250}-wide
+python tools/check_bank.py "$w/intro250"
+python tools/benchmark_synth.py "$w/intro250" "$w/intro250-wide"/*.mid
+python "$s/check_stream.py" "$w/intro250" "$w/intro250-stream" --long-first --prose
+```
