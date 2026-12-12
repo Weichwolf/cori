@@ -939,6 +939,9 @@ def compile_voice(text, voice, bank_directory, *, continuing=False, next_word=No
         if radius := voice.bank["phrase_model"].get("phase_chain_frames"):
             from phase_chain import refine
             refine(score["messages"],voice.bank,voice.expression.load,radius)
+    if scale := voice.bank.get("phrase_model",{}).get("cc_scale"):
+        from breath import scale_controllers
+        scale_controllers(score["messages"],scale)
     return score
 
 

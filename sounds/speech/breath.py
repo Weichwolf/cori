@@ -179,3 +179,20 @@ def envelope_control(score,mix,marks,expected,model,groups=None,gain=0.):
     if changes[-1][1][2] != NEUTRAL:
         changes.append((len(mix),[0xb0|CHANNEL,2,NEUTRAL]))
     score["messages"] = sorted(changes+score["messages"],key=lambda event:event[0])
+
+
+def cc_tables(depth,contrast):
+    """Scale existing CC2 and CC53 gestures without changing wire timing."""
+    if not (isinstance(depth,int) and isinstance(contrast,int)
+            and 0<=depth<=127 and 0<=contrast<=200):
+        raise ValueError("Invalid MIDI scaling")
+    return {2:[min(127,max(1,round(NEUTRAL+(i-NEUTRAL)*contrast/100))) if i else 0
+               for i in range(128)],
+            53:[min(127,round(i*depth/8)) for i in range(128)]}
+
+
+def scale_controllers(messages,params):
+    lookup = cc_tables(*params)
+    for _,m in messages:
+        if m[0]&240==176 and m[1] in lookup:
+            m[2] = lookup[m[1]][m[2]]
