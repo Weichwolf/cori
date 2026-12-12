@@ -1008,6 +1008,9 @@ def compile_voice(text, voice, bank_directory, *, continuing=False, next_word=No
     if scale := voice.bank.get("phrase_model",{}).get("cc_scale"):
         from breath import scale_controllers
         scale_controllers(score["messages"],scale)
+    if model := voice.bank.get("phrase_model",{}).get("bend_filter"):
+        from bend_filter import correct
+        correct(score,voice.expression,model)
     return score
 
 
@@ -1081,6 +1084,10 @@ def stream_midi(voice, directory):
             for unit in choices:
                 voice.expression.flank(unit,True)
                 voice.expression.flank(unit,False)
+        if filter_model := voice.expression.model.get("bend_filter"):
+            from bend_filter import options
+            options(tuple(voice.expression.parallel_bp12),voice.expression.model["balance_depth"],
+                    filter_model["limit"])
     print(json.dumps({"sample_rate":RATE,"format":"timed MIDI channel messages"}),flush=True)
     cursor = round(PRELUDE*RATE)
     links = voice.bank.get("phrase_model",{}).get("linked_commas",())
