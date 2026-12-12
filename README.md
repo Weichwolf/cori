@@ -14,7 +14,9 @@ time scales. Four [sentence Transformers](docs/neural-sentence-pitch.md)
 adjust pitch within each word. The [pause models](docs/neural-breaths.md) predict multiple
 pauses inside unpunctuated clauses. A [sentence context model](docs/neural-punctuation.md)
 predicts comma durations and [pauses before reporting clauses](docs/neural-dialogue.md)
-after quoted questions and exclamations. A [phone timing model](docs/neural-segments.md)
+after quoted questions and exclamations. The [reporting voice model](docs/neural-relative.md)
+learns how much quieter to read phrases such as “she asked” after direct speech.
+A [phone timing model](docs/neural-segments.md)
 uses word stress and sentence context to adjust the duration of each sound.
 A frozen neural vocoder
 converts its predicted spectrogram into a waveform. A small [pause decoder](docs/neural-air.md)

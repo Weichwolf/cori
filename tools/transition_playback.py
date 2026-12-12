@@ -58,6 +58,12 @@ def freeze(state, records, folder):
         x = controls.cuda()
         mel = net(x, torch.ones(x.shape[:2], device="cuda", dtype=torch.bool))[0]
         wave = blend(decoder(mel), texture(net, text, controls, mel))[0]
+        if "relative" in state:
+            from reading_relative import envelope
+            gain = envelope(text, controls, state["relative"])
+            if gain is not None:
+                wave = wave*gain.to(wave.device)
+                np.save(folder/(key+".gain.npy"), gain.numpy())
         frames = controls[0].numpy()
         if word_clock(frames)[-1]+1 != len(q):
             raise ValueError("Inconsistent word clock")

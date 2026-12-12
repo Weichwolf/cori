@@ -65,7 +65,11 @@ python tools/sentence_pitch.py "$w/arcs2" --modes expressive --seeds 413 414 415
 python tools/breath_trials.py "$w/breathsB" --modes wide --seeds 419 420 421 422
 python tools/punctuation_trials.py "$w/punctS" --sentence --modes mark --seeds 425 426 427 428
 python tools/attribution_trials.py "$w/attribution"
-cp "$w/attribution/attention.pt" "$w/neural/neural.pt"
+python tools/inventory_joins.py "$w/joins" "$MFA_ROOT_DIR/pretrained_models"
+python tools/joined_inventory.py "$w/joins" "$w/dash-joins" --breaks
+python tools/relative_levels.py local/relative-train --freeze
+python tools/relative_trials.py local/relative-train "$w/relative"
+cp "$w/relative/selected/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -187,6 +191,7 @@ The [joint vowel trials](neural-nuclei.md) test timing and pitch at stressed nuc
 The [level trials](neural-levels.md) compare phrase dynamics and waveform feedback.
 The [junction trials](neural-junctions.md) add pitch, level and pause activity targets to sentence punctuation.
 The [dialogue trials](neural-dialogue.md) select contextual pauses before reporting clauses.
+The [reporting voice model](neural-relative.md) learns how far to lower the voice after direct speech.
 The [quotation boundary trials](neural-transitions.md) repair lost separators and compare pitch and timing changes at switches.
 
 ## Earlier screening runs

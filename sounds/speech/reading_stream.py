@@ -79,7 +79,7 @@ def sentences(stream, limit=48, *, tag_gaps=False):
             raise ValueError("Input token too long")
 
 
-def blocks(mel, decoder, size=BLOCK, layer=None):
+def blocks(mel, decoder, size=BLOCK, layer=None, gain=None):
     """Discard each halo so convolutional padding is audible only at true endpoints."""
     if size < 1:
         raise ValueError("Invalid block size")
@@ -93,14 +93,16 @@ def blocks(mel, decoder, size=BLOCK, layer=None):
         if layer is not None:
             from reading_air import blend
             chunk = blend(chunk, layer, start*STEP)
+        if gain is not None:
+            chunk = chunk*gain[start*STEP:end*STEP]
         yield chunk[0]
 
 
-def pcm(mel, decoder, layer=None):
+def pcm(mel, decoder, layer=None, *, gain=None):
     length = mel.shape[1]*STEP
     edge = np.linspace(0, 1, round(.005*RATE), dtype=np.float32)
     offset = 0
-    for block in blocks(mel, decoder, layer=layer):
+    for block in blocks(mel, decoder, layer=layer, gain=gain):
         samples = block.cpu().numpy().copy()
         if not np.isfinite(samples).all():
             raise ValueError("Nonfinite speech signal")

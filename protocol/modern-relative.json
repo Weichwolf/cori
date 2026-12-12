@@ -1,0 +1,17 @@
+{
+  "purpose": "Fresh reporting clauses with varying emotional context and punctuation.",
+  "cases": [
+    ["train", "“That's the last train,” she said, looking at her phone."],
+    ["door", "“Did you lock the door?” he asked."],
+    ["code", "“Send me the code,” I whispered. “I'll try again.”"],
+    ["update", "“The update failed,” he said. “We've lost everything.”"],
+    ["park", "“It's lovely here,” she said quietly."],
+    ["bus", "“Run!” she cried. “The bus is leaving!”"],
+    ["coffee", "“Just coffee,” I replied, putting my card away."],
+    ["early", "“You're early,” he remarked, glancing at the clock."],
+    ["keys", "“Where are my keys?” she asked, already halfway down the stairs."],
+    ["video", "“Turn the camera off,” he whispered."],
+    ["wait", "“Wait a minute,” I said. “Is that really you?”"],
+    ["blue", "“The blue one,” she repeated. “On your left.”"]
+  ]
+}

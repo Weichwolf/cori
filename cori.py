@@ -312,7 +312,13 @@ def predict(text, lexicon, state, *, pitch_trace=None):
             pitch_trace.update(hz=(194*(pitch[0]/5).exp()).cpu().numpy(),
                                voiced=voice[0].sigmoid().cpu().numpy())
         from reading_air import blend, texture
-        return blend(vocoder(device, state)(mel), texture(net, text, x, mel)).cpu()
+        audio = blend(vocoder(device, state)(mel), texture(net, text, x, mel)).cpu()
+        if "relative" in state:
+            from reading_relative import envelope
+            gain = envelope(text, x, state["relative"])
+            if gain is not None:
+                audio = audio*gain
+        return audio
     return net(x)[0]
 
 
@@ -327,13 +333,17 @@ def stream_audio(source, lexicon, state):
     for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False)):
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside).to(device)
-            if state.get("tag_gaps") or "dialogue" in state.get("prominence", {}):
+            gain = None
+            if "relative" in state:
+                from reading_relative import envelope
+                gain = envelope(sentence, x, state["relative"], inside)
+            if "relative" in state or state.get("tag_gaps") or "dialogue" in state.get("prominence", {}):
                 from reading_dialogue import quoted
                 _, inside = quoted(sentence, inside)
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
             mel = net(x, valid)[0]
         from reading_air import texture
-        yield from pcm(mel, decoder, texture(net, sentence, x, mel))
+        yield from pcm(mel, decoder, texture(net, sentence, x, mel), gain=gain)
 
 
 def main():

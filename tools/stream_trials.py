@@ -67,19 +67,25 @@ def benchmark(cases):
         for sentence in sentences(io.BytesIO(text.encode()), tag_gaps=state.get("tag_gaps", False)):
             start = time.perf_counter()
             x = frame_inputs(net, sentence, lex, state, streaming=True, inside=inside).to(device)
-            if state.get("tag_gaps") or "dialogue" in state.get("prominence", {}):
+            gain = None
+            if "relative" in state:
+                from reading_relative import envelope
+                gain = envelope(sentence, x, state["relative"], inside)
+            if "relative" in state or state.get("tag_gaps") or "dialogue" in state.get("prominence", {}):
                 from reading_dialogue import quoted
                 _, inside = quoted(sentence, inside)
             mel = net(x, torch.ones(x.shape[:2], device=device, dtype=torch.bool))[0]
             layer = texture(net, sentence, x, mel)
             pieces = []
-            for y in blocks(mel, decoder, layer=layer):
+            for y in blocks(mel, decoder, layer=layer, gain=gain):
                 pieces.append(y.cpu())
                 if len(pieces) == 1:
                     first = time.perf_counter()-start
             elapsed = time.perf_counter()-start
             audio = torch.cat(pieces)
             full = blend(decoder(mel), layer).cpu()[0]
+            if gain is not None:
+                full = full*gain.cpu()
             peak = (audio-full).abs().max().item()*32000
             measurements.append(dict(case=key, seconds=len(audio)/RATE, first_ms=first*1000,
                                      elapsed_s=elapsed, peak_pcm_error=peak))

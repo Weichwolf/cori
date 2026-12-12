@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Predict and smooth the level change when a reader returns to narration."""
+
+import numpy as np
+import torch
+from torch import nn
+
+from control_clause import clauses
+from reading_dialogue import attribution, quoted
+from vocoder import STEP, RATE
+
+
+def spans(text, inside=False):
+    flags, _ = quoted(text, inside)
+    if not any(flags):
+        return
+    words, marks = [], {}
+    for tokens, mark in clauses(text, complete=True):
+        words.extend(tokens)
+        marks[len(words)] = mark
+    if len(flags) != len(words):
+        raise ValueError("Inconsistent quotation clock")
+    for k in range(1, len(words)):
+        if not flags[k-1] or flags[k]:
+            continue
+        end = k+1
+        while end < min(k+6, len(words)) and not flags[end] and end not in marks:
+            end += 1
+        start = k-2 if k >= 2 and flags[k-2] else k-1
+        tag = attribution(words[k:end])
+        mark = marks.get(k)
+        yield start, k, end, [tag, mark == ",", mark in ("?", "!"), mark == ".",
+                              end-k == 2, words[k] in ("i", "he", "she", "we", "they"),
+                              k+1 < end and words[k+1] == "said", (end-k)/6]
+
+
+class Relative(nn.Module):
+    def __init__(self, width):
+        super().__init__()
+        self.net = nn.Sequential(nn.Linear(8, width), nn.SiLU(), nn.Linear(width, 6))
+        nn.init.zeros_(self.net[-1].weight)
+        nn.init.zeros_(self.net[-1].bias)
+
+    def forward(self, x):
+        return 7*self.net(x).tanh()
+
+
+def envelope(text, frames, config, inside=False):
+    segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
+    if not segments:
+        return None
+    model = Relative(config["width"]).eval()
+    x = torch.tensor([s[-1] for s in segments], dtype=torch.float32)
+    results = []
+    with torch.no_grad():
+        for state in config["states"]:
+            model.load_state_dict(state)
+            results.append(model(x))
+    values = torch.stack(results).mean(0).numpy().clip(-7, 0)
+    f = frames[0].cpu().numpy()
+    onset = (f[:, -1] < -1+2/(7*np.exp(f[:, -2]))) & (f[:, 7] == 1)
+    starts = np.r_[np.flatnonzero(onset), len(f)]*STEP
+    if len(starts)-1 != len(quoted(text, inside)[0]):
+        raise ValueError("Inconsistent frame count")
+    db = np.zeros(len(f)*STEP, dtype=np.float32)
+    for (_, k, end, _), gains in zip(segments, values, strict=True):
+        for i in range(k, end):
+            db[starts[i]:starts[i+1]] = gains[i-k]
+    # Smooth step changes over 50 ms, independent of decoder block boundaries.
+    radius = round(.025*RATE)
+    total = np.cumsum(np.pad(db, (radius+1, radius)), dtype=float)
+    smooth = (total[2*radius+1:]-total[:-2*radius-1])/(2*radius+1)
+    return torch.from_numpy(np.power(10, smooth/20).astype(np.float32)).to(frames.device)
