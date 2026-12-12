@@ -155,6 +155,15 @@ def load_network(state):
         from reading_colour import Colour
         net.colour = Colour(state["colour_width"])
         net.colour.load_state_dict(state["colour"])
+    if reading and "dynamics" in state:
+        from reading_dynamics import Dynamics
+        net.dynamics = Dynamics(state["dynamics_lexical"])
+        net.dynamics.load_state_dict(state["dynamics"])
+    if reading and "flow" in state:
+        from reading_flow import Flow
+        net.flow = Flow(state["flow_width"])
+        net.flow.load_state_dict(state["flow"])
+        net.flow_scale = state["flow_scale"]
     if reading and "roles" in state:
         from reading_context import Context
         net.roles = Context(state["roles"])

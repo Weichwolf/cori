@@ -18,11 +18,14 @@ from vocoder import Vocoder, slaney, SIZE, STEP
 
 
 @torch.no_grad()
-def prepare(work, state):
+def prepare(work, state, stress=None):
     vocab, x, target, train, validation = load(
-        work/"control-all", work/"clause-units.json", "cuda", VALID, work/"mel22")
+        work/"control-all", work/"clause-units.json", "cuda", VALID, work/"mel22", stress)
     if state["vocab"] != vocab or state.get("stress") or "accent" in state:
         raise ValueError("Expected Context acoustic features")
+    # Aligned inputs contain no text-predicted half-word pitch offsets.
+    if "prominence" in state:
+        state = {k: v for k, v in state.items() if k != "prominence"}
     net = load_network(state).cuda()
     cache = torch.empty_like(target)
     groups = []
@@ -37,7 +40,16 @@ def prepare(work, state):
                 rows = x[ids, :-1].float().masked_fill(~valid[..., None], 0)
                 mel = net(rows, valid)[0]
                 cache[ids[valid]] = mel[valid].half()
+    if stress is not None:
+        return cache, target, *groups, x[:, :-1]
     return cache, target, *groups
+
+
+def aligned_reader():
+    """Rebuild the common input from the selected sentence punctuation model."""
+    from lexical_stress import load as positions
+    state = torch.load(WORK/"punctS/selected/attention.pt", map_location="cpu", weights_only=True)
+    return state, prepare(WORK, state, positions(WORK/"hard20/stress.dict"))
 
 
 def analyse(audio, window, bands):

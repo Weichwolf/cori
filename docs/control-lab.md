@@ -179,6 +179,7 @@ The earlier [word boundary models](neural-boundaries.md) learn where to pause an
 The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.
 The [predicted duration runs](neural-predicted-clock.md) test separate phrase and vowel corrections.
+The [vowel dynamics and flow experiments](neural-dynamics.md) retain [Sentence Mark](neural-punctuation.md).
 
 ## Earlier screening runs
 

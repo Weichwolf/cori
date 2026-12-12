@@ -156,6 +156,10 @@ class Reading(Melody):
             mel = self.detail(mel, valid)
         if hasattr(self, "colour"):
             mel = self.colour(mel)
+        if hasattr(self, "dynamics"):
+            mel = self.dynamics(mel, x)
+        if hasattr(self, "flow"):
+            mel = self.flow.sample(mel, valid, self.flow_scale)
         return mel, duration.float(), pitch, voice, energy
 
 
