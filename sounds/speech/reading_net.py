@@ -117,6 +117,9 @@ class Reading(Melody):
                 from reading_melody import clause_pitch
                 local = clause_pitch(self.pitch_sources, x, valid)
                 pitch = torch.lerp(pitch, local, self.clause_mix)
+            if hasattr(self, "band_gain"):
+                from reading_melody import bands
+                pitch = pitch+bands(pitch, voice.sigmoid()*valid) @ self.band_gain
             if self.pitch_gain != 1:
                 weights = voice.sigmoid()*valid
                 center = (pitch*weights).sum(1, keepdim=True)/weights.sum(1, keepdim=True).clamp_min(1)

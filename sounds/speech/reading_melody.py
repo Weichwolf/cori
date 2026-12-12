@@ -22,6 +22,8 @@ def attach(net, state):
         model.load_state_dict(source["weights"])
         net.pitch_sources.append(model)
     net.pitch_gain = state["pitch_gain"]
+    if "band_gain" in state:
+        net.register_buffer("band_gain", state["band_gain"])
     net.clause_mix = state.get("clause_mix", 0.)
 
 
@@ -65,6 +67,19 @@ def clause_pitch(sources, x, valid):
     packed = x.flatten(0, 1)[ids].masked_fill(~mask[..., None], 0)
     contours = [source.analyze(packed, mask)[2][0] for source in sources]
     return x.new_zeros(valid.shape).masked_scatter(valid, torch.stack(contours).mean(0)[mask])
+
+
+def bands(pitch, weights):
+    """Split log pitch into four rates of movement about the reading mean."""
+    from torch.nn.functional import avg_pool1d
+    values = [pitch]
+    pair = torch.stack((pitch*weights, weights), 1)
+    for window in (9, 31, 99):
+        local, mass = avg_pool1d(pair, window, 1, window//2).unbind(1)
+        values.append(torch.where(mass > 1e-5, local/mass.clamp_min(1e-5), pitch))
+    centre = (pitch*weights).sum(1, keepdim=True)/weights.sum(1, keepdim=True).clamp_min(1e-5)
+    values.append(centre)
+    return torch.stack([a-b for a, b in zip(values, values[1:])], -1)
 
 
 if __name__ == "__main__":

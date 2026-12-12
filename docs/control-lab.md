@@ -53,7 +53,8 @@ python "$s/reading_melody.py" "$w/duet" "$w/air-glides/attention.pt" \
 python tools/context_trials.py "$w/context" --listen
 python tools/vowel_trials.py "$w/side"
 python tools/form_trials.py "$w/side/selected/attention.pt" "$w/forms2"
-cp "$w/forms2/learned/attention.pt" "$w/neural/neural.pt"
+python tools/contour_trials.py "$w/forms2/learned/attention.pt" "$w/bands"
+cp "$w/bands/balance348/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -157,7 +158,8 @@ The current CLI also adds [context-sensitive pronunciation](neural-context.md).
 The [waveform loss experiments](neural-colour.md) improved spectral agreement
 without a clear listening preference. The selected checkpoint adds a
 [localized vowel correction](neural-detail.md) and
-[contextual function words](neural-forms.md) to Context.
+[contextual function words](neural-forms.md) to Context. It calibrates
+[pitch movement at four time scales](neural-contour.md).
 The [generator adaptation trials](neural-vocoder.md) tune the final HiFi-GAN layers and measure spectral movement.
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
 The [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.

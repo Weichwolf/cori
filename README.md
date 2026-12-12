@@ -7,7 +7,9 @@ The text model learns Cori's reading from the four books. A
 [context model](docs/neural-context.md) chooses between pronunciations of
 17 ambiguous words, including read, live and wind. A [learned vowel
 correction](docs/neural-detail.md) separates side from said. Two
-[phrase models](docs/neural-melody.md) predict the pitch contour together. A frozen neural vocoder
+[phrase models](docs/neural-melody.md) predict the pitch contour together.
+[Four learned gains](docs/neural-contour.md) adjust pitch movement at different
+time scales. A frozen neural vocoder
 converts its predicted spectrogram into a waveform. A small [pause decoder](docs/neural-air.md)
 trained on Cori supplies the sound between speech segments in long gaps.
 

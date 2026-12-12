@@ -133,6 +133,14 @@ class Synthesis(unittest.TestCase):
             for index in (1, 3, 4):
                 torch.testing.assert_close(prior[index], result[index])
             self.assertFalse(torch.equal(prior[0], result[0]))
+            from reading_melody import bands
+            gains = torch.tensor([-.4, .2, .1, .01])
+            attach(base, dict(combined, band_gain=gains))
+            tuned = base.eval()(x, valid)
+            correction = bands(expected, valid*result[3].sigmoid()) @ gains
+            torch.testing.assert_close(tuned[2], expected+correction)
+            for index in (1, 3, 4):
+                torch.testing.assert_close(tuned[index], result[index])
             base.pitch_gain = 1.2
             torch.testing.assert_close(base(x, valid)[2][1, :16],
                                        base(x[1:, :16], valid[1:, :16])[2][0])

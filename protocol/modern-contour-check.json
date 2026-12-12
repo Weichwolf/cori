@@ -1,0 +1,13 @@
+{
+  "purpose": "Unheard prompts for a second pitch calibration seed.",
+  "cases": [
+    ["borrow", "Could I borrow your headphones for a minute?"],
+    ["noise", "At first I thought it was thunder. Then the windows began to shake."],
+    ["wait", "I waited, and waited, and waited."],
+    ["memory", "It was the first time in years that I had heard her voice."],
+    ["answer", "Of course I saw the message. I just didn't know how to answer."],
+    ["hill", "At the top of the hill, we stopped to look back at the city."],
+    ["mistake", "You sent the invitation to everyone?"],
+    ["home", "The little light in the kitchen told me that someone was home."]
+  ]
+}
