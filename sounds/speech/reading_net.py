@@ -135,7 +135,10 @@ class Reading(Melody):
         h = (h+self.condition(control))*mask
         for block in self.back:
             h = block(h, mask)
-        return self.mel(h).float()*2-6, duration.float(), pitch, voice, energy
+        mel = self.mel(h).float()*2-6
+        if hasattr(self, "colour"):
+            mel = self.colour(mel)
+        return mel, duration.float(), pitch, voice, energy
 
 
 def movement(pitch, target, voiced):

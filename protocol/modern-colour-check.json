@@ -1,0 +1,13 @@
+{
+  "purpose": "Additional unseen material for naturalness and timbre listening.",
+  "cases": [
+    ["night", "At night, the hospital corridor was lit by a single strip of yellow light."],
+    ["north", "A cold north wind rattled the windows of the bus."],
+    ["rain", "It had stopped raining. Drops of water fell from the trees onto the roof."],
+    ["letters", "The letters were so small that even with my glasses I could hardly see them."],
+    ["early", "You're early, she said. I haven't even put the kettle on."],
+    ["button", "Press the button once, and wait until the light turns green."],
+    ["beach", "There were dozens of people on the beach, but nobody was swimming."],
+    ["bag", "Would you mind watching my bag for a moment?"]
+  ]
+}

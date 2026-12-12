@@ -114,6 +114,10 @@ def load_network(state):
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
+    if reading and "colour" in state:
+        from reading_colour import Colour
+        net.colour = Colour(state["colour_width"])
+        net.colour.load_state_dict(state["colour"])
     if reading and "roles" in state:
         from reading_context import Context
         net.roles = Context(state["roles"])

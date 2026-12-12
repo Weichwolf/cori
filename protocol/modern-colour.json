@@ -1,0 +1,13 @@
+{
+  "purpose": "New development prose and dialogue for listening to vowels, sibilants, stops and changes in level.",
+  "cases": [
+    ["kitchen", "The kitchen was silent, except for the soft hiss of the coffee machine."],
+    ["lift", "When the lift finally opened, there was nobody inside."],
+    ["train", "The train from Bristol is expected at six minutes past seven."],
+    ["glasses", "She pushed her glasses up her nose and looked at the photograph again."],
+    ["screen", "Can you see the small blue circle at the top of the screen?"],
+    ["voice", "His voice was so low that I had to lean across the table to hear him."],
+    ["parcel", "A cardboard box lay on the doorstep. The label had been torn away."],
+    ["sound", "First came a click, then a little burst of music, and then the line went dead."]
+  ]
+}

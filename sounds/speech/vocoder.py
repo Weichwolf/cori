@@ -48,6 +48,10 @@ class Vocoder:
 
     @torch.inference_mode()
     def __call__(self, mel):
+        return self.synthesize(mel)
+
+    def synthesize(self, mel):
+        """Keep the generator fixed while allowing gradients to its input."""
         def conv(x, name, dilation=1):
             w, b = self.layers[name]
             return F.conv1d(x, w, b, dilation=dilation, padding=dilation*(w.size(2)//2))
