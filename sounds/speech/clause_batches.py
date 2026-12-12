@@ -46,7 +46,7 @@ def reading_ranges(spans, lengths, sentences):
         yield start, size
 
 
-def load(folder, units, device, validation, mels=None, stress=None, sentences=False):
+def load(folder, units, device, validation, mels=None, stress=None, sentences=False, join_validation=False):
     from control_net import context, expand
     vocab = {SILENCE: 1}
     records = json.loads(units.read_bytes())
@@ -99,7 +99,7 @@ def load(folder, units, device, validation, mels=None, stress=None, sentences=Fa
             x = expand(features, counts)
             xs.append(np.column_stack([x, pitch[selected]]).astype(np.float16))
             lengths.append(b-a)
-        for start, size in reading_ranges(spans, lengths, sentences and not held):
+        for start, size in reading_ranges(spans, lengths, sentences and (not held or join_validation)):
             group[((size+31)//32)*32].append((offset+start, size))
         offset += sum(lengths)
     print("intact units", [sum(map(len, g.values())) for g in groups], offset, "frames", flush=True)

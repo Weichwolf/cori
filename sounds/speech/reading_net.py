@@ -111,6 +111,10 @@ class Reading(Melody):
         if hasattr(self, "pitch_sources"):
             contours = [source.analyze(x, valid)[2][0] for source in self.pitch_sources]
             pitch = torch.stack(contours).mean(0)
+            if self.clause_mix:
+                from reading_melody import clause_pitch
+                local = clause_pitch(self.pitch_sources, x, valid)
+                pitch = torch.lerp(pitch, local, self.clause_mix)
             if self.pitch_gain != 1:
                 weights = voice.sigmoid()*valid
                 center = (pitch*weights).sum(1, keepdim=True)/weights.sum(1, keepdim=True).clamp_min(1)

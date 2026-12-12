@@ -139,6 +139,44 @@ class Synthesis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(state(base), [dict(state(sources[0]), vocab={})])
 
+    def test_loanword_endings(self):
+        from bank import SILENCE
+        from cori import pronounce, LOANS
+        lex = {w: pair[0] for w, pair in LOANS.items()}
+        symbols = sorted({p for pair in LOANS.values() for phones in pair for p in phones})
+        vocab = {p:i+1 for i,p in enumerate([SILENCE]+symbols)}
+        for word, (original, expected) in LOANS.items():
+            text = word.replace("cafe", "café")
+            rows, _ = pronounce(text, lex, vocab, clauses=True)
+            self.assertEqual(rows[1:-1, 2].tolist(), [vocab[p] for p in expected])
+            self.assertEqual(lex[word], original)
+        lex["cafe"] = ("k", "a")
+        rows, _ = pronounce("Cafe", lex, vocab, clauses=True)
+        self.assertEqual(rows[1:-1, 2].tolist(), [vocab["k"], vocab["a"]])
+
+    def test_clause_pitch(self):
+        import torch
+        from bank import SILENCE
+        from cori import pronounce
+        from control_net import expand
+        from reading_net import Melody
+        from reading_melody import clause_pitch
+
+        vocab = {SILENCE:1, "a":2}
+        lex = {w:("a",) for w in ("one", "two", "three")}
+        features, _ = pronounce("One, two three.", lex, vocab, True)
+        frames = torch.tensor(expand(features, np.full(len(features), 4)))
+        batch = torch.stack([frames, frames])
+        valid = torch.ones(batch.shape[:2], dtype=torch.bool)
+        valid[1, 12:] = False
+        source = Melody(3, 32, True, False, True).eval()
+        local = clause_pitch([source], batch, valid)
+        for part in (slice(0, 12), slice(12, None)):
+            expected = source.analyze(batch[:1, part], valid[:1, part])[2][0]
+            torch.testing.assert_close(local[:1, part], expected)
+        torch.testing.assert_close(local[1, :12], local[0, :12])
+        self.assertFalse(local[1, 12:].any())
+
     def test_predicted_word_clock(self):
         from control_net import expand
         from tools.predicted_clock import passages, word_clock
