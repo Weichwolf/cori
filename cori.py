@@ -41,7 +41,7 @@ def vocoder(device):
     return Vocoder(device)
 
 
-def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None):
+def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, breaks=None):
     text = TITLE_PERIOD.sub(r"\1", chunks(text)) if clauses else chunks(text)
     words = set(WORD.findall(text))
     if not words:
@@ -57,6 +57,7 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None):
     if missing:
         extend_uk(lexicon, missing)
     labels, onset, pauses = [SILENCE], [0], {0: 6}
+    word_index = 0
     for token in re.findall(WORD.pattern+r"|[.,;!?:]+", text):
         if not WORD.fullmatch(token):
             if labels[-1] != SILENCE:
@@ -64,6 +65,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None):
                 labels.append(SILENCE)
                 onset.append(0)
             continue
+        if breaks and word_index in breaks:
+            labels.append(SILENCE)
+            onset.append(0)
+        word_index += 1
         pronunciation = []
         for raw in (variants or {}).get(token, lexicon[token]):
             label = raw if raw in vocab else FALLBACK.get(raw, raw)
@@ -103,6 +108,10 @@ def load_network(state):
     else:
         net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
     net.load_state_dict(state["net"])
+    if reading and "timing" in state:
+        from reading_net import PhoneTiming
+        net.timing = PhoneTiming(len(vocab)+1, state["width"], state.get("stress", False))
+        net.timing.load_state_dict(state["timing"])
     return net.eval()
 
 
@@ -111,13 +120,23 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
     clauses = state.get("clauses", False)
     import lexical_stress
     positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") else None
-    features, pauses = pronounce(text, lexicon, vocab, clauses, positions, state.get("pronunciations"))
+    breaks = {}
+    if "breaks" in state:
+        from reading_breaks import predict_breaks
+        breaks = predict_breaks(text, state["breaks"], state.get("break_threshold", .6))
+    features, pauses = pronounce(text, lexicon, vocab, clauses, positions,
+                                 state.get("pronunciations"), breaks)
     device = next(net.parameters()).device
-    _, dur = net.phones(torch.tensor(features, dtype=torch.float32, device=device))
+    _, dur = getattr(net, "timing", net).phones(torch.tensor(features, dtype=torch.float32, device=device))
     dur = dur.cpu()
     counts = (7*dur.exp()).round().long().clamp(3, 25).numpy()
     for i, length in pauses.items():
         counts[i] = length if not clauses or i in (0, len(counts)-1) else int((7*dur[i].exp()).round().clamp(4, 100))
+    if breaks:
+        from vocoder import RATE, STEP
+        starts = np.flatnonzero(features[:, 7])
+        for index in breaks:
+            counts[starts[index]-1] = round(state.get("break_seconds", .21)*RATE/STEP)
     if "gaps" in state:
         from reading_gaps import durations, MARKS
         from vocoder import RATE, STEP

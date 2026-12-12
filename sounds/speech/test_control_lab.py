@@ -95,6 +95,41 @@ class Synthesis(unittest.TestCase):
                                                atol=1e-5))
             self.assertEqual(spectrum(torch.zeros(2048)).shape, (9, 80))
 
+    def test_unprinted_pause(self):
+        from cori import pronounce
+        from bank import SILENCE
+        from reading_breaks import predict_breaks
+        text = "One two three four, five six."
+        vocab = {SILENCE:1, "a":2}
+        lex = {word:("a",) for word in "one two three four five six".split()}
+        features, printed = pronounce(text, lex, vocab, True, breaks={2:.8})
+        self.assertEqual(list(printed), [0, 6, 9])
+        self.assertEqual(list(np.flatnonzero(features[:, 7])), [1, 2, 4, 5, 7, 8])
+        self.assertEqual(features[3, 2], 1)
+        self.assertEqual(predict_breaks("No. Only two.", []), {})
+
+    def test_separate_phone_clock(self):
+        import torch
+        from reading_clock import combine
+        from reading_net import Reading, PhoneTiming, WIDTH
+        def state(net):
+            return dict(kind="reading", vocab={"#":1}, net=net.state_dict(), width=32, clauses=True)
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(37)
+            acoustic = Reading(2, 32, phrase=True)
+            source = Reading(2, 32)
+            config = state(source)
+            config["pronunciations"] = {"word": ("w",)}
+            mixed = combine(state(acoustic), config)
+            self.assertEqual(mixed["pronunciations"], config["pronunciations"])
+            clock = PhoneTiming(2, 32)
+            clock.load_state_dict(mixed["timing"])
+            inputs = torch.zeros(43, 10+WIDTH)
+            torch.testing.assert_close(clock.phones(inputs)[1], source.phones(inputs)[1])
+            torch.testing.assert_close(mixed["net"]["mel.1.weight"], acoustic.mel[1].weight)
+            with self.assertRaises(ValueError):
+                combine(state(acoustic), dict(config, vocab={"a":1}))
+
     def test_reading_pronunciation(self):
         from collections import Counter
         from reading_pronunciation import recover

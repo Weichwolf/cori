@@ -57,14 +57,24 @@ class PhraseContext(nn.Module):
         return up.transpose(1, 2)[:, :h.size(1)]*mask
 
 
-class Reading(nn.Module):
-    def __init__(self, size, width=192, attention=True, pitch_bins=False, stress=False, phrase=False):
+class PhoneTiming(nn.Module):
+    def __init__(self, size, width, stress=False):
         super().__init__()
         self.features = WIDTH+(STRESS_WIDTH if stress else 0)
         self.embed = nn.Embedding(size, 32)
         self.encode = nn.Sequential(nn.Linear(165+self.features, width), nn.SiLU(),
                                     nn.Linear(width, width), nn.LayerNorm(width))
         self.duration = nn.Sequential(nn.Linear(width, width), nn.SiLU(), nn.Linear(width, 1))
+
+    def phones(self, x):
+        phones = self.embed(x[..., :5].long()).flatten(-2)
+        h = self.encode(torch.cat((phones, x[..., 5:10+self.features]), -1))
+        return h, self.duration(h).squeeze(-1)
+
+
+class Reading(PhoneTiming):
+    def __init__(self, size, width=192, attention=True, pitch_bins=False, stress=False, phrase=False):
+        super().__init__(size, width, stress)
         self.clock = nn.Linear(2, width)
         self.front = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 8))
         self.attention = nn.MultiheadAttention(width, 4, batch_first=True) if attention else None
@@ -75,11 +85,6 @@ class Reading(nn.Module):
         self.mel = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 80))
 
         self.phrase = PhraseContext(width) if phrase else None
-
-    def phones(self, x):
-        phones = self.embed(x[..., :5].long()).flatten(-2)
-        h = self.encode(torch.cat((phones, x[..., 5:10+self.features]), -1))
-        return h, self.duration(h).squeeze(-1)
 
     def forward(self, x, valid, teacher=None):
         h, duration = self.phones(x)
@@ -169,12 +174,16 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
         if initial["vocab"] != vocab or initial["attention"] != attention:
             raise ValueError("Vocabulary mismatch")
         if stress and not initial.get("stress"):
+            if "timing" in initial:
+                raise ValueError("Rebuild the external timing predictor with matching stress inputs")
             # Preserve every old prediction at the start of the paired comparison.
             initial["net"]["encode.0.weight"] = F.pad(initial["net"]["encode.0.weight"], (0, STRESS_WIDTH))
         if phrase and not initial.get("phrase"):
             initial["net"].update({"phrase."+k:v for k,v in net.phrase.state_dict().items()})
         net.load_state_dict(initial["net"])
-        side_state = {k:initial[k] for k in ("gaps", "gap_marks", "gap_seed", "pronunciations") if k in initial}
+        fields = ("timing", "gaps", "gap_marks", "gap_seed", "pronunciations", "breaks",
+                  "break_threshold", "break_seconds")
+        side_state = {k:initial[k] for k in fields if k in initial}
     opt = torch.optim.AdamW(net.parameters(), lr=.0003 if warm else .001, fused=True)
     weights = torch.tensor([1., .35, .6, .2, .15, .25], device="cuda")
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00008)

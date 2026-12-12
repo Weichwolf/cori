@@ -134,7 +134,8 @@ Blind listening and fresh prose outside development remain open.
 
 See [word-level results and pause selection](neural-timing.md) and
 [phrase context and pronunciation](neural-phrase.md) for the current
-CLI checkpoint and remaining acoustic deficits.
+CLI checkpoint and remaining acoustic deficits. See [separate timing and
+unprinted pauses](neural-breaks.md) for the next two comparisons.
 
 ## Earlier screening runs
 
