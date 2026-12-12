@@ -30,10 +30,11 @@ With the selected local model, UK dictionary, [stress file](docs/neural-segments
 python cori.py --list
 python cori.py neural "The sea was quiet."
 python cori.py neural "Did it open on your phone?" -o local/phone.wav
-printf 'The sea was quiet. Where was everyone?\n' | python cori.py neural --stream -o local/story.wav
+printf 'The sea was quiet.\n\nWhere was everyone?\n' | python cori.py neural --stream -o local/story.wav
 ```
 
-Streaming reads UTF-8 sentences from stdin. Omit `-o` for terminal playback
+A blank line after a sentence requests a [learned paragraph pause](docs/neural-paragraphs.md)
+in both full and streamed readings. Streaming reads UTF-8 sentences from stdin. Omit `-o` for terminal playback
 or pipe stdout as mono 22050 Hz signed little-endian PCM16.
 See [streaming and sentence training](docs/neural-stream.md) for latency,
 input boundaries and listening results.

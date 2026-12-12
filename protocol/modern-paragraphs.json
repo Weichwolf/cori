@@ -1,0 +1,17 @@
+{
+  "purpose": "New short paragraphs for pause timing and breath checks.",
+  "cases": [
+    ["bridge", "The bridge was closed.\n\nWe turned back."],
+    ["phone", "Her phone rang.\n\nNobody moved."],
+    ["coat", "“Where's my coat?”\n\n“It's in the car.”"],
+    ["bag", "“Wait!”\n\nHe dropped the bag."],
+    ["home", "At last we were home.\n\nThe lights were on."],
+    ["water", "The water was still.\n\nThen I saw it."],
+    ["train", "The last train had gone.\n\nI called my sister."],
+    ["cat", "“Mind the cat!”\n\nIt was too late."],
+    ["date", "That was in May.\n\nBy June it was over."],
+    ["empty", "“Is anyone there?”\n\nThe line went dead."],
+    ["message", "I read the message twice.\n\nIt made no sense."],
+    ["key", "“I have the key.”\n\nShe held it up."]
+  ]
+}

@@ -64,9 +64,15 @@ def benchmark(cases):
     measurements = []
     for key, text in cases:
         inside = False
-        for sentence in sentences(io.BytesIO(text.encode()), tag_gaps=state.get("tag_gaps", False)):
+        previous = None
+        for sentence in sentences(io.BytesIO(text.encode()), tag_gaps=state.get("tag_gaps", False),
+                                  paragraphs="paragraphs" in state):
             start = time.perf_counter()
-            x = frame_inputs(net, sentence, lex, state, streaming=True, inside=inside).to(device)
+            x = frame_inputs(net, sentence, lex, state, streaming=True, inside=inside, previous=previous)
+            if "paragraphs" in state:
+                from reading_paragraphs import previous_chunk
+                previous = previous_chunk(sentence, x)
+            x = x.to(device)
             gain = None
             if "relative" in state:
                 from reading_relative import envelope

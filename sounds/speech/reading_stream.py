@@ -58,22 +58,27 @@ def cut(text, limit, *, tag_gaps=False):
     return stop if stop < len(text) or text.endswith("\n") else None
 
 
-def sentences(stream, limit=48, *, tag_gaps=False):
+def sentences(stream, limit=48, *, tag_gaps=False, paragraphs=False):
     if limit < 1:
         raise ValueError("Invalid word limit")
     decode = codecs.getincrementaldecoder("utf-8")()
     pending = ""
+    newlines = 0
     read = getattr(stream, "read1", stream.read)
     while True:
         raw = read(4096)
         pending += decode.decode(raw, final=not raw)
         while (end := cut(pending, limit, tag_gaps=tag_gaps)) is not None:
-            piece, pending = pending[:end].strip(), pending[end:].lstrip()
+            raw_piece, pending = pending[:end], pending[end:]
+            piece = raw_piece.strip()
             if WORD.search(chunks(piece)):
-                yield piece
+                yield ("\n\n" if paragraphs and newlines >= 2 else "")+piece
+                newlines = 0
+            newlines = min(2, newlines+raw_piece.count("\n"))
+            pending = pending.lstrip(" \t\r")
         if not raw:
             if WORD.search(chunks(pending)):
-                yield pending.strip()
+                yield ("\n\n" if paragraphs and newlines >= 2 else "")+pending.strip()
             return
         if len(pending) > 16384:
             raise ValueError("Input token too long")

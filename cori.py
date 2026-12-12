@@ -222,7 +222,7 @@ def load_network(state):
     return net.eval()
 
 
-def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False):
+def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
@@ -270,9 +270,15 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False):
         for i, ms in zip(internal, gaps, strict=True):
             if ms is not None:
                 counts[i] = round(ms*RATE/(1000*STEP))
+    if "paragraphs" in state and "\n" in text:
+        from reading_paragraphs import apply
+        apply(text, state["paragraphs"], [i for i in pauses if i not in (0, len(counts)-1)], counts)
     if streaming:
         from reading_stream import trailing_frames
         counts[-1] = trailing_frames(text, float(7*dur[-1].exp()), counts[0])
+        if "paragraphs" in state:
+            from reading_paragraphs import lead
+            counts[0] = lead(previous, text, state["paragraphs"], counts[0])
     if streaming or state.get("silence_edges"):
         # The acoustic model needs silence as the neighbour beyond a recording edge.
         # Zero is the padding index and can induce voiced tails on sustained pauses.
@@ -330,9 +336,14 @@ def stream_audio(source, lexicon, state):
     net = load_network(state).to(device)
     decoder = vocoder(device, state)
     inside = False
-    for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False)):
+    previous = None
+    for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state):
         with torch.inference_mode():
-            x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside).to(device)
+            x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside, previous=previous)
+            if "paragraphs" in state:
+                from reading_paragraphs import previous_chunk
+                previous = previous_chunk(sentence, x)
+            x = x.to(device)
             gain = None
             if "relative" in state:
                 from reading_relative import envelope

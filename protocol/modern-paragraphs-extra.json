@@ -1,0 +1,17 @@
+{
+  "purpose": "Paragraphs in new continuous prose and longer conversations.",
+  "cases": [
+    ["cafe", "By the time we reached the cafe, it was nearly dark.\n\nOnly one table was free."],
+    ["driver", "The driver shook his head and closed the door.\n\nI was on my own again."],
+    ["wind", "For an hour we sat in silence, listening to the wind.\n\nAt last the rain stopped."],
+    ["boat", "“Can you see the boat from here?”\n\nI shook my head."],
+    ["food", "The kitchen was warm and there was bread on the table.\n\nI sat down to eat."],
+    ["news", "My father was still reading the news when I left.\n\nI never saw him again."],
+    ["plaza", "Soon the square was full of people.\n\nSomeone began to sing."],
+    ["school", "“You can't go back to school like that!”\n\nShe handed me a clean shirt."],
+    ["email", "There was no name at the end of the message.\n\nI knew who had sent it."],
+    ["office", "“When did you last see her?”\n\n“On Monday, just outside the office.”"],
+    ["river", "For a moment the river seemed to stand still.\n\nThen the ice began to break."],
+    ["road", "We turned off the main road and followed a narrow path.\n\nIt led to a small farm."]
+  ]
+}
