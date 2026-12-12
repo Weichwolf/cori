@@ -194,3 +194,124 @@ increased from 260 to 287 cents. Global medians matched cadence with
 51/342 weak joins and 70 flags. Retain the pronunciation correction
 as a regression case. All three trials passed MIDI replay and wire
 checks. None qualifies as a general replacement.
+
+## Selecting takes by waveform agreement
+
+Use the verbs bank above. Collect adjacent events from the 1,416
+Frankenstein inventory texts covered by the dictionary, giving 33,600
+vowel joins and 7,820 ordered pairs. Search all four inventory books for
+replacement recordings. Keep the MIDI address, storage rate and phone
+sequence. Restrict candidates to at most the original page cost, 11 ms
+duration change and 16 ms internal anchor displacement. Sample up to
+twenty alternatives per eligible unit with seed 290. Existing cuts retain
+the fitted EQ. Replacement cuts use raw recordings with the standard
+edge windows. The scores use original audio around the anchors, so they
+approximate the filtered and mixed-rate playback.
+
+Resample four cycles onto 64 points per period for each edge. Penalize
+weak cycle consistency and compare average periods at their best circular
+alignment using FFT cross-correlation. Include pitch and level disagreement.
+Use up to eight coordinate descent passes weighted by pair frequency, with
+a fixed switching cost relative to the original bank. Each sweep holds the
+other endpoint choices fixed during each individual update. The decoder
+reselects its path and trigger times on the resulting bank.
+
+```sh
+python "$src/splice_graph.py" "$corpus" "$w/verbs" "$w/verbs-graph.json" --jobs 5
+for variant in cycles many
+do
+    cost=.55
+    if test "$variant" = many
+    then
+        cost=.15
+    fi
+    python "$src/cycle_selection.py" "$corpus" "$w/verbs" "$w/verbs-graph.json" \
+        "$w/$variant" --penalty "$cost"
+    python tools/check_bank.py "$w/$variant"
+done
+cp -r "$w/cycles" "$w/register"
+python - "$w/register/phrase-model.json" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+model = json.loads(path.read_bytes())
+model.update(pitch_strength=.97, register_gain=1., register_target=1.,
+             register_weight=.6, pitch_feedback=1.)
+path.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")))
+PY
+```
+
+Run the development protocol above for each bank. For a paired comparison
+use the same word, vowel sequence, ordinal and relative position in the
+recording, and require the same note indices and addresses across runs.
+Those addresses can point to different recordings.
+
+```sh
+python "$src/splice_reference.py" "$w/verbs-dev/audit/grids" \
+    --entry "$w/verbs-dev" "$w/verbs" --entry "$w/cycles-dev" "$w/cycles"
+```
+
+On 72 matched joins the median maximum pitch step over four 5 ms
+intervals fell from 15.47 to 14.45 cents against 11.06 recorded.
+Level step fell from 0.816 to 0.520 dB against 0.487 recorded.
+The median mel step remained high at 2.66 dB against 1.64 recorded.
+This subset excludes changed paths and missing voicing. Across the
+129 eligible baseline joins alone the pitch step was 21.33 cents against
+9.71 recorded. These subsets differ substantially in difficulty.
+
+### Syntax and transition results
+
+Use the English EWT grammar and checksum in the dependency parsing
+section of [the experiment log](experiments.md). Install ufal.udpipe
+1.4.0.1 in the local compiler environment. The external grammar stays
+on the text side.
+
+```sh
+grammar="$w/tooling/grammar/english.udpipe"
+python "$src/breath_group.py" "$corpus" "$grammar" "$w/breath-location.json"
+cp -r "$w/cycles" "$w/syntax"
+cp "$grammar" "$w/syntax/english.udpipe"
+python - "$w/syntax/phrase-model.json" "$w/breath-location.json" <<'PY'
+import json, pathlib, sys
+path, weights = map(pathlib.Path, sys.argv[1:])
+model = json.loads(path.read_bytes())
+model["breath_group"] = json.loads(weights.read_bytes())
+path.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")))
+PY
+python "$src/check_stream.py" "$w/syntax" "$w/syntax-stream" --long-first --prose
+```
+
+Of 7,119 inventory clauses in five track folds, the classifier picked 88
+cuts. The recording had a pause of at least 120 ms at 48 selected
+positions. Only 06-0083 changed on development. Before “served” the
+measured gap went from 0 to 300 ms against 410 ms in the recording.
+The two groups sounded better separated. The following word still
+started 650 ms early. This sparse comparison cannot establish general
+pause accuracy.
+
+| Bank | Changed cuts | Mel dB | F0 cents | Weak joins | Flags | Within 2 ms of an edge |
+|---|---:|---:|---:|---:|---:|---:|
+| verbs | 0 | 7.30 | 136.75 | 51/342 | 70 | 5 |
+| cycles | 366 | 7.27 | 138.57 | 32/346 | 59 | 6 |
+| register | 366 | 7.31 | 134.97 | 34/346 | 61 | 7 |
+| many | 520 | 7.31 | 138.57 | 30/348 | 53 | 7 |
+| syntax | 366 | 7.33 | 136.75 | 34/346 | 59 | 6 |
+
+All used the same 12 texts and reference clips. All passed replay,
+clipping and serial timing checks. Word duration medians stayed at
+40 ms. The near-edge count locates isolated impulses relative to note
+starts and rendered sample ends. In cycles two such candidates near
+“paid” and “and” in 06-0007 merit review. Hearing did not clearly
+separate these from consonants. “These” sounded closer to “dees” in
+06-0083. “Liberty” and the end of “caprice” still sound spliced across
+the three selection and register variants. No click-free claim.
+
+Cycles rebuilt identically at 29,850,893 bytes from 5,112 alternatives.
+The hybrid renderer matched CPU over 4,886,517 frames for cycles and
+4,900,403 for syntax. Syntax used 29,851,871 bytes. Its 21 streaming
+blocks had 2.45 s startup, 402 ms first delivery, 48 ms minimum margin,
+no late blocks and identical playback from live messages and saved MIDI.
+On the modern prose stream “half past nine” has an abrupt pitch movement
+and “Thursday” has an indistinct initial consonant. Retain cycles and
+syntax as experimental comparisons. The join results justify further
+work on source selection, with remaining risks in pronunciation and
+timing.

@@ -31,6 +31,13 @@ def inputs(run):
             for path in sorted(run.glob("*.mid"))}
 
 
+def boundary_flags(events, impulses):
+    """Identify nonperiodic transients close to a rendered sample edge."""
+    edges = [event["at"]+offset for event in events for offset in (0,event["frames"])]
+    return [item["time_seconds"] for item in impulses if not item["repeats_at_voice_period"]
+            and any(abs(edge-item["time_seconds"]*RATE)<=.002*RATE for edge in edges)]
+
+
 def summarize(directory, run):
     voice = read_voice(directory)
     bank = playback_patch(voice)
@@ -47,6 +54,7 @@ def summarize(directory, run):
     flags = sum(not p["repeats_at_voice_period"] for item in per_case.values()
                 for p in item["isolated_impulses"]["generated"])
     joins, curvature = [], []
+    near_edges = {}
     peak, saturated, repeated = 0, 0, 0
 
     @lru_cache(maxsize=256)
@@ -57,6 +65,9 @@ def summarize(directory, run):
         for path in midi:
             saved = run/"clips"/f"{path.stem}--python.wav"
             score = performance(path, bank, PRELUDE)
+            impulses = per_case[path.stem+"--python"]["isolated_impulses"]["generated"]
+            if times := boundary_flags(score["events"], impulses):
+                near_edges[path.stem] = times
             last = {}
             for event in score["events"]:
                 key, at = event["file"], event["at"]
@@ -90,7 +101,7 @@ def summarize(directory, run):
     return dict(short_retriggers=repeated, measures={k: metrics[k] for k in fields},
                 wire=wire, storage=audit_bank(directory, voice, EXCLUDED),
                 loops=repeats(bank, midi), flags=flags, pre_normalization_peak=peak,
-                over_full_scale_frames=saturated, joins=len(joins),
+                boundary_flags=near_edges, over_full_scale_frames=saturated, joins=len(joins),
                 periodicity=round(float(np.median(corr)), 4),
                 weak_joins=int(np.count_nonzero(corr < .65)),
                 median_abs_centre_db=round(float(np.median(abs(level))), 3),

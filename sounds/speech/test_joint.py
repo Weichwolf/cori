@@ -124,3 +124,48 @@ class InventoryRefinementTests(unittest.TestCase):
             peak = np.argmax(abs(np.fft.rfft(y, n=rate)))
             self.assertLessEqual(abs(peak-214), 1)
             self.assertIs(normalize(pcm, dict(unit, loop=True), 1., 214), pcm)
+
+    def test_cycle_agreement(self):
+        from cycle_selection import distance, profile
+
+        t = np.arange(4410)/RATE
+        def features(x):
+            return tuple(np.array([value]) for value in profile(x,2205,210,-20))
+        a = features(2300*np.cos(2*np.pi*210*t))
+        b = features(2300*np.sin(2*np.pi*210*t))
+        c = features(2300*np.sin(2*np.pi*420*t))
+        self.assertLess(distance(a,b).item(),.01)
+        self.assertGreater(distance(a,c).item(),4)
+
+    def test_cycle_optimization(self):
+        from cycle_selection import optimize, profile
+
+        t = np.arange(4410)/RATE
+        sine = profile(800*np.sin(2*np.pi*210*t),2205,210,-20)
+        other = profile(800*np.sin(2*np.pi*420*t),2205,210,-20)
+        def take(i):
+            return dict(track=1,source_start=i),None
+        options = {"left":[take(0),take(1)], "right":[take(2)]}
+        profiles = {("left",1):tuple(map(np.array,zip(other,sine))),
+                    ("right",0):tuple(map(np.array,zip(sine)))}
+        pairs = [("left","right",20)]
+        self.assertEqual(optimize(options,profiles,pairs,.5)["left"],1)
+        self.assertEqual(optimize(options,profiles,pairs,8.)["left"],0)
+
+    def test_impulse_attribution(self):
+        from joint_report import boundary_flags
+
+        events = [dict(at=RATE, frames=RATE)]
+        flags = [dict(time_seconds=t, repeats_at_voice_period=repeat) for t,repeat in
+                 [(1., True), (1.001, False), (1.2, False), (1.999, False), (2.1, False)]]
+        self.assertEqual(boundary_flags(events, flags), [1.001,1.999])
+
+    def test_reserved_cycle_candidates(self):
+        from cycle_selection import candidates
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            for role, track in (("inventory", 6), ("inventory", 337), ("holdout", 1)):
+                (root/"clips.json").write_text(json.dumps([dict(role=role,track=track)]))
+                with self.assertRaisesRegex(ValueError, "inventory"):
+                    candidates(root, {}, {})
