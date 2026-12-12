@@ -6,8 +6,8 @@ Blofeld-inspired synthesizer part can say through MIDI.
 
 See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),
 [CUDA comparison](docs/gpu-synth.md), [text decoder](docs/decoder.md),
-[joint experiments](docs/joint.md), [vowel motion](docs/holds.md), [word timing](docs/rhythm.md)
-and [joint audio search](docs/voice-search.md). The Python reference runs on CPU.
+[joint experiments](docs/joint.md), [vowel motion](docs/holds.md), [word timing](docs/rhythm.md),
+[joint audio search](docs/voice-search.md) and [pitch feedback](docs/melody-search.md). The Python reference runs on CPU.
 The GPU training tools use PyTorch and Triton. Audiobook listening
 qualification remains open. Recordings and playable banks stay local.
 

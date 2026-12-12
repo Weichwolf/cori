@@ -62,6 +62,20 @@ def register_error(pitch,target,sigma):
     return gaussian_filter1d(error,sigma)/np.maximum(.55,mass)
 
 
+def lift(pitch,register,times,starts,params):
+    """Apply separate register and phrase-entry corrections in voiced regions."""
+    upper,lower,attack,offset = params
+    if not np.isfinite(params).all() or len(starts)==0:
+        raise ValueError("Expected finite pitch settings and clause onsets")
+    sigma = .045*RATE/(times[1]-times[0])
+    weight = np.where(register>=0,upper,lower)
+    delta = weight*register_error(pitch,register,sigma)
+    elapsed = times-np.asarray(starts)[np.maximum(0,np.searchsorted(starts,times,side="right")-1)]
+    entry = np.exp(-np.maximum(0,elapsed)/(.36*RATE))
+    voice = gaussian_filter1d(np.isfinite(pitch).astype(float),sigma)
+    return np.clip(delta+voice*(offset+attack*entry),-150,150)
+
+
 def correction(expression,score,warp,hop,register_target=None,register_weight=1.):
     from intonation import mix_bent
     from midi_speech import play_notes
@@ -86,6 +100,11 @@ def correction(expression,score,warp,hop,register_target=None,register_weight=1.
         from vowel_direction import steer
         depth = expression.model["pitch_feedback"]
         delta += gain/depth*steer(score["events"],pitch+depth*delta,hop)
+    if params := expression.model.get("register_lift"):
+        times = np.arange(len(pitch))*hop
+        register,_ = expression.melody(score["events"],times)
+        starts = [score["events"][c["first_event"]]["at"] for c in score["clauses"]]
+        delta += lift(pitch,register,times,starts,params)/expression.model["pitch_feedback"]
     # The MIDI value controls the interval after the event.
     return .5*(delta+np.r_[delta[1:],0.]),pitch,high
 
