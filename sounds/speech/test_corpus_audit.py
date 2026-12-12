@@ -4,7 +4,9 @@
 import json
 import unittest
 
-from tools.corpus import NAMES, ROOT, check_split
+from tools.corpus import BOOKS, NAMES, ROOT, check_split, partition_clips
+from corpus_split import TRACK_OFFSETS, source_role
+from merge_inventory import check_inventory_track
 
 
 class FrozenSplits(unittest.TestCase):
@@ -12,6 +14,31 @@ class FrozenSplits(unittest.TestCase):
         self.protocol = json.loads((ROOT / "protocol/guide-to-men.json").read_bytes())
         self.rows = [dict(row) for row in self.protocol["blind_excerpts"]]
         self.aligned = {row["id"] for row in self.rows}
+
+    def test_all_source_roles_match_published_splits(self):
+        inventory = json.loads((ROOT / "protocol/inventory.json").read_bytes())
+        for book, label in NAMES.items():
+            with self.subTest(book=book):
+                offset = TRACK_OFFSETS[book]
+                for number in range(1, BOOKS[book][2] + 1):
+                    training = offset + number in inventory[label]["tracks"]
+                    expected = "inventory" if training else "holdout"
+                    self.assertEqual(source_role(book, number), expected)
+                    row = {"track": offset + number, "id": f"{offset + number:02}-0000"}
+                    if training:
+                        check_inventory_track(row)
+                    else:
+                        with self.assertRaisesRegex(ValueError, "Reserved"):
+                            check_inventory_track(row)
+
+    def test_separate_development_and_evaluation_normalization(self):
+        rows = [{"id": f"{track:02}-0000", "track": track, "role": role}
+                for track, role in [(1, "inventory"), (6, "holdout"), (13, "holdout")]]
+        self.assertEqual(partition_clips("frankenstein", rows), {
+            "inventory": ["01-0000"], "development": ["06-0000"], "holdout": ["13-0000"]})
+        rows[2]["role"] = "inventory"
+        with self.assertRaisesRegex(ValueError, "role"):
+            partition_clips("frankenstein", rows)
 
     def test_all_published_excerpts(self):
         for book in NAMES:

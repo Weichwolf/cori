@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Map local audiobook track numbers to disjoint corpus IDs and roles."""
+
+TRACK_OFFSETS = {"frankenstein": 0, "guide-to-men": 100,
+                 "war-of-the-worlds": 200, "black-beauty": 300}
+HOLDOUT = frozenset({6, 13, 22})
+RESERVED = {
+    "guide-to-men": (103, 109),
+    "war-of-the-worlds": (203, 218),
+    "black-beauty": (305, 337),
+}
+EXCLUDED = HOLDOUT.union(*RESERVED.values())
+
+
+def source_role(book, track):
+    """Classify a one-based track number from the original edition."""
+    return "holdout" if TRACK_OFFSETS[book] + track in EXCLUDED else "inventory"

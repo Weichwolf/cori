@@ -8,13 +8,8 @@ import json
 from pathlib import Path
 
 from bank import WORD
+from corpus_split import RESERVED
 
-
-RESERVED = {
-    "guide-to-men": (103, 109),
-    "war-of-the-worlds": (203, 218),
-    "black-beauty": (305, 337),
-}
 PER_CHAPTER = 6
 
 

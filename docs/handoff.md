@@ -139,3 +139,25 @@ Run the audit before building any bank. It checks each clip's role and
 transcript, resolves all twelve frozen passages per book, and reports
 aligned inventory hours, skips and unknown phone intervals. Inspect
 unknown phones separately before using any passages for evaluation.
+
+### Split isolation and pronunciation probe
+
+The fetcher now labels all nine excluded tracks before segmentation.
+Preparation derives the same roles from the original track IDs even with
+an older source catalogue. MFA single-speaker mode disables adaptation,
+but the four-clip smoke test still produced one shared cepstral mean and
+variance entry for all clips. Run separate MFA processes with separate
+input trees and working directories for inventory, development and test.
+The audit rejects misplaced TextGrids. To rebuild an older combined
+alignment, retain the old directory separately and prepare the splits in a
+fresh work directory. Never merge old and new grids.
+
+All 48 frozen transcripts were found verbatim in the normalized Gutenberg
+chapters. On inventory clips 01-0000 through 01-0003, the stock UK
+dictionary produced four unknown intervals (remotest, terrors, spectres,
+developes). Extending the dictionary with UK G2P using
+`realign_book.extend` and rerunning alignment reduced this count to zero.
+The generated /s p ɛ k t z/ for "spectres" omits the second vowel expected
+from the dictionary's "specter" /s p ɛ k t ə/. Keep the stock alignment
+as a baseline. Review predicted phones and boundaries before adopting
+an expanded lexicon. No listening result follows from this probe.

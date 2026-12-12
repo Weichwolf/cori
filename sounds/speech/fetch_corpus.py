@@ -10,8 +10,9 @@ from pathlib import Path
 import subprocess
 from urllib.parse import quote
 
+from corpus_split import HOLDOUT, source_role
+
 ARCHIVE = "https://archive.org"
-HOLDOUT = {6, 13, 22}
 BOOKS = {
     "frankenstein": ("frankenstein_cs_librivox", 41445, 29, "frankenstein-1818.txt"),
     "guide-to-men": ("guidetomen_1002_librivox", 30630, 12, "book.txt"),
@@ -58,7 +59,7 @@ def main():
         if entry.get("format") != "VBR MP3":
             continue
         track = int(str(entry["track"]).split("/",1)[0])
-        role = "holdout" if args.book=="frankenstein" and track in HOLDOUT else "inventory"
+        role = source_role(args.book, track)
         tracks.append({"name":entry["name"],"title":entry["title"],"track":track,
                        "md5":entry["md5"],"size":int(entry["size"]),"role":role})
     tracks.sort(key=lambda entry:entry["track"])

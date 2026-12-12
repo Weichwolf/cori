@@ -16,12 +16,12 @@ from scipy.signal import istft, stft
 from bank import RATE, SILENCE, SONORANTS, VOWELS, phone, write_sample
 from book_cases import audit_bank
 from build_bank import load_pcm, read_tier, valid_cut
+from corpus_split import EXCLUDED as RESERVED
 from speech import pcm_file, read_voice
 
 SIZE = 1024
 HOP = 128
 WINDOW = np.hanning(SIZE+1)[:-1]
-RESERVED = {6,13,22,103,109,203,218,305,337}
 
 
 def mel(hz):

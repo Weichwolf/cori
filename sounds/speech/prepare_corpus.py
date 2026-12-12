@@ -15,6 +15,7 @@ import wave
 
 from vosk import KaldiRecognizer, Model, SetLogLevel
 
+from corpus_split import TRACK_OFFSETS, source_role
 from fetch_corpus import BOOKS
 
 SOURCE_RATE = 44100
@@ -29,8 +30,6 @@ GUIDE_TITLES = (
     "WHAT EVERY WOMAN WONDERS", "BRIDES", "DIVORCES", "WIDOWS", "WIDOWERS",
     "SECOND MARRIAGES", "WOMAN--AND HER INFINITE VARIETY", "MAXIMS OF CLEOPATRA",
 )
-TRACK_OFFSETS = {"frankenstein": 0, "guide-to-men": 100,
-                 "war-of-the-worlds": 200, "black-beauty": 300}
 
 
 def clean(text):
@@ -204,7 +203,9 @@ def main():
     for name in ("decoded", "words", "clips/cori"):
         (args.output / name).mkdir(parents=True, exist_ok=True)
     shift = TRACK_OFFSETS[args.book]
-    tasks = [({**row,"track":row["track"]+shift},book[row["track"]-1],args.source,
+    # Reclassify cached catalogues created before secondary tracks were reserved.
+    tasks = [({**row, "track": row["track"] + shift, "role": source_role(args.book, row["track"])},
+              book[row["track"]-1],args.source,
               args.output,args.ffmpeg,args.recognizer)
              for row in manifest if not args.tracks or row["track"] in args.tracks]
     with ProcessPoolExecutor(max_workers=args.jobs) as pool:

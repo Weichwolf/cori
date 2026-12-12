@@ -12,8 +12,8 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "sounds/speech"
 sys.path.insert(0, str(SRC))
-from fetch_corpus import BOOKS, HOLDOUT
-from reserve_book import RESERVED
+from corpus_split import HOLDOUT, RESERVED, TRACK_OFFSETS, source_role
+from fetch_corpus import BOOKS
 
 NAMES = {"frankenstein":"frankenstein", "guide-to-men":"guide",
          "war-of-the-worlds":"war", "black-beauty":"beauty"}
@@ -27,16 +27,57 @@ def run(script,*args):
     subprocess.run([sys.executable,SRC/script,*args],check=True)
 
 
+def partition_clips(book, manifest):
+    """Keep MFA normalization statistics local to each split."""
+    groups = {}
+    for row in manifest:
+        track = row["track"]
+        number = track - TRACK_OFFSETS[book]
+        if not 1 <= number <= BOOKS[book][2]:
+            raise ValueError(f"Track {track} does not belong to {book}")
+        role = source_role(book, number)
+        if row["role"] != role or not row["id"].startswith(f"{track:02}-"):
+            raise ValueError(f"Unexpected track or role for {book} {row['id']}")
+        group = "development" if track == 6 else role
+        groups.setdefault(group, []).append(row["id"])
+    return groups
+
+
+def align_partitions(base, book, corpus, grids, jobs):
+    manifest = json.loads((corpus / "clips.json").read_bytes())
+    groups = partition_clips(book, manifest)
+    if grids.exists() and any(p.is_dir() and p.name not in groups for p in grids.iterdir()):
+        raise ValueError(f"Move previous combined grids out of {grids} before realigning")
+    for group, clips in groups.items():
+        output = grids / group
+        if (output / ".complete").is_file():
+            continue
+        root = base / "mfa" / group
+        inputs = root / "input" / "cori"
+        inputs.mkdir(parents=True, exist_ok=True)
+        names = {clip + suffix for clip in clips for suffix in (".lab", ".wav")}
+        if any(p.name not in names for p in inputs.iterdir()):
+            raise ValueError(f"Unexpected alignment input in {inputs}")
+        for name in sorted(names):
+            target = (corpus / "clips" / "cori" / name).resolve(strict=True)
+            link = inputs / name
+            if not link.is_symlink():
+                link.symlink_to(target)
+            elif link.resolve() != target:
+                raise ValueError(f"Incorrect clip link: {link}")
+        subprocess.run(["mfa", "align", inputs.parent, "english_uk_mfa", "english_mfa",
+                        output, "--single_speaker", "--num_jobs", str(jobs),
+                        "--temporary_directory", root / "temp", "--clean"], check=True)
+        (output / ".complete").touch()
+
+
 def prepare(base,book,recognizer,jobs):
     corpus = base/"alignment"
     if not (corpus/"clips.json").exists():
         run("prepare_corpus.py",base/"source",corpus,"--book",book,
             "--ffmpeg","ffmpeg","--recognizer",recognizer,"--jobs",str(jobs))
     grids = base/("full-textgrids" if book=="frankenstein" else "textgrids")
-    if not any(grids.rglob("*.TextGrid")):
-        subprocess.run(["mfa","align",corpus/"clips","english_uk_mfa","english_mfa",grids,
-                        "--single_speaker","--num_jobs",str(jobs),"--temporary_directory",base/"mfa"],
-                       check=True)
+    align_partitions(base, book, corpus, grids, jobs)
     if book in RESERVED and not (base/"frozen").exists():
         run("reserve_book.py",corpus,grids,base/"frozen","--book",book)
 
@@ -68,8 +109,12 @@ def check_split(book, manifest, protocol, aligned):
 def inspect_grids(book, base, manifest, grids):
     from build_bank import read_tier
 
+    groups = partition_clips(book, manifest)
+    partitions = {clip: group for group, clips in groups.items() for clip in clips}
     paths = {}
     for path in grids.rglob("*.TextGrid"):
+        if path.relative_to(grids).parts[0] != partitions.get(path.stem):
+            raise ValueError(f"Unexpected alignment partition for {path}")
         if path.stem in paths:
             raise ValueError(f"Duplicate TextGrid in {book}: {path.stem}")
         paths[path.stem] = path
