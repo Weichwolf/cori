@@ -479,6 +479,10 @@ class Expression:
             from focus_duration import focus_lengths
             durations = focus_lengths(phones, durations, words, self.stress, allowance)
         sequence = self.lengthen(sequence,phones,durations,words,goal)
+        if weight := self.model.get("syllable_recovery"):
+            from syllable_time import recover
+            sequence = recover(self,sequence,phones,words,
+                               planned if planned is not None else durations,goal,weight)
         if "gate_margin_ms" in self.model:
             from word_clock import trim_gates
             sequence = trim_gates(sequence,words,planned if planned is not None else durations,
