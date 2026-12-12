@@ -12,7 +12,7 @@ from build_bank import read_tier
 from corpus_split import EXCLUDED
 
 
-def labels(corpus,units):
+def labels(corpus,units,target="l"):
     rows = json.loads((corpus/"clips.json").read_bytes())
     if not rows or any(r["role"]!="inventory" or r["track"] in EXCLUDED for r in rows):
         raise ValueError("Expected inventory chapters")
@@ -20,7 +20,7 @@ def labels(corpus,units):
     for i,u in enumerate(units):
         if u["track"] in EXCLUDED:
             raise ValueError("Reserved bank source")
-        if "l" in u["phones"]:
+        if target in u["phones"]:
             waiting[u["track"]].append((i,u))
     tags = {}
     for row in rows:
@@ -39,13 +39,13 @@ def labels(corpus,units):
                         tags[i] = raw
                     break
     if len(tags)!=sum(map(len,waiting.values())):
-        raise ValueError("Incomplete source labels for laterals")
+        raise ValueError(f"Incomplete source labels for {target}")
     return tags
 
 
-def encode(tags):
-    return {str(i):sum(1<<j for j,p in enumerate(raw) if p=="ɫ")
-            for i,raw in sorted(tags.items()) if "ɫ" in raw}
+def encode(tags,target="ɫ"):
+    return {str(i):sum(1<<j for j,p in enumerate(raw) if p==target)
+            for i,raw in sorted(tags.items()) if target in raw}
 
 
 def mismatch(unit,phones,index,boundaries):

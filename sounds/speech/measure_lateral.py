@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Compare matched lateral centres and transitions into the following vowel."""
+"""Compare matched L or D centres and transitions into the following vowel."""
 
 import argparse
 import json
@@ -14,13 +14,13 @@ from compare_book import audio,slice_audio,spectral_measure,words
 from lateral import labels
 
 
-def spans(grid):
+def spans(grid,target="l"):
     seq = [(a,b,phone(p)) for a,b,p in read_tier(grid,"phones")]
     for i,(start,end,word) in enumerate(words(grid)):
         parts = [(a,b,p) for a,b,p in seq if start<=(a+b)/2<end]
         ordinal = 0
         for j,(a,b,p) in enumerate(parts):
-            if p!="l":
+            if p!=target:
                 continue
             following = parts[j+1] if j+1<len(parts) else None
             vowel = following[2] if following and following[2] and following[2][0] in VOWELS else None
@@ -29,28 +29,28 @@ def spans(grid):
             ordinal += 1
 
 
-def joins(corpus,bank,run):
+def joins(corpus,bank,run,target="l",variant="ɫ"):
     """Count adjacent halves with conflicting inventory allophones."""
     units = json.loads((bank/"bank.json").read_bytes())["units"]
-    source = {units[i]["file"]:raw for i,raw in labels(corpus,units).items()}
+    source = {units[i]["file"]:raw for i,raw in labels(corpus,units,target).items()}
     mismatch = total = 0
     for path in sorted(run.glob("*.plan.json")):
         events = json.loads(path.read_bytes())["events"]
         for a,b in zip(events,events[1:]):
-            if a["phones"][-1]==b["phones"][0]=="l":
+            if a["phones"][-1]==b["phones"][0]==target:
                 total += 1
-                mismatch += (source[a["file"]][-1]=="ɫ")!=(source[b["file"]][0]=="ɫ")
+                mismatch += (source[a["file"]][-1]==variant)!=(source[b["file"]][0]==variant)
     return mismatch,total
 
 
-def compare(runs):
+def compare(runs,target="l"):
     paths = sorted(p.stem for p in runs[0].glob("*.mid"))
     if any(sorted(p.stem for p in run.glob("*.mid"))!=paths for run in runs):
         raise ValueError("Expected identical cases")
     records = []
     for case in paths:
         cases = [(runs[0],case+"--original")]+[(run,case+"--python") for run in runs]
-        data = [dict(spans(run/"audit/grids"/(stem+".TextGrid"))) for run,stem in cases]
+        data = [dict(spans(run/"audit/grids"/(stem+".TextGrid"),target)) for run,stem in cases]
         waves = [audio(run/"clips"/(stem+".wav")) for run,stem in cases]
         for key in data[0]:
             if not all(key in d for d in data):
@@ -75,10 +75,12 @@ if __name__=="__main__":
     cli.add_argument("runs",nargs="+",type=Path)
     cli.add_argument("--corpus",type=Path)
     cli.add_argument("--banks",nargs="+",type=Path)
+    cli.add_argument("--dental",action="store_true")
     args = cli.parse_args()
+    target,variant = ("d","d̪") if args.dental else ("l","ɫ")
     if bool(args.banks)!=bool(args.corpus):
         cli.error("Give both banks and inventory corpus to measure mixed joins")
     if args.banks:
         for bank,run in zip(args.banks,args.runs,strict=True):
-            print(bank.name,"mixed and total lateral joins",joins(args.corpus,bank,run))
-    compare(args.runs)
+            print(bank.name,"mixed and total",target,"joins",joins(args.corpus,bank,run,target,variant))
+    compare(args.runs,target)

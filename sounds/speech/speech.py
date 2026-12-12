@@ -256,10 +256,19 @@ def span_cost(parts,elapsed,goals,word):
 
 
 def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, link_weight=0.,
-                  span_weight=0.,targets=None,join_cost=None,repeat_cost=0.,lateral_cost=0.):
+                  span_weight=0.,targets=None,join_cost=None,repeat_cost=0.,lateral_cost=0.,
+                  dental_cost=0.,dental_release=0.):
     # The path keeps its last sample, since join cost depends on both sides.
     choices = [dict() for _ in phones]
     choices[0][None] = (0.0, [], 0.)
+    if not math.isfinite(dental_cost) or dental_cost<0:
+        raise ValueError("Expected a nonnegative dental cost")
+    if not math.isfinite(dental_release) or dental_release<0:
+        raise ValueError("Expected a nonnegative dental release weight")
+    if dental_cost:
+        from dental import penalty,targets_for,release_positions
+        releases = release_positions(phones,words) if dental_release else ()
+        dental = targets_for(phones,words)
     if not math.isfinite(lateral_cost) or lateral_cost<0:
         raise ValueError("Expected a nonnegative lateral cost")
     if not math.isfinite(repeat_cost) or repeat_cost < 0:
@@ -314,6 +323,12 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
                          for end,units,fallback in options]
         else:
             penalties = None
+        if dental_cost and "d" in phones[index:index+18]:
+            if penalties is None:
+                penalties = [0.]*len(options)
+            for option,(_,units,fallback) in enumerate(options):
+                if not fallback and units[0].get("dentals"):
+                    penalties[option] += dental_cost*penalty(units[0],dental,index,releases,dental_release)
         for rank,path,elapsed in choices[index].values():
             previous = path[-1][0] if path else None
             if repeat_cost:
@@ -465,7 +480,14 @@ class Voice:
         dark = bank.get("phrase_model",{}).get("dark_l")
         if dark is None and bank.get("phrase_model",{}).get("lateral_cost"):
             raise ValueError("Lateral selection requires source labels")
+        dental = bank.get("phrase_model",{}).get("dental_d")
+        if dental is None and bank.get("phrase_model",{}).get("dental_cost"):
+            raise ValueError("Dental selection requires source labels")
         for position,unit in enumerate(playback_zones(bank)):
+            if dental is not None and "d" in unit["phones"]:
+                mask = dental.get(str(position),0)
+                unit = dict(unit,dentals=[(j,bool(mask & (1<<j)))
+                            for j,p in enumerate(unit["phones"]) if p=="d"])
             if dark is not None and "l" in unit["phones"]:
                 mask = dark.get(str(position),0)
                 unit = dict(unit,laterals=[(j,bool(mask & (1<<j)))
@@ -721,7 +743,9 @@ class Voice:
             selected = choose_phrase(desired,self.selection,pitches,lengths,word_ranges,self.lexical,
                                      link_weight,self.bank.get("phrase_model",{}).get("span_weight",0.),targets,flank_cost,
                                      self.bank.get("phrase_model",{}).get("repeat_cost",0.),
-                                     self.bank.get("phrase_model",{}).get("lateral_cost",0.))
+                                     self.bank.get("phrase_model",{}).get("lateral_cost",0.),
+                                     self.bank.get("phrase_model",{}).get("dental_cost",0.),
+                                     self.bank.get("phrase_model",{}).get("dental_release",0.))
             if self.expression:
                 annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),targets)
             else:
