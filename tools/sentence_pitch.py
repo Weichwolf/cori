@@ -52,9 +52,9 @@ def objective(rows, scores, weight):
     return robust+weight*distance, diagnostics
 
 
-def fit(x, rows, train, held, width, depth, weight, seed, epochs, *, loss_fn=objective):
+def fit(x, rows, train, held, width, depth, weight, seed, epochs, *, loss_fn=objective, factory=SentencePitch):
     torch.manual_seed(seed)
-    net = SentencePitch(width, depth).cuda()
+    net = factory(width, depth).cuda()
     opt = torch.optim.AdamW(net.parameters(), lr=.0008, fused=True)
     lengths = (train >= 0).sum(1)
     groups = []

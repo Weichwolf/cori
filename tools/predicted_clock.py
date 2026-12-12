@@ -55,7 +55,7 @@ def voiced_targets(words, active, labels, hz):
 
 
 @torch.no_grad()
-def prepare(work, state, word_targets=None):
+def prepare(work, state, word_targets=None, *, predictions_only=False):
     if not state.get("clauses") or any(k in state for k in ("accent", "questions")):
         raise ValueError("Expected the Duet base reader")
     units = json.loads((work/"clause-units.json").read_bytes())
@@ -88,6 +88,8 @@ def prepare(work, state, word_targets=None):
     rows = torch.from_numpy(np.concatenate(inputs)).cuda()
     del inputs
     cache = predict_controls(net.cuda(), rows, batches)
+    if predictions_only:
+        return rows.cpu(), cache.cpu(), [{k: v.cpu() for k, v in g.items()} for g in batches]
     # Never use recorded phones, pitch or timings in the model inputs.
     active = ((cache[:, 1] > .5) & (rows[:, 2] != state["vocab"]["#"])).cpu().numpy()
     targets = np.zeros(len(rows), dtype=np.float32)

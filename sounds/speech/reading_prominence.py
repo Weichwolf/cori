@@ -163,10 +163,12 @@ class SentencePitch(nn.Module):
         nn.init.zeros_(self.head[-1].weight)
         nn.init.zeros_(self.head[-1].bias)
 
-    def forward(self, x, valid):
+    def corrections(self, x, valid):
         h = self.project(x)*valid.unsqueeze(-1)
         h = h+torch.nn.functional.silu(self.local(h.transpose(1, 2)).transpose(1, 2))
         for block in self.blocks:
             h = block(h, src_key_padding_mask=~valid)
-        shifts = self.head(h).tanh()*valid.unsqueeze(-1)
-        return torch.nn.functional.pad(shifts, (1, 0))
+        return self.head(h).tanh()*valid.unsqueeze(-1)
+
+    def forward(self, x, valid):
+        return torch.nn.functional.pad(self.corrections(x, valid), (1, 0))

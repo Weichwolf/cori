@@ -38,6 +38,12 @@ DIPHTHONGS = {
     "cafes": (("k", "ɑ", "f", "ɛ", "s"), ("k", "a", "f", "ej", "z")),
     "ballet": (("b", "a", "l", "i"), ("b", "a", "l", "ej")),
 }
+# The UK dictionary defaults to reduced vowels for these noun readings.
+DETERMINERS = {"a", "an", "the", "no", "any", "every", "some", "this", "that"}
+NOUN_VOWELS = {
+    "prospect": (("p", "ɹ", "ə", "s", "p", "ɛ", "k", "t"), 2, "ɒ"),
+    "refund": (("ɹ", "ɪ", "f", "ʌ", "n", "d"), 1, "iː"),
+}
 WORK = ROOT/"local/cori-speech"
 READERS = ("neural", "attention", "local")
 CHOICES = (*READERS, *ENGINES)
@@ -92,14 +98,14 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         word_index += 1
         if clauses and token in DIPHTHONGS and phones == DIPHTHONGS[token][0]:
             phones = DIPHTHONGS[token][1]
-        # The UK dictionary ties two first vowels. Prefer LOT in noun phrases.
-        if (clauses and token == "prospect" and phones == ("p", "ɹ", "ə", "s", "p", "ɛ", "k", "t")
-                and token not in (variants or {})):
-            determiners = {"a", "an", "the", "no", "any", "every", "some", "this", "that"}
+        if clauses and token in NOUN_VOWELS and token not in (variants or {}):
+            original, position, vowel = NOUN_VOWELS[token]
             left = tokens[max(0, index-2):index]
-            if left and (left[-1] in determiners or
-                         (len(left) == 2 and left[0] in determiners and WORD.fullmatch(left[1]))):
-                phones = (*phones[:2], "ɒ", *phones[3:])
+            modified = (len(left) == 2 and left[0] in DETERMINERS and
+                        (WORD.fullmatch(left[1]) if token == "prospect" else
+                         left[1] in {"full", "partial", "cash", "immediate", "complete"}))
+            if phones == original and left and (left[-1] in DETERMINERS or modified):
+                phones = (*phones[:position], vowel, *phones[position+1:])
         # These UK entries end at the vowel and omit the final nasal.
         if clauses and token in {"travelling", "traveling", "tooting"} and phones[-1:] == ("ɪ",):
             phones = (*phones, "ŋ")
@@ -179,6 +185,9 @@ def load_network(state):
     if reading and "forms" in state:
         from reading_forms import Forms
         net.forms = Forms(state["forms"])
+    if "nucleus" in state and ("segments" not in state or
+                               state.get("prominence", {}).get("mode") != "pitch"):
+        raise ValueError("Nucleus corrections require segment timing and pitch-only prominence")
     if reading and "prominence" in state:
         net.prominence = True
     if reading and "accent" in state:
@@ -252,9 +261,14 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         from reading_segments import adjust
         counts = adjust(text, features, counts, vocab[SILENCE], state["segments"],
                         state.get("segment_strength", 1.))
+    if "nucleus" in state:
+        from reading_nucleus import predict as predict_nucleus
+        counts, local_pitch = predict_nucleus(text, features, counts, vocab[SILENCE], state["nucleus"])
     if "prominence" in state:
         from reading_prominence import predict as predict_prominence
         counts, shift = predict_prominence(text, features, counts, vocab[SILENCE], state["prominence"])
+    if "nucleus" in state:
+        shift = shift+local_pitch
     frames = expand(features, counts)
     if "prominence" in state:
         frames = np.column_stack([frames[:, :-2], shift.astype(np.float32), frames[:, -2:]])

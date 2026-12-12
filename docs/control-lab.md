@@ -182,6 +182,7 @@ The [predicted duration runs](neural-predicted-clock.md) test separate phrase an
 The [vowel dynamics and flow experiments](neural-dynamics.md) retain [Sentence Mark](neural-punctuation.md).
 The [pitch-conditioned flow trials](neural-pitch-flow.md) test pitch transfer, longer fits and noun pronunciation.
 The [sentence peak comparison](neural-peaks.md) measures peak placement with full sentence context.
+The [joint vowel trials](neural-nuclei.md) test timing and pitch at stressed nuclei.
 
 ## Earlier screening runs
 
