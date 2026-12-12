@@ -1,0 +1,17 @@
+{
+  "purpose": "Unpunctuated English clauses with long subjects and introductory phrases.",
+  "cases": [
+    ["map", "When I finally looked up from the map on my phone the bus had already gone."],
+    ["light", "As soon as the light above the kitchen door turns green you can take the bread out."],
+    ["desk", "The woman sitting behind the desk at the far end of the room was my sister."],
+    ["storm", "By the time we got back to the car the storm had passed."],
+    ["river", "From the other side of the river we could hear the children singing."],
+    ["parcel", "The parcel you left on the doorstep yesterday morning has disappeared."],
+    ["radio", "While I was listening to the weather forecast on the radio somebody knocked on the window."],
+    ["bag", "I put my keys in the little pocket at the front of my bag."],
+    ["bikes", "The only reason we took our bikes on the train was to avoid the traffic."],
+    ["roof", "Once the last of the snow had melted from the roof we could see the damage."],
+    ["glass", "The sound of breaking glass in the middle of the night brought us both downstairs."],
+    ["school", "I met the new head of the local primary school at a meeting on Friday."]
+  ]
+}

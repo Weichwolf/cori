@@ -159,7 +159,10 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
     import lexical_stress
     positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") or "accent" in state else None
     breaks = {}
-    if "breaks" in state:
+    if "boundaries" in state:
+        from reading_boundaries import predict as predict_boundaries
+        breaks = predict_boundaries(text, state["boundaries"])
+    elif "breaks" in state:
         from reading_breaks import predict_breaks
         breaks = predict_breaks(text, state["breaks"], state.get("break_threshold", .6))
     features, pauses = pronounce(text, lexicon, vocab, clauses, positions,
@@ -174,7 +177,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         from vocoder import RATE, STEP
         starts = np.flatnonzero(features[:, 7])
         for index in breaks:
-            counts[starts[index]-1] = round(state.get("break_seconds", .21)*RATE/STEP)
+            seconds = breaks[index] if "boundaries" in state else state.get("break_seconds", .21)
+            counts[starts[index]-1] = round(seconds*RATE/STEP)
     if "gaps" in state:
         from reading_gaps import durations, MARKS
         from vocoder import RATE, STEP

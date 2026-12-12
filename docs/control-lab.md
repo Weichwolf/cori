@@ -155,6 +155,7 @@ The current CLI also adds [context-sensitive pronunciation](neural-context.md).
 The [waveform loss experiments](neural-colour.md) improved spectral agreement
 without a clear listening preference. Context remains selected.
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
+The [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.
 The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.
 The [predicted duration runs](neural-predicted-clock.md) test separate phrase and vowel corrections.
