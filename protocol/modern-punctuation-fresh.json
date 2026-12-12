@@ -1,0 +1,17 @@
+{
+  "purpose": "New development prompts after screening the two sentence-context models.",
+  "cases": [
+    ["map", "The map, which was already out of date, showed a footpath across the field."],
+    ["flat", "We saw the flat on Tuesday, signed the papers on Friday, and moved in on Sunday."],
+    ["park", "Look, there's a fox in the car park!"],
+    ["lost", "Somewhere between the office and the station, I had lost my glasses."],
+    ["plants", "The tomatoes, the beans, and the little apple tree had all survived the storm."],
+    ["tickets", "Sorry, I'm afraid we've sold the last two tickets."],
+    ["quiet", "For a moment, just before the applause began, the hall was completely silent."],
+    ["queue", "She joined the queue, took out her phone, and called the bank."],
+    ["monday", "On Monday, as usual, the first email arrived before breakfast."],
+    ["key", "I found your key, said the woman at the desk, but I couldn't find your bag."],
+    ["lamp", "We need a lamp, a rug, two chairs, and somewhere to put the books."],
+    ["lift", "There is, however, one small problem with the lift."]
+  ]
+}

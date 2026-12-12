@@ -1,0 +1,17 @@
+{
+  "purpose": "Second listening sample with comma lists and interruptions in new prose.",
+  "cases": [
+    ["soup", "For the soup we need tomatoes, onions, garlic, and a little olive oil."],
+    ["letters", "The letters, some of them nearly a century old, were still perfectly legible."],
+    ["lost", "Well, if you ask me, the driver was just as lost as we were."],
+    ["lucky", "My sister, luckily for us, still had a spare key."],
+    ["after", "A few minutes after the lights went out, the music stopped."],
+    ["behind", "Behind the counter, between two enormous bags of coffee, sat a small grey cat."],
+    ["reply", "Yes, of course, he replied, but you must promise to be careful."],
+    ["parcel", "A book, a scarf, a pair of gloves, and an empty envelope fell out of the parcel."],
+    ["right", "Turn right at the school, cross the bridge, and follow the signs for the hospital."],
+    ["phone", "When the phone finally rang, I was in the bath."],
+    ["name", "His name, as far as I can remember, was Thomas."],
+    ["shop", "The shop sold hats, umbrellas, walking sticks, and nothing else."]
+  ]
+}

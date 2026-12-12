@@ -1,0 +1,19 @@
+{
+  "purpose": "Development readings for lists, short replies, reporting clauses and changes in sentence type.",
+  "cases": [
+    ["fruit", "We bought apples, pears, a bag of rice, and a little jar of honey."],
+    ["hours", "The library opens at nine, except on Fridays, when it opens at ten."],
+    ["note", "No, she said, I left the note on your desk."],
+    ["screen", "If the screen goes dark, wait a moment, then press the button again."],
+    ["weather", "In the morning, when the fog had lifted, we could see the whole bay."],
+    ["shoes", "The shoes were cheap, comfortable, and quite impossible to clean."],
+    ["date", "The meeting, originally planned for Monday, has been moved to Thursday."],
+    ["lunch", "After lunch, to my surprise, he offered to wash the dishes."],
+    ["doors", "Are the doors locked? Yes, I checked them twice."],
+    ["home", "I was home before dark. The kitchen light was on, but nobody answered."],
+    ["stop", "Wait! The little boy, still in his slippers, ran down the steps."],
+    ["late", "The bus was late; the train, of course, was perfectly on time."],
+    ["code", "Where is the code? On the back of the card. Oh, now I see it."],
+    ["weatherproof", "The new camera has three advantages: it is light, quiet, and waterproof."]
+  ]
+}

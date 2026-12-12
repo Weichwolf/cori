@@ -41,7 +41,7 @@ def boundaries(text):
         yield offset, mark, values
 
 
-def collect(root):
+def collect(root, contextual=False, sentence=False):
     records = []
     for clip in json.loads((root/"clips.json").read_bytes()):
         check(clip)
@@ -50,10 +50,16 @@ def collect(root):
                    if WORD.fullmatch(w)]
         if [w for a,b,w in aligned] != [w for words,_ in clauses(text, complete=True) for w in words]:
             continue
-        for i, mark, x in boundaries(text):
+        parts = list(clauses(text, complete=True)) if contextual or sentence else None
+        for j, (i, mark, x) in enumerate(boundaries(text)):
             gap = round(1000*(aligned[i][0]-aligned[i-1][1]))
             if 0 <= gap <= 3500:
-                records.append((clip["track"], mark, x, gap))
+                row = (clip["track"], mark, x, gap)
+                if sentence:
+                    from reading_punctuation import sentence_pair
+                    records.append((*row, sentence_pair(parts, j)))
+                else:
+                    records.append((*row, parts[j:j+2]) if contextual else row)
     return records
 
 
@@ -100,6 +106,9 @@ def median(prob):
 
 @torch.inference_mode()
 def durations(text, weights, marks=MARKS):
+    if "states" in weights:
+        from reading_punctuation import durations as contextual_durations
+        return contextual_durations(text, weights, marks)
     rows = list(boundaries(text))
     if not rows:
         return []

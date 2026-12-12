@@ -63,7 +63,8 @@ python tools/segment_trials.py "$w/semantics/joint8/attention.pt" "$w/seg-long" 
 python tools/contrast_trials.py "$w/contrast"
 python tools/sentence_pitch.py "$w/arcs2" --modes expressive --seeds 413 414 415 416
 python tools/breath_trials.py "$w/breathsB" --modes wide --seeds 419 420 421 422
-cp "$w/breathsB/diction/attention.pt" "$w/neural/neural.pt"
+python tools/punctuation_trials.py "$w/punctS" --sentence --modes mark --seeds 425 426 427 428
+cp "$w/punctS/selected/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter

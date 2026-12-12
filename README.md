@@ -12,7 +12,8 @@ separates kite from quite and thin from thing. Two
 [Four learned gains](docs/neural-contour.md) adjust pitch movement at different
 time scales. Four [sentence Transformers](docs/neural-sentence-pitch.md)
 adjust pitch within each word. The [pause models](docs/neural-breaths.md) predict multiple
-pauses inside unpunctuated clauses. A [phone timing model](docs/neural-segments.md)
+pauses inside unpunctuated clauses. A [sentence context model](docs/neural-punctuation.md)
+predicts comma durations. A [phone timing model](docs/neural-segments.md)
 uses word stress and sentence context to adjust the duration of each sound.
 A frozen neural vocoder
 converts its predicted spectrogram into a waveform. A small [pause decoder](docs/neural-air.md)

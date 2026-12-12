@@ -1,0 +1,15 @@
+{
+  "purpose": "Contrast palatal and plain stops before long vowels in new English.",
+  "cases": [
+    ["queue", "She joined the queue, took out her phone, and called the bank."],
+    ["cue", "That was my cue to leave the room."],
+    ["cube", "Drop an ice cube into the glass to keep it cool."],
+    ["cute", "The puppy was cute, but the noise kept us awake."],
+    ["queues", "There were long queues at both ticket machines."],
+    ["cubic", "How many cubic metres of water will the tank hold?"],
+    ["acute", "The town faces an acute shortage of teachers."],
+    ["rescue", "A rescue team reached the beach before dawn."],
+    ["accused", "They accused the company of hiding the report."],
+    ["excuse", "Please excuse the mess in the kitchen."]
+  ]
+}
