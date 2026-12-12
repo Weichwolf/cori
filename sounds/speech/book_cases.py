@@ -120,6 +120,10 @@ def audit_bank(directory, data, forbidden):
         tracks = model["breath_group"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
             raise ValueError("Missing or reserved breath group tracks")
+    if "boundary_time" in model:
+        tracks = model["boundary_time"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved boundary timing tracks")
     if model.get("reading_pause"):
         tracks = model["reading_pause"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:

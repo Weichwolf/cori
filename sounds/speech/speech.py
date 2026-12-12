@@ -791,6 +791,21 @@ class Voice:
             if budget := self.bank.get("phrase_model",{}).get("breath_choice"):
                 from breath_choice import pace
                 lengths = pace(words,word_ranges,lengths,self.parse_clause,budget)
+            opening = repeat_ms = None
+            if (mark=="," and word_count not in inferred
+                    and (boundary := self.bank.get("phrase_model",{}).get("boundary_time"))):
+                from boundary_time import adjust
+                from reading_pause import predict as reading_gap
+                token = WORD.search(parts[index+2]) if index+2<len(parts) else None
+                after = token.group() if token else next_word
+                reading = self.bank["phrase_model"]["reading_pause"]
+                gap = reading_gap(reading,mark,words,after,None)
+                if gap is not None:
+                    a,b,_ = word_ranges[-1]
+                    opening = boundary.get("open_ms")
+                    repeat_ms = boundary.get("repeat_ms")
+                    lengths[a:b+1] = adjust(
+                        boundary,words,after,desired[a:b+1],lengths[a:b+1],gap)
             if observe_target is not None:
                 for position,(start,last,_) in enumerate(word_ranges):
                     observe_target(words,position,desired[start:last+1],mark,lengths[start:last+1])
@@ -817,7 +832,14 @@ class Voice:
                                      self.bank.get("phrase_model",{}).get("dental_release",0.),register,
                                      self.bank.get("phrase_model",{}).get("extra_join_cost",0.))
             if self.expression:
-                annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),targets)
+                if opening is not None:
+                    if not 0<opening<=250:
+                        raise ValueError("Invalid final vowel opening threshold")
+                    selected = self.expression.open_vowels(
+                        selected,lengths,opening,{end for _,end,_ in word_ranges[:-1]},
+                        first=word_ranges[-1][0])
+                annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),
+                                                     targets,repeat_ms=repeat_ms)
             else:
                 annotated = ((unit,fallback,None) for unit,fallback in selected)
             if self.bank.get("phrase_model",{}).get("word_clock"):
@@ -834,7 +856,7 @@ class Voice:
                 if "loop" in unit:
                     from vowel_loop import LEAD
                     articulation[-1].update(loop=unit["loop"],gate=unit["stop"]-LEAD)
-                for field in ("energy_targets","pitch_shape","accent_targets","direction_targets","word_cuts","recorded_stop"):
+                for field in ("max_gate","energy_targets","pitch_shape","accent_targets","direction_targets","word_cuts","recorded_stop"):
                     if field in unit:
                         articulation[-1][field] = unit[field]
                 if targets is not None:

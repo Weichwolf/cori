@@ -242,7 +242,7 @@ class Expression:
                 best, winner = rank, parts
         return winner
 
-    def open_vowels(self, sequence, durations, threshold, boundaries=()):
+    def open_vowels(self, sequence, durations, threshold, boundaries=(), *, first=0):
         """Expose a short internal vowel only when both replacement halves exist."""
         result = []
         offset = 0
@@ -252,7 +252,7 @@ class Expression:
             goal = sum(durations[offset:end+1])-.5*(durations[offset]+durations[end])
             actual = unit["stop"]-unit["start"]
             winner = None
-            if len(labels)>2 and goal-actual > threshold*RATE/1000:
+            if offset>=first and len(labels)>2 and goal-actual > threshold*RATE/1000:
                 best = 9.
                 for k,label in enumerate(labels[1:-1],1):
                     if any(offset<j and j+1<end and offset+k in (j,j+1) for j in boundaries):
@@ -496,7 +496,7 @@ class Expression:
                 result[i] += bonus
         return result
 
-    def annotate(self, sequence, phones, durations, words, predictions, planned=None):
+    def annotate(self, sequence, phones, durations, words, predictions, planned=None, *, repeat_ms=None):
         goal = [0.]
         for start,last,word in words:
             label,value = next(predictions)
@@ -517,6 +517,9 @@ class Expression:
             from word_clock import trim_gates
             sequence = trim_gates(sequence,words,planned if planned is not None else durations,
                                   self.model["gate_margin_ms"])
+        if repeat_ms is not None:
+            from boundary_time import limit_repeats
+            sequence = limit_repeats(sequence,words[-1][0],repeat_ms)
         if limit := self.model.get("held_take_ms"):
             from held_takes import collapse
             sequence = collapse(sequence,words,self.held_takes,limit)

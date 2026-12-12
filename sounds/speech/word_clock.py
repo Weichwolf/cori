@@ -143,6 +143,8 @@ def sustain_words(score,times,bends,bend_range,limit_ms,*,final_only=True):
                 period = last-first
                 cost = np.interp(end,times,clock)-np.interp(end-period,times,clock)
                 count = min(round(missing/cost),int(limit_ms*.001*RATE/cost))
+                if "max_gate" in e:
+                    count = min(count,max(0,(e["max_gate"]-e["gate"])//period))
                 if count:
                     holds[i] = count*period
                 break

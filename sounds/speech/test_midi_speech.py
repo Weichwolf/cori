@@ -3704,6 +3704,14 @@ class SustainClock(unittest.TestCase):
         self.assertEqual(events[4]["at"],10300)
         self.assertEqual((score["frames"],score["advance"]),(14800,13800))
 
+    def test_precomma_repeat_limit_survives_clock_recovery(self):
+        from word_clock import sustain_words
+        for budget,gate in [(3300,3300),(4199,3300),(4200,4200)]:
+            score = self.score()
+            score["events"][3]["max_gate"] = budget
+            sustain_words(score,[0,13000],[0,0],3,55)
+            self.assertEqual(score["events"][3]["gate"],gate)
+
     def test_bend_and_cap_control_period_count(self):
         from word_clock import sustain_words
         score = self.score()
