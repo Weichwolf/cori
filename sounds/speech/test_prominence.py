@@ -125,3 +125,51 @@ class ProminenceTests(unittest.TestCase):
         scores.requires_grad_()
         objective(torch.zeros_like(rows), scores, .6)[0].backward()
         self.assertFalse(scores.grad.any())
+
+    def test_joined_context_and_word_order(self):
+        import torch
+        from unittest.mock import patch
+        from reading_prominence import sentence_vectors
+        parts = [(["a", "b"], ",", ""), (["c"], "!", ","), (["d"], ";", "!"),
+                 (["e"], "", "")]
+        with patch("reading_prominence.vectors", return_value=torch.arange(8)[:, None]) as vec:
+            out = sentence_vectors(parts, "cpu")
+        self.assertEqual(out.flatten().tolist(), [0, 1, 3, 5, 7])
+        vec.assert_called_once_with([(["a", "b", ",", "c", "!"], ""),
+                                     (["d", ";"], ""), (["e"], "")], "cpu", all_words=True)
+
+    def test_peak_rank_ignores_missing_halves_and_padding(self):
+        import torch
+        from tools.peak_trials import peak_loss
+        rows = torch.zeros(2, 5, 10)
+        rows[0, :4, 3:5] = rows[0, :4, 8:10] = 2
+        rows[0, 1, 6] = 1.
+        rows[0, 2, 1] = 1.
+        rows[0, 4, 1] = 9.
+        scores = torch.zeros(2, 5, 3, requires_grad=True)
+        loss, stats = peak_loss(rows, scores, 1.)
+        self.assertAlmostEqual(stats[4].item(), 240/np.log(2), places=4)
+        self.assertEqual(stats[5:].tolist(), [0., 0.])
+        loss.backward()
+        self.assertFalse(scores.grad[1].any())
+        self.assertFalse(scores.grad[0, 4].any())
+        self.assertLess(scores.grad[0, 1, 1], 0)
+        self.assertGreater(scores.grad[0, 2, 1], 0)
+        rows[0, 1, 1] = 2.
+        self.assertEqual(peak_loss(rows, scores, 1.)[1][-1], 100.)
+
+    def test_peak_comparison_uses_common_words(self):
+        from tools.peak_scores import compare
+        rows = []
+        for i, word in enumerate("one two three four five".split()):
+            for variant in ("a", "b"):
+                rows.append(dict(case="book", index=i, variant=variant, word=word,
+                                 original_pitch_hz=[100, 150, 200, 100, 250][i],
+                                 generated_pitch_hz=200 if i == (2 if variant == "a" else 3) else 100,
+                                 voiced_comparison_frames=1 if variant == "b" and i == 4 else 5))
+        result = compare(rows, {"book": "One two, three four five."})
+        self.assertEqual(result["a"]["hits"], 1)
+        self.assertEqual(result["b"]["hits"], 0)
+        self.assertAlmostEqual(result["b"]["gap_cents"], 1200.)
+        with self.assertRaises(ValueError):
+            compare(rows[:-1], {"book": "One two, three four five."})

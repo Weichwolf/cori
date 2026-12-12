@@ -52,7 +52,7 @@ def objective(rows, scores, weight):
     return robust+weight*distance, diagnostics
 
 
-def fit(x, rows, train, held, width, depth, weight, seed, epochs):
+def fit(x, rows, train, held, width, depth, weight, seed, epochs, *, loss_fn=objective):
     torch.manual_seed(seed)
     net = SentencePitch(width, depth).cuda()
     opt = torch.optim.AdamW(net.parameters(), lr=.0008, fused=True)
@@ -70,7 +70,7 @@ def fit(x, rows, train, held, width, depth, weight, seed, epochs):
     def batch(ids):
         valid = ids >= 0
         pred = net(x[ids], valid)
-        return objective(rows[ids].masked_fill(~valid[..., None], 0), pred, weight)
+        return loss_fn(rows[ids].masked_fill(~valid[..., None], 0), pred, weight)
 
     for epoch in range(epochs+1):
         if epoch:

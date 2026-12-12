@@ -9,14 +9,35 @@ from control_clause import WIDTH, clauses, word_features
 from reading_semantics import vectors
 
 
-def inputs(parts, duration, semantic):
+def sentence_vectors(parts, device):
+    """Run BERT across clause breaks, keeping only first pieces of actual words."""
+    sentences, tokens, keep = [], [], []
+    for words, mark, previous in parts:
+        if tokens and (not previous or previous in (".", "!", "?")):
+            sentences.append((tokens, ""))
+            tokens = []
+        tokens.extend(words)
+        keep.extend([True]*len(words))
+        if mark:
+            tokens.append(mark)
+            keep.append(False)
+    if tokens:
+        sentences.append((tokens, ""))
+    embedded = vectors(sentences, device, all_words=True)
+    return embedded[torch.tensor(keep, device=device)]
+
+
+def inputs(parts, duration, semantic, *, joined=False):
     base = np.concatenate([word_features(*part) for part in parts])
     lexical = torch.from_numpy(base).to(duration.device)
     clock = (duration[:, None].clamp_min(10)/200).log()
     x = torch.cat([lexical, clock], 1)
     if semantic:
-        tokens = [(words, mark) for words, mark, _ in parts]
-        embeddings = vectors(tokens, str(duration.device), all_words=True)
+        if joined:
+            embeddings = sentence_vectors(parts, str(duration.device))
+        else:
+            tokens = [(words, mark) for words, mark, _ in parts]
+            embeddings = vectors(tokens, str(duration.device), all_words=True)
         x = torch.cat([x, .25*embeddings], 1)
     return x
 
@@ -88,7 +109,7 @@ def predict(text, phones, counts, silence, config):
     milliseconds = np.bincount(ids[keep], weights=counts[keep])*1000*STEP/RATE
     device = "cuda" if torch.cuda.is_available() else "cpu"
     d = torch.as_tensor(milliseconds, dtype=torch.float32, device=device)
-    rows = inputs(parts, d, config["semantic"]).cpu()
+    rows = inputs(parts, d, config["semantic"], joined=config.get("joined", False)).cpu()
     sentence = "depth" in config
     lengths = sentence_lengths(parts) if sentence else [len(words) for words, _, _ in parts]
     padded = nn.utils.rnn.pad_sequence(rows.split(lengths), batch_first=True)
