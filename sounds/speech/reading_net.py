@@ -67,9 +67,14 @@ class PhoneTiming(nn.Module):
         self.duration = nn.Sequential(nn.Linear(width, width), nn.SiLU(), nn.Linear(width, 1))
 
     def phones(self, x):
+        if hasattr(self, "coda_mask"):
+            from reading_vowel import mask_coda
+            x = mask_coda(x, self.coda_mask)
         phones = self.embed(x[..., :5].long()).flatten(-2)
         if hasattr(self, "vowel"):
             phones = self.vowel(phones, x)
+        if hasattr(self, "plain_stop"):
+            phones = self.plain_stop(phones, x)
         h = self.encode(torch.cat((phones, x[..., 5:10+self.features]), -1))
         return h, self.duration(h).squeeze(-1)
 

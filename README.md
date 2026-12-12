@@ -6,7 +6,8 @@ LibriVox recordings. The current priority is fully neural single-speaker TTS.
 The text model learns Cori's reading from the four books. A
 [context model](docs/neural-context.md) chooses between pronunciations of
 17 ambiguous words, including read, live and wind. A [learned vowel
-correction](docs/neural-detail.md) separates side from said. Two
+correction](docs/neural-detail.md) separates side from said. [Phone context](docs/neural-contrast.md)
+separates kite from quite and thin from thing. Two
 [phrase models](docs/neural-melody.md) predict the pitch contour together.
 [Four learned gains](docs/neural-contour.md) adjust pitch movement at different
 time scales. A [BERT phrase model](docs/neural-semantics.md) supplies

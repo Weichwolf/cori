@@ -60,3 +60,37 @@ class TestDetail(unittest.TestCase):
         for boundaries in ([1, 1, 0], [1, 0, 1]):
             other = torch.tensor(context(["s", "aj", "d"], boundaries, vocab)).float()
             torch.testing.assert_close(vowel(z, other), z)
+
+    def test_nasal_endings(self):
+        from tools.contrast_trials import nasals
+        lex = {"thin": ("θ", "ɪ", "n"), "thing": ("θ", "ɪ", "n"),
+               "ring": ("ɹ", "ɪ", "n"), "sing": ("s", "ɪ", "ŋ")}
+        variants = {"ring": ("ɹ", "ɪ", "ŋ")}
+        self.assertEqual(nasals(lex, variants), {**variants, "thing": ("θ", "ɪ", "ŋ")})
+        self.assertNotIn("thing", variants)
+
+    def test_unrounded_training(self):
+        from reading_vowel import exclude_rounded
+        labels = ["k", "aj", "t", "k", "aj", "n", "d"]
+        exclude_rounded(labels, np.array([1, 0, 0, 1, 0, 0, 0]),
+                        [(0, 30, 0, 7, ["quite", "kind"], ".", "")])
+        self.assertEqual(labels, ["w", "aj", "t", "k", "aj", "n", "d"])
+
+    def test_coda_context(self):
+        import torch
+        from reading_vowel import mask_coda, PlainStop
+        from control_net import context
+        vocab = {"#":1, "k":2, "aj":3, "t":4, "w":5}
+        selector = PlainStop(vocab)
+        ids = (2, 3, 4, 1)
+        def features(labels, onset):
+            return torch.tensor(context(labels.split(), onset, vocab)).float()
+        x = features("k aj t", [1, 0, 0])
+        y = mask_coda(x, ids)
+        self.assertEqual((x != y).sum().item(), 2)
+        self.assertEqual(y[:, 2].tolist(), [2, 3, 4])
+        self.assertEqual([y[0, 4], y[1, 3]], [1, 1])
+        self.assertTrue(selector.matches(x)[0, 2])
+        for other in (features("k w aj t", [1, 0, 0, 0]), features("k aj t", [0, 0, 0]),
+                      features("k aj t", [1, 1, 0]), features("k aj t", [1, 0, 1])):
+            torch.testing.assert_close(mask_coda(other, ids), other)

@@ -60,7 +60,8 @@ python tools/contour_trials.py "$w/forms2/learned/attention.pt" "$w/bands"
 python tools/semantic_trials.py "$w/bands/balance348/attention.pt" "$w/semantics"
 python tools/segment_trials.py "$w/semantics/joint8/attention.pt" "$w/seg-long" \
     --modes wide --seeds 364 365 366 367 --epochs 40
-cp "$w/seg-long/diction/attention.pt" "$w/neural/neural.pt"
+python tools/contrast_trials.py "$w/contrast"
+cp "$w/contrast/masked/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter

@@ -27,11 +27,11 @@ def subset(rows, selector, batches):
     return Batches(groups, "cuda")
 
 
-def errors(net, data, ids):
+def errors(net, data, ids, selector):
     valid = ids >= 0
     x = data[1][ids][..., :-1].float().masked_fill(~valid[..., None], 0)
     y = data[2][ids].float()
-    selected = net.vowel.matches(x)
+    selected = selector.matches(x)
     mel, dur, *_ = net(x, valid)
     weight = selected[..., 1].float()+.25*selected.any(-1)
     spectral = ((mel-y).abs().mean(-1)*weight).sum()/weight.sum().clamp_min(1)
@@ -41,12 +41,13 @@ def errors(net, data, ids):
     return torch.stack([spectral, timing])
 
 
-def fit(state, data, held, folder, seed, steps):
+def fit(state, data, held, folder, seed, steps, module=Vowel, name="vowel"):
     net = load_network(state).requires_grad_(False)
-    net.vowel = Vowel(state["vocab"])
+    selector = module(state["vocab"])
+    setattr(net, name, selector)
     net.cuda()
-    training = subset(data[1], net.vowel, data[3])
-    opt = torch.optim.AdamW(net.vowel.parameters(), lr=.045)
+    training = subset(data[1], selector, data[3])
+    opt = torch.optim.AdamW(selector.parameters(), lr=.045)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.002)
     rng = np.random.default_rng(seed)
     torch.manual_seed(seed)
@@ -58,20 +59,30 @@ def fit(state, data, held, folder, seed, steps):
     for step in range(steps+1):
         if step:
             opt.zero_grad(set_to_none=True)
-            spec, clock = errors(net, data, training.sample(4096, rng))
-            (spec+.25*clock+.02*net.vowel.change.square().mean()).backward()
+            spec, clock = errors(net, data, training.sample(4096, rng), selector)
+            (spec+.25*clock+.02*selector.change.square().mean()).backward()
             opt.step()
             schedule.step()
         if step%100 == 0 or step == steps:
             with torch.no_grad():
-                score = torch.stack([errors(net, held, ids) for ids in held[-1]]).mean(0)
-            print(folder.name, step, score.tolist(), float(net.vowel.change.detach().norm()), flush=True)
+                score = torch.stack([errors(net, held, ids, selector) for ids in held[-1]]).mean(0)
+            print(folder.name, step, score.tolist(), float(selector.change.detach().norm()), flush=True)
     end.record()
     end.synchronize()
     print(folder.name, "seconds", round(start.elapsed_time(end)/1000, 2),
           "peak MiB", torch.cuda.max_memory_allocated()//2**20, flush=True)
-    torch.save(dict(state, vowel=net.vowel.state_dict(), vowel_seed=seed, vowel_steps=steps),
+    torch.save({**state, name: selector.state_dict(), name+"_seed": seed, name+"_steps": steps},
                folder/"attention.pt")
+
+
+def validation(data, selected):
+    print("held", len(selected.choices), flush=True)
+    samples = []
+    for width, spans in selected.groups.items():
+        clock = torch.arange(width, device="cuda")
+        a, n = spans.unbind(1)
+        samples.extend(torch.where(clock < n[:, None], a[:, None]+clock, -1).split(1))
+    return (*data[:3], samples)
 
 
 def read(state, corrected):
@@ -111,13 +122,7 @@ if __name__ == "__main__":
     args.output.mkdir()
     clean = read(state, True)
     selected = subset(clean[1], Vowel(state["vocab"]).cuda(), clean[4])
-    print("held", len(selected.choices), flush=True)
-    samples = []
-    for width, spans in selected.groups.items():
-        clock = torch.arange(width, device="cuda")
-        a, n = spans.unbind(1)
-        samples.extend(torch.where(clock < n[:, None], a[:, None]+clock, -1).split(1))
-    held = (*clean[:3], samples)
+    held = validation(clean, selected)
     for name, data in (("clean", clean), ("raw", None)):
         if data is None:
             data = read(state, False)

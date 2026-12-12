@@ -141,6 +141,12 @@ def load_network(state):
         from reading_vowel import Vowel
         net.vowel = Vowel(vocab)
         net.vowel.load_state_dict(state["vowel"])
+    if reading and "coda_mask" in state:
+        net.coda_mask = tuple(vocab[p] for p in ("k", "aj", "t", state["coda_mask"]))
+    if reading and "plain_stop" in state:
+        from reading_vowel import PlainStop
+        net.plain_stop = PlainStop(vocab)
+        net.plain_stop.load_state_dict(state["plain_stop"])
     if reading and "detail" in state:
         from reading_detail import Detail
         net.detail = Detail(state["detail_width"])

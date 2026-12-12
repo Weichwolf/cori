@@ -1,0 +1,13 @@
+{
+  "purpose": "Test initial rounding and final nasal contrasts in new text.",
+  "cases": [
+    ["kite", "The kite was quite high above the solar panels."],
+    ["quite", "Are you quite sure that's a kite and not a drone?"],
+    ["kites", "We watched the kites from a quiet electric bus."],
+    ["kind", "What kind of cable do I need for this tablet?"],
+    ["thin", "The thin green thing on the screen is a cursor."],
+    ["thing", "One thing at a time, please. The printer is still warming up."],
+    ["nothing", "Nothing happens when I tap the blue icon."],
+    ["everything", "Is everything going to work after the update?"]
+  ]
+}
