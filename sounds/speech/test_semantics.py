@@ -68,3 +68,11 @@ class SemanticTests(unittest.TestCase):
             x = torch.tensor([[1, 2, 3, 0, 0], [2, 4, 3, 1, 2]])
             torch.testing.assert_close(encode(x, weights, 1)[0, :3],
                                        encode(x[:1, :3], weights, 1)[0])
+
+    def test_encoder_device_aliases(self):
+        from reading_semantics import encoder
+        with patch("torch.cuda.current_device", return_value=1), patch("reading_semantics._encoder") as load:
+            for alias, key in (("cuda", "cuda:1"), ("cuda:1", "cuda:1"),
+                               ("cuda:0", "cuda:0"), ("cpu", "cpu")):
+                encoder(alias)
+                load.assert_called_with(key)

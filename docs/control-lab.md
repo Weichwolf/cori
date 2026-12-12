@@ -17,7 +17,7 @@ and place the English EWT tagger at
 local/cori-speech/hard20/english.udpipe. The CLI runs without that tagger.
 For Joint 8 training and playback, also install safetensors and prepare
 the [two BERT files](neural-semantics.md#local-setup) locally.
-The selected reader also requires the [stress dictionary](neural-segments.md#setup).
+The [selected sentence pitch model](neural-sentence-pitch.md) also requires the [stress dictionary](neural-segments.md#setup).
 Each training command creates a fresh output directory. Use a new name for reruns.
 
 The acoustic network learns only from Cori. The frozen
@@ -61,7 +61,8 @@ python tools/semantic_trials.py "$w/bands/balance348/attention.pt" "$w/semantics
 python tools/segment_trials.py "$w/semantics/joint8/attention.pt" "$w/seg-long" \
     --modes wide --seeds 364 365 366 367 --epochs 40
 python tools/contrast_trials.py "$w/contrast"
-cp "$w/contrast/masked/attention.pt" "$w/neural/neural.pt"
+python tools/sentence_pitch.py "$w/arcs2" --modes expressive --seeds 413 414 415 416
+cp "$w/arcs2/expressive/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter

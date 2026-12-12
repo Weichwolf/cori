@@ -34,8 +34,16 @@ def pieces(word, vocab):
     return ids
 
 
-@lru_cache(maxsize=1)
 def encoder(device):
+    """Share weights across explicit and implicit names of the current GPU."""
+    target = torch.device(device)
+    if target.type == "cuda" and target.index is None:
+        target = torch.device("cuda", torch.cuda.current_device())
+    return _encoder(str(target))
+
+
+@lru_cache(maxsize=1)
+def _encoder(device):
     try:
         from safetensors import safe_open
     except ImportError as error:

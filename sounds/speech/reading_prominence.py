@@ -89,12 +89,16 @@ def predict(text, phones, counts, silence, config):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     d = torch.as_tensor(milliseconds, dtype=torch.float32, device=device)
     rows = inputs(parts, d, config["semantic"]).cpu()
-    lengths = [len(words) for words, _, _ in parts]
+    sentence = "depth" in config
+    lengths = sentence_lengths(parts) if sentence else [len(words) for words, _, _ in parts]
     padded = nn.utils.rnn.pad_sequence(rows.split(lengths), batch_first=True)
     valid = torch.arange(padded.shape[1]) < torch.tensor(lengths)[:, None]
     scores = []
     for weights in config["states"]:
-        net = Prominence(config["semantic"], config["neighbors"], config.get("width", 64))
+        if sentence:
+            net = SentencePitch(config["width"], config["depth"])
+        else:
+            net = Prominence(config["semantic"], config["neighbors"], config.get("width", 64))
         net.load_state_dict(weights)
         scores.append(net.eval()(padded, valid)[valid])
     adjustment = torch.stack(scores).mean(0).numpy()
@@ -112,3 +116,36 @@ def preserve(duration, changes):
     """Redistribute time within each clause at the original predicted pace."""
     ratio = np.exp(.2*changes)
     return changes-5*np.log(np.average(ratio, weights=duration))
+
+
+def sentence_lengths(parts):
+    """Join adjacent clauses within each passage up to a sentence boundary."""
+    lengths = []
+    for words, _, previous in parts:
+        if not previous or previous in (".", "!", "?"):
+            lengths.append(0)
+        lengths[-1] += len(words)
+    return lengths
+
+
+class SentencePitch(nn.Module):
+    """Predict pitch shifts for each half-word with masked sentence attention."""
+
+    def __init__(self, width, depth):
+        super().__init__()
+        self.project = nn.Sequential(nn.Linear(WIDTH+1+768, width), nn.SiLU(), nn.Dropout(.25))
+        self.local = nn.Conv1d(width, width, 3, padding=1)
+        self.blocks = nn.ModuleList(nn.TransformerEncoderLayer(
+            width, 4, 2*width, dropout=.15, activation="gelu", batch_first=True, norm_first=True)
+            for _ in range(depth))
+        self.head = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 2))
+        nn.init.zeros_(self.head[-1].weight)
+        nn.init.zeros_(self.head[-1].bias)
+
+    def forward(self, x, valid):
+        h = self.project(x)*valid.unsqueeze(-1)
+        h = h+torch.nn.functional.silu(self.local(h.transpose(1, 2)).transpose(1, 2))
+        for block in self.blocks:
+            h = block(h, src_key_padding_mask=~valid)
+        shifts = self.head(h).tanh()*valid.unsqueeze(-1)
+        return torch.nn.functional.pad(shifts, (1, 0))

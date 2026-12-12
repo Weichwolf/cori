@@ -10,7 +10,8 @@ correction](docs/neural-detail.md) separates side from said. [Phone context](doc
 separates kite from quite and thin from thing. Two
 [phrase models](docs/neural-melody.md) predict the pitch contour together.
 [Four learned gains](docs/neural-contour.md) adjust pitch movement at different
-time scales. A [BERT phrase model](docs/neural-semantics.md) supplies
+time scales. Four [sentence Transformers](docs/neural-sentence-pitch.md)
+adjust pitch within each word. A [BERT phrase model](docs/neural-semantics.md) supplies
 pauses inside unpunctuated clauses. A [phone timing model](docs/neural-segments.md)
 uses word stress and sentence context to adjust the duration of each sound.
 A frozen neural vocoder

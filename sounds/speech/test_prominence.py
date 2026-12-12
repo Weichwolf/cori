@@ -84,3 +84,44 @@ class ProminenceTests(unittest.TestCase):
             lex[word] = ("ɪ", "ŋ")
             rows, _ = pronounce(word, lex, vocab, clauses=True)
             self.assertEqual(rows[:, 2].tolist(), [1, 2, 3, 1])
+
+    def test_sentence_boundaries(self):
+        from tools.sentence_pitch import indices
+        parts = [(["one", "two"], ",", "", False), (["three"], ".", ",", False),
+                 (["four"], ";", ".", False), (["five"], "?", "", True)]
+        train, held = indices(parts, "cpu")
+        self.assertEqual(train.tolist(), [[0, 1, 2], [3, -1, -1]])
+        self.assertEqual(held.tolist(), [[4, -1, -1]])
+        with self.assertRaises(ValueError):
+            indices([*parts[:1], (["three"], ".", ",", True)], "cpu")
+
+    def test_sentence_attention(self):
+        import torch
+        from reading_prominence import SentencePitch, WIDTH
+        net = SentencePitch(16, 2).eval()
+        x = torch.randn(2, 6, WIDTH+769)
+        valid = torch.arange(6)[None, :] < torch.tensor([[6], [4]])
+        with torch.no_grad():
+            self.assertFalse(net(x, valid).any())
+            net.head[-1].weight.normal_(std=.05)
+            out = net(x, valid)
+            self.assertFalse(out[..., 0].any())
+            self.assertFalse(out[~valid].any())
+            torch.testing.assert_close(out[1, :4], net(x[1:, :4], valid[1:, :4])[0])
+
+    def test_pitch_spread(self):
+        import torch
+        from tools.sentence_pitch import objective
+        rows = torch.zeros(1, 4, 10)
+        rows[0, :3, 3:5] = rows[0, :3, 8:10] = 2
+        rows[0, :3, 6:8] = torch.tensor([[-.4, -.2], [0., 0.], [.2, .4]])
+        rows[0, 3, 6:8] = 100.
+        scores = torch.zeros(1, 4, 3)
+        loss, stats = objective(rows, scores, .6)
+        self.assertGreater(stats[3], stats[2])
+        self.assertGreater(loss, objective(rows, scores, 0.)[0])
+        scores[..., 1:] = rows[..., 6:8]*2
+        self.assertEqual(objective(rows, scores, .6)[0], 0.)
+        scores.requires_grad_()
+        objective(torch.zeros_like(rows), scores, .6)[0].backward()
+        self.assertFalse(scores.grad.any())
