@@ -157,6 +157,19 @@ def glide_steps(pitch, linked, gain):
     return np.where(linked, gain*np.clip(slope, -12., 12.), 0.)
 
 
+# Each MIDI knot acts over the following interval. Average neighbouring
+# controls before modelling the 24 ms autocorrelation window.
+def wheel_response(x):
+    # Pad one interval to include the final half weight.
+    y = .5*(np.r_[0.,x]+np.r_[x,0.])
+    return gaussian_filter1d(y,1.25,mode="constant")[:-1]
+
+
+def wheel_adjoint(y):
+    x = gaussian_filter1d(np.r_[y,0.],1.25,mode="constant")
+    return .5*(x[:-1]+x[1:])
+
+
 def smooth_turns(pitch, initial, desired, limits, weight, damping=0., glide=0., inertia=0.):
     """Penalize changes of pitch slope while preserving linear glides."""
     if not np.isfinite(weight) or weight <= 0:
@@ -166,17 +179,6 @@ def smooth_turns(pitch, initial, desired, limits, weight, damping=0., glide=0., 
     if not np.isfinite(inertia) or inertia < 0:
         raise ValueError("Expected nonnegative wheel curvature weight")
     low, high = limits
-    # Each MIDI knot acts over the following interval. Average neighbouring
-    # controls before modelling the 24 ms autocorrelation window.
-    def response(x):
-        # Pad one interval to include the final half weight.
-        y = .5*(np.r_[0.,x]+np.r_[x,0.])
-        return gaussian_filter1d(y,1.25,mode="constant")[:-1]
-
-    def adjoint(y):
-        x = gaussian_filter1d(np.r_[y,0.],1.25,mode="constant")
-        return .5*(x[:-1]+x[1:])
-
     valid = np.isfinite(pitch)
     step = valid[1:] & valid[:-1] & (abs(np.diff(pitch)) < 180.)
     active = step[:-1] & step[1:]
@@ -188,26 +190,26 @@ def smooth_turns(pitch, initial, desired, limits, weight, damping=0., glide=0., 
     # at the boundaries is also used by the adjoint.
     impulse = np.zeros(21)
     impulse[10] = 1.
-    bound = np.sum(abs(np.diff(response(impulse),2)))**2
+    bound = np.sum(abs(np.diff(wheel_response(impulse),2)))**2
     # Penalize both measured pitch steps and raw wheel steps to avoid
     # chasing fluctuations faster than the pitch analysis can resolve.
     slope = 18. if damping else 0.
     slopes = np.where(step,np.diff(pitch),0.)
     if glide:
-        slopes -= glide_steps(pitch + response(desired-initial), step, glide)
-    slope_bound = np.sum(abs(np.diff(response(impulse))))**2
+        slopes -= glide_steps(pitch + wheel_response(desired-initial), step, glide)
+    slope_bound = np.sum(abs(np.diff(wheel_response(impulse))))**2
     rate = 1/(1+weight*bound+slope*slope_bound+4*damping+16*inertia)
     momentum = (1-np.sqrt(rate))/(1+np.sqrt(rate))
     previous = x = np.clip(desired,low,high)
     for _ in range(24):
         y = x+momentum*(x-previous)
-        delta = response(y-initial)
+        delta = wheel_response(y-initial)
         error = turns+np.diff(delta,2)*active
-        gradient = adjoint(np.diff(np.pad(error,2),2))
+        gradient = wheel_adjoint(np.diff(np.pad(error,2),2))
         update = y-desired+weight*gradient
         if damping:
             movement = slopes+np.diff(delta)*step
-            update -= slope*adjoint(np.diff(np.pad(movement,1)))
+            update -= slope*wheel_adjoint(np.diff(np.pad(movement,1)))
             update -= damping*np.diff(np.pad(np.diff(y),1))
         if inertia:
             update += inertia*np.diff(np.pad(np.diff(y, 2), 2), 2)

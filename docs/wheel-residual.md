@@ -146,3 +146,137 @@ python tools/check_bank.py "$w/wheelsoft"
 python tools/benchmark_synth.py "$w/wheelsoft" "$w/wheelsoft-wide"/*.mid
 python "$s/check_stream.py" "$w/wheelsoft" "$w/wheelsoft-stream" --long-first --prose
 ```
+
+## Reversals near sample attacks
+
+Continue with [Bvoice24](bend-filter.md). Compare 40 ms windows with
+five pitch estimates 10 ms apart. Excess motion is total absolute pitch
+travel minus absolute displacement, measured in cents. A rise of 50 cents
+followed by a return to the original pitch gives 100 cents of excess.
+Large values can come from tracking errors. The metric cannot establish
+whether a listener hears a defect.
+
+In 06-0036, “in” near 6.325 s, the measured pitch relative to 214 Hz
+goes from −253 to −108 and back to −253 cents. The note starts at
+6.326 s. The wheel goes from about −212 to −45 cents at the attack
+and back to −235. Onset guards preserve sample selection, limiting
+the wheel to ±45 cents around Note On. Several other large excursions
+occur close to the same constraint. The selector must still work on
+all notes after retiming, phase adjustment and DIN scheduling.
+
+### Projected correction
+
+After the learned wheel correction, estimate the change in preview
+pitch by averaging adjacent wheel changes and smoothing with a Gaussian
+of 1.25 knots. Estimate a local direction from up to 80 ms of projected
+pitch. Skip unvoiced intervals and preview jumps of 180 cents or more
+per knot. Penalize motion over three knots (12 ms) opposing that
+direction by more than five cents. For a predicted displacement below
+five cents in magnitude penalize excess in either direction.
+
+Minimize the squared wheel update plus its squared first differences
+and the weighted squared distance of predicted motion from that interval.
+Use 30 accelerated gradient steps with projection onto the existing
+catalogue and wheel constraints. An optional anchor penalizes the
+squared update after smoothing over four knots. The Lipschitz bound
+is 5 + 4 times the motion weight + the anchor weight. Round to MIDI
+wheel units before the unvoiced word clock. No target audio enters
+this calculation.
+
+* Steady4 and Steady24 use the indicated motion weights.
+* Bounded18 uses weight 24 and also penalizes forward steps above
+  18 cents plus 1.5 times the local glide magnitude.
+* Anchor12 uses weight 24 and anchor weight 12.
+* Turn12 and Turn48 limit the motion penalty to steps whose central
+  knots come within four knots of a guarded attack and within four
+  steps of a predicted violation over 20 cents. Regularization still
+  couples adjacent wheel updates.
+
+### Development and listening
+
+The vowel column gives the 90th percentile of excess motion at 377
+common voiced vowel centres across all runs and the original, with
+fresh alignments. Original p90 is 17.17 cents. The attack columns
+use 1,050 common voiced Note Ons from 2,607 triggers, including non-vowel
+contexts, measured on CPU playback of the actual MIDI. Match the
+sequence of sample files before comparing. These windows can overlap.
+All runs have median duration error 30 ms.
+
+| Run | Vowel p90 | Attack p90 | Attacks >100 | Mel dB | F0 cents | Word pitch correlation | Weak joins | New gaps |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Bvoice24 | 65.78 | 205.14 | 321 | 7.30 | 136.75 | .6479 | 24 | 6 |
+| Steady4 | 46.88 | 146.79 | 217 | 7.30 | 138.57 | .6428 | 21 | 6 |
+| Steady24 | 33.30 | 109.49 | 118 | 7.32 | 140.45 | .6296 | 24 | 6 |
+| Bounded18 | 40.66 | 111.45 | 123 | 7.32 | 143.16 | .6104 | 23 | 7 |
+| Anchor12 | 48.83 | 144.49 | 188 | 7.31 | 138.57 | .6389 | 21 | 6 |
+| Turn12 | 47.10 | 117.08 | 133 | 7.33 | 138.57 | .6302 | 21 | 6 |
+| Turn48 | 39.79 | 99.27 | 103 | 7.32 | 139.37 | .6255 | 20 | 6 |
+
+For the 103 vowel centres within 20 ms of a baseline attack, Turn48
+reduces mean excess from 49.97 to 28.90 cents. The paired change has
+a descriptive 95% interval of −30.04 to −12.04 over 5,000 passage
+resamples. At the remaining 274 centres it changes by −0.06 cents
+(−2.21 to +2.04). Cori averages 5.08 in both groups. Median net
+motion is 42.19 cents for Bvoice24, 41.27 for Turn48 and 46.93
+recorded. Turn48 has 144 impulse flags including 21 near boundaries
+against 141 and 19 for Bvoice24.
+
+I hear a slightly steadier “capable” on Steady24. In 06-0036 the
+transition into “airy” still sounds like an extra consonant. “And,
+though” is rushed and has a sharp pitch discontinuity near 1.94 s
+even on Turn48. In 06-0099 “Latin” still has a hard onset. Steady24
+reports an octave-sized jump in “constantly” in 06-0053. The nearby
+pitch readings suggest a possible tracking error. On the prose stream
+“Thursday morning” and “red balloon” remain synthetic and the audible
+difference between Bvoice24 and Turn48 is small. Keep Turn48 for
+comparisons. The pitch error and reduced word melody correlation
+argue against replacing Bvoice24. Independent chapters remain sealed.
+
+On 290 common voiced attacks of 705 in the 21-block prose stream,
+Bvoice24, Turn12, Turn48 and Steady24 have 93, 37, 25 and 34 reversals
+above 100 cents. Before caching per-unit contours, the first block
+missed the deadline by 18.7 ms on Turn12 and 3.2 ms on Steady24 under
+load. After caching, minimum margins were 28.5, 24.3 and 63.4 ms for
+Turn12, Turn48 and Steady24. Turn48 startup rose from 2.59 to 4.08 s.
+Load varied across tests. MIDI matched byte for byte before and after
+caching for all three variants. Turn48 hybrid replay matched all
+12,592,759 CPU frames. Its 2,880-zone estimate is 29,999,430 bytes.
+
+### Reproduction
+
+Use the variation and evaluate_rhythm functions linked above and a
+fresh output path for each run.
+
+```sh
+w="$PWD/local/cori-speech"
+s=sounds/speech
+names=(steady4 steady24 anchor12 bounded18 turn12 turn48)
+for name in "${names[@]}"; do
+    params=$(python - "$w/bvoice24/phrase-model.json" "$name" <<'PY'
+import json,sys
+name = sys.argv[2]
+model = json.load(open(sys.argv[1]))["wheel_residual"]
+model["steady"] = {"steady4":4,"turn12":12,"turn48":48}.get(name,24)
+if name.startswith("turn"):
+    model["attack_only"] = True
+if name=="anchor12":
+    model["anchor"] = 12
+if name=="bounded18":
+    model["glide_limit"] = 18
+print(json.dumps(dict(wheel_residual=model)))
+PY
+)
+    variation bvoice24 "$name" "$params"
+done
+evaluate_rhythm 32 wide "${names[@]}"
+runs=("$w/bvoice24-wide")
+for name in "${names[@]}"; do runs+=("$w/$name-wide"); done
+python "$s/vowel_motion.py" --attacks "${runs[@]}"
+python "$s/attack_motion.py" "$w/bvoice24" "${runs[@]}"
+for name in turn12 turn48 steady24; do
+    python tools/check_bank.py "$w/$name"
+    python tools/benchmark_synth.py "$w/$name" "$w/$name-wide"/*.mid
+    python "$s/check_stream.py" "$w/$name" "$w/$name-stream" --long-first --prose
+done
+python "$s/attack_motion.py" "$w/bvoice24" "$w"/{bvoice24,turn12,turn48,steady24}-stream
+```

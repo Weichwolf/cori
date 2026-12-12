@@ -62,3 +62,60 @@ class WheelResidualTests(unittest.TestCase):
             smooth(step,room,-1.)
         with self.assertRaises(ValueError):
             temper(step,x,[1.,np.nan])
+
+    def test_wheel_adjoint_includes_padding(self):
+        from pitch_feedback import wheel_adjoint,wheel_response
+        rng = np.random.default_rng(14)
+        for n in (1,4,55):
+            x,y = rng.normal(size=(2,n))
+            self.assertAlmostEqual(wheel_response(x)@y,x@wheel_adjoint(y))
+
+    def test_steady_preserves_glides_and_guards(self):
+        from pitch_feedback import wheel_response
+        from wheel_residual import steady
+        zero = np.zeros(100)
+        _,_,limits,_ = self.inputs(zero)
+        limits = limits*300/WHEEL_CENTER
+        for pitch in (np.arange(100)*3.,-np.arange(100)*4.,zero+np.nan,
+                      np.where(np.arange(100)<50,200.,-200.)):
+            np.testing.assert_array_equal(steady(pitch,zero,zero,limits,24),zero)
+        pitch = 150*np.exp(-((np.arange(100)-50)/4)**2)
+        adjusted = steady(pitch,zero,zero,limits,24)
+        self.assertLess(np.ptp(pitch+wheel_response(adjusted)),np.ptp(pitch))
+        self.assertTrue(np.all((adjusted>=limits[0])&(adjusted<=limits[1])))
+        self.assertEqual(adjusted[-1],0.)
+        anchored = steady(pitch,zero,zero,limits,24,anchor=12)
+        from scipy.ndimage import gaussian_filter1d
+        self.assertLess(np.linalg.norm(gaussian_filter1d(anchored,4)),
+                        np.linalg.norm(gaussian_filter1d(adjusted,4)))
+
+    def test_reversal_settings_and_resampling(self):
+        from vowel_motion import reversal_summary
+        from wheel_residual import steady
+        for args in ((0,), (np.nan,), (True,), (24,2), (24,15,-1)):
+            with self.assertRaises(ValueError):
+                steady(None,None,None,None,*args)
+        keys = [("a",1),("a",2),("b",1)]
+        change = reversal_summary(keys,np.array([-10.,-20.,0.]))
+        self.assertEqual(change,dict(mean=-10.,passages=2,interval=[-15.,0.]))
+
+    def test_turn_penalty_requires_a_nearby_attack(self):
+        from wheel_residual import steady
+        zero = np.zeros(100)
+        pitch = 150*np.exp(-((np.arange(100)-50)/4)**2)
+        bounds = np.full((2,100),300.)
+        bounds[0] *= -1
+        bounds[:,-1] = 0.
+        np.testing.assert_array_equal(steady(pitch,zero,zero,bounds,48,attack_only=True),zero)
+        bounds[:,49:52] *= .15
+        wheel = steady(pitch,zero,zero,bounds,48,attack_only=True)
+        self.assertGreater(abs(wheel).max(),1.)
+        self.assertLessEqual(abs(wheel[49:52]).max(),45.)
+        self.assertEqual(wheel[-1],0.)
+        with self.assertRaises(ValueError):
+            steady(pitch,zero,zero,bounds,48,attack_only=1)
+
+    def test_attack_reversals(self):
+        from attack_motion import excess
+        pitch = np.array([[0.,10,20,30,40],[0.,10,20,10,0],[0.,10,np.nan,10,0]])
+        np.testing.assert_equal(excess(pitch),[0.,40.,np.nan])

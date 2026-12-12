@@ -91,4 +91,68 @@ def correct(expression,score,times,initial,bends,pitch,model,capture):
         change = temper(change,bends*scale,penalties)
     if weight := model.get("smooth"):
         change = smooth(change,room,weight)
+    if "steady" in model:
+        base = bends*scale
+        change = steady(pitch,initial*scale,base+change,base+room,model["steady"],
+                        model.get("glide_limit"),model.get("anchor",0),
+                        model.get("attack_only",False))-base
     bends += np.rint(change/scale).astype(int)
+
+
+def steady(pitch,initial,desired,limits,weight,limit=None,anchor=0,attack_only=False):
+    """Reduce local pitch reversals after register correction, in cents."""
+    from pitch_feedback import glide_steps,wheel_adjoint,wheel_response
+    if type(weight) not in (int,float) or not np.isfinite(weight) or not 0<weight<=100:
+        raise ValueError("Expected reversal weight in (0,100]")
+    if limit is not None and (type(limit) not in (int,float) or not np.isfinite(limit) or limit<5):
+        raise ValueError("Expected glide limit of at least five cents")
+    if type(anchor) not in (int,float) or not np.isfinite(anchor) or not 0<=anchor<=100:
+        raise ValueError("Expected anchor weight in [0,100]")
+    if type(attack_only) is not bool:
+        raise ValueError("Expected boolean attack restriction")
+    lag = 3  # 12 ms at the compiler's 4 ms spacing
+    if len(pitch)<=lag:
+        return np.clip(desired,*limits)
+
+    linked = np.isfinite(np.diff(pitch)) & (abs(np.diff(pitch))<180)
+    valid = linked[2:] & linked[1:-1] & linked[:-2]
+    if attack_only:
+        # Only intervene near guarded attacks with evidence of a turn in
+        # the projected trajectory. Ignore the final reset.
+        guarded = limits[1]<50.
+        guarded[-1] = False
+        near = distance_transform_edt(~guarded)<=4 if guarded.any() else guarded
+        valid &= near[1:-2] | near[2:-1]
+    projected = pitch+wheel_response(desired-initial)
+    slopes = glide_steps(projected,linked,1.)
+    glide = slopes[:-2]+slopes[1:-1]+slopes[2:]
+    # Tolerate five cents of opposing motion or jitter around a flat target.
+    floor = np.where(glide>-5,-5.,-np.inf)
+    ceiling = np.where(glide<5,5.,np.inf)
+    if limit is not None:
+        floor = np.maximum(floor,1.5*glide.clip(max=0)-limit)
+        ceiling = np.minimum(ceiling,1.5*glide.clip(min=0)+limit)
+    delta = np.where(valid,projected[lag:]-projected[:-lag],0.)
+    if attack_only:
+        error = np.where(valid,delta-np.clip(delta,floor,ceiling),0.)
+        if not (abs(error)>20).any():
+            return np.clip(desired,*limits)
+        valid &= distance_transform_edt(abs(error)<=20)<=4
+    # The two differences have norm at most two. The wheel response and
+    # Gaussian averaging are contractions. Use a fixed Lipschitz bound.
+    rate = 1/(1+4*weight+4+anchor)
+    momentum = (1-np.sqrt(rate))/(1+np.sqrt(rate))
+    previous = x = np.zeros_like(desired,dtype=float)
+    room = limits-desired
+    for _ in range(30):
+        y = x+momentum*(x-previous)
+        change = wheel_response(y)
+        step = delta+change[lag:]-change[:-lag]
+        error = np.where(valid,step-np.clip(step,floor,ceiling),0.)
+        grad = wheel_adjoint(np.pad(error,(lag,0))-np.pad(error,(0,lag)))
+        gradient = y+weight*grad-np.diff(np.pad(np.diff(y),1))
+        if anchor:
+            mean = gaussian_filter1d(y,4.,mode="constant")
+            gradient += anchor*gaussian_filter1d(mean,4.,mode="constant")
+        previous,x = x,np.clip(y-rate*gradient,*room)
+    return desired+x
