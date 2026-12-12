@@ -55,5 +55,5 @@ if __name__ == "__main__":
         if state["vocab"] != vocab or state.get("stress") or state["kind"] != "reading":
             parser.error("Expected a compatible acoustic model without extra stress features")
         if "questions" in state:
-            cli.error("Use question_trials.py for text-dependent question features")
+            parser.error("Use question_trials.py for text-dependent question features")
         print(path, measure(load_network(state).cuda(), x, mel, validation), flush=True)

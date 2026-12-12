@@ -5,18 +5,21 @@ import torch
 from torch import nn
 
 from control_clause import WIDTH, STRESS_WIDTH
-from reading_net import Residual
+from reading_net import Residual, PhraseContext
 
 
 class Accent(nn.Module):
-    def __init__(self, width=64, local=False):
+    def __init__(self, width=64, local=False, phrase=False):
         super().__init__()
-        self.local = local
+        self.local = local or phrase
         self.project = nn.Linear(WIDTH+STRESS_WIDTH+5, width)
         self.blocks = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 8))
         self.head = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 1))
         nn.init.zeros_(self.head[-1].weight)
         nn.init.zeros_(self.head[-1].bias)
+        if phrase:
+            self.phrase = PhraseContext(width)
+            self.slow = nn.Linear(width, 1, bias=False)
 
     def forward(self, x, valid, pitch, probability, energy):
         inputs = torch.cat((x[..., 10:], torch.stack((pitch, probability, energy), -1)), -1)
@@ -31,4 +34,6 @@ class Accent(nn.Module):
                 return nn.functional.avg_pool1d(z[:, None], 31, 1, 15).squeeze(1)
             weight = probability*valid
             delta = (delta-smooth(delta*weight)/smooth(weight).clamp_min(.01))*valid
+        if hasattr(self, "phrase"):
+            delta = delta+self.slow(self.phrase(h, mask)).squeeze(-1).float()*valid
         return pitch+delta

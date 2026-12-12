@@ -113,7 +113,8 @@ def load_network(state):
         attach(net, state)
     if reading and "accent" in state:
         from reading_accent import Accent
-        net.accent = Accent(local=state.get("local_accent", False))
+        net.accent = Accent(local=state.get("local_accent", False),
+                            phrase=state.get("phrase_accent", False))
         net.accent.load_state_dict(state["accent"])
     if reading and "questions" in state:
         net.register_buffer("questions", state["questions"])

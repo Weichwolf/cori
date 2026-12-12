@@ -1,0 +1,13 @@
+{
+  "purpose": "Development comparisons of phrase melody and word timing in unseen English.",
+  "cases": [
+    ["bicycle", "I left my bicycle by the entrance. When I came back, it was gone."],
+    ["library", "The library is open on Sundays now, but only until four."],
+    ["screen", "A green dot appeared on the screen, moved slowly across the map, and vanished."],
+    ["coffee", "Did you order two coffees? I thought you said tea."],
+    ["platform", "Just as the doors were closing, somebody on the platform called out my name."],
+    ["message", "There was a message from my sister. She was already on her way home."],
+    ["number", "I read the number twice. It was exactly the same."],
+    ["electric", "The first electric bus arrived a few minutes before dawn."]
+  ]
+}

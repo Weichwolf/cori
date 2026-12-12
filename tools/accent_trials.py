@@ -30,20 +30,26 @@ def prepare(work, state):
     if state["vocab"] != vocab or state.get("stress") or "questions" in state or "accent" in state:
         raise ValueError("Expected the Duet text features")
     net = load_network(state).cuda()
+    groups = [{int(k): v for k, v in b.groups.items()} for b in (train, validation)]
+    return rows, predict_controls(net, rows[:, :-1], groups), *groups
+
+
+@torch.no_grad()
+def predict_controls(net, rows, groups):
     cache = torch.empty(len(rows), 3, device=rows.device)
-    for batches in (train, validation):
-        for width, spans in sorted(batches.groups.items()):
+    for batches in groups:
+        for width, spans in sorted(batches.items()):
             offsets = torch.arange(width, device=rows.device)
             for batch in spans.split(max(1, 16384//int(width))):
                 start, length = batch.unbind(1)
                 valid = offsets < length[:, None]
                 indices = (start[:, None]+offsets).masked_fill(~valid, 0)
-                x = rows[indices, :-1].float().masked_fill(~valid[..., None], 0)
+                x = rows[indices].float().masked_fill(~valid[..., None], 0)
                 with torch.autocast("cuda", dtype=torch.bfloat16):
                     _, _, pitch, voice, energy = net(x, valid)
                 values = torch.stack((pitch, voice.sigmoid(), energy), -1)
                 cache[indices[valid]] = values[valid]
-    return rows, cache, *({int(k): v for k, v in b.groups.items()} for b in (train, validation))
+    return cache
 
 
 def nuclei(rows):
@@ -82,10 +88,23 @@ def objective(y, target, voiced, x, mode):
             delta = delta+.7*(diff.abs()-goal.abs()).abs()
         count = active.sum().clamp_min(1)
         cost = cost+.25*(delta*active).sum()/count
-        if mode == "spread":
+        if mode in ("spread", "phrase"):
             # Match typical movement at each scale without forcing the sign.
             gap = diff.abs().clamp_max(2)-goal.abs().clamp_max(2)
             cost = cost+.15*((gap*active).sum()/count).abs()
+    if mode == "phrase":
+        # Reward the slower, cross-word variation separately from short intervals.
+        def pool(z):
+            return torch.nn.functional.avg_pool1d(z[:, None], 31, 8, 15).squeeze(1)
+        weights = pool(voiced.float())
+        total = weights.sum(1).clamp_min(.01)
+
+        def variation(z):
+            smooth = pool(z*voiced)/weights.clamp_min(.01)
+            centre = (smooth*weights).sum(1)/total
+            return ((smooth-centre[:, None]).abs()*weights).sum(1)/total
+
+        cost = cost+.55*(variation(y)-variation(target)).abs().mean()
     return cost
 
 
@@ -121,12 +140,12 @@ def evaluate(net, rows, cache, groups):
     return len(y), [round(s, 3) for s in torch.stack(scores).tolist()]
 
 
-def train(state, data, folder, mode, seed, steps):
+def train(state, data, folder, mode, seed, steps, architecture="base"):
     rows, cache, groups, validation = data
     batches = Batches({k: v.cpu().tolist() for k, v in groups.items()}, "cuda")
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
-    net = Accent().cuda()
+    net = Accent(local=architecture == "detail", phrase=architecture == "split").cuda()
     opt = torch.optim.AdamW(net.parameters(), lr=.001, fused=True)
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00008)
     folder.mkdir()
@@ -147,16 +166,17 @@ def train(state, data, folder, mode, seed, steps):
             count, scores = evaluate(net.eval(), rows, cache, validation)
             end.record()
             end.synchronize()
-            print(mode, seed, step, count, scores,
+            print(architecture, mode, seed, step, count, scores,
                   round(start.elapsed_time(end)/1000, 2), torch.cuda.max_memory_allocated()//2**20,
                   flush=True)
             value = scores[0]+scores[1]+.5*scores[2]+scores[4]
             if value < best:
                 best = value
                 candidate = dict(state, accent=net.state_dict(), accent_mode=mode, accent_seed=seed,
-                                 accent_step=step)
+                                 accent_step=step, local_accent=architecture == "detail",
+                                 phrase_accent=architecture == "split")
                 torch.save(candidate, folder/"attention.pt")
-                if mode == "spread":
+                if mode == "spread" and architecture == "base":
                     sibling = folder.with_name(f"local{seed}")
                     sibling.mkdir(exist_ok=True)
                     torch.save(dict(candidate, local_accent=True), sibling/"attention.pt")

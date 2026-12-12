@@ -149,6 +149,7 @@ default adds [neural pause decoding](neural-air.md), [breathing and restored
 glides](neural-inhale.md) and [independent pitch prediction](neural-melody.md) to Diction.
 The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.
+The [predicted duration runs](neural-predicted-clock.md) test separate phrase and vowel corrections.
 
 ## Earlier screening runs
 

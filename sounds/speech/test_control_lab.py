@@ -139,6 +139,44 @@ class Synthesis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(state(base), [dict(state(sources[0]), vocab={})])
 
+    def test_predicted_word_clock(self):
+        from control_net import expand
+        from tools.predicted_clock import passages, word_clock
+        spans = [[0, 10, 0, 2], [10, 15, 2, 4], [16, 20, 4, 5], [20, 22, 6, 7]]
+        self.assertEqual(list(passages(spans)), [spans[:2], spans[2:3], spans[3:]])
+        phones = np.zeros((5, 10))
+        phones[:, 7] = [0, 1, 1, 0, 1]
+        counts = np.array([6, 3, 25, 100, 4])
+        np.testing.assert_array_equal(word_clock(expand(phones, counts)),
+                                      np.repeat([-1, 0, 1, 1, 2], counts))
+
+    def test_predicted_word_pitch_targets(self):
+        from tools.predicted_clock import voiced_targets
+        words = np.array([-1, 0, 0, 0, 1, 1, 2, 2, 3])
+        active = np.array([1, 1, 0, 1, 1, 1, 1, 1, 0], dtype=bool)
+        labels = np.array([0, 0, 0, 0, 1, 2, 3])
+        hz = np.array([200, 0, 220, 230, 0, 190, 210])
+        np.testing.assert_array_equal(voiced_targets(words, active, labels, hz),
+                                      [0, 200, 0, 230, 0, 0, 190, 190, 0])
+        self.assertFalse(voiced_targets(words, active, labels, hz*0).any())
+
+    def test_split_accent_padding(self):
+        import torch
+        from reading_accent import Accent
+        from control_clause import WIDTH, STRESS_WIDTH
+        net = Accent(phrase=True).eval()
+        x = torch.randn(1, 50, 12+WIDTH+STRESS_WIDTH)
+        valid = torch.arange(50)[None] < 29
+        pitch, prob, energy = torch.rand(3, 1, 50)
+        torch.testing.assert_close(net(x, valid, pitch, prob, energy), pitch)
+        with torch.no_grad():
+            net.phrase.project[-1].weight.normal_(0, .1)
+            net.head[-1].weight.normal_(0, .1)
+        y = net(x, valid, pitch, prob, energy)
+        short = net(*(v[:, :29] for v in (x, valid, pitch, prob, energy)))
+        torch.testing.assert_close(y[:, :29], short)
+        torch.testing.assert_close(y[:, 29:], pitch[:, 29:])
+
     def test_accent_mask(self):
         import torch
         from reading_accent import Accent
@@ -195,7 +233,7 @@ class Synthesis(unittest.TestCase):
         b, ix = curves(x, valid)
         self.assertEqual(b.tolist(), [[0]])
         self.assertEqual(ix.tolist(), [[0, 1, 3, 4, 5, 7, 8]])
-        for mode in ("plain", "motion", "range", "spread"):
+        for mode in ("plain", "motion", "range", "spread", "phrase"):
             y = torch.ones(2, 9, requires_grad=True)
             loss = objective(y, y.detach(), valid, x, mode)
             self.assertEqual(loss.item(), 0)
