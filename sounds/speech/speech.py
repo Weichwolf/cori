@@ -256,10 +256,12 @@ def span_cost(parts,elapsed,goals,word):
 
 
 def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, link_weight=0.,
-                  span_weight=0.,targets=None,join_cost=None,repeat_cost=0.):
+                  span_weight=0.,targets=None,join_cost=None,repeat_cost=0.,lateral_cost=0.):
     # The path keeps its last sample, since join cost depends on both sides.
     choices = [dict() for _ in phones]
     choices[0][None] = (0.0, [], 0.)
+    if not math.isfinite(lateral_cost) or lateral_cost<0:
+        raise ValueError("Expected a nonnegative lateral cost")
     if not math.isfinite(repeat_cost) or repeat_cost < 0:
         raise ValueError("Expected nonnegative repetition cost")
     if not math.isfinite(span_weight) or span_weight<0:
@@ -305,6 +307,13 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
             options.extend((index+1,(left,right),True) for left in halves[0] for right in halves[1])
         if span_weight:
             fragments = [word_spans(units,index,end,targets,edges) for end,units,_ in options]
+        if lateral_cost and "l" in phones[index:index+18]:
+            from lateral import mismatch
+            penalties = [lateral_cost*mismatch(units[0],phones,index,boundaries)
+                         if not fallback and units[0].get("laterals") else 0.
+                         for end,units,fallback in options]
+        else:
+            penalties = None
         for rank,path,elapsed in choices[index].values():
             previous = path[-1][0] if path else None
             if repeat_cost:
@@ -318,6 +327,8 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
             for option,(end,units,fallback) in enumerate(options):
                 suggested = accumulated[end]-accumulated[index]
                 next_rank = rank + JOIN_COST + (1.7 if fallback else 0)
+                if penalties is not None:
+                    next_rank += penalties[option]
                 if repeat_cost and any(u["file"] in recent for u in units):
                     next_rank += repeat_cost
                 if boundaries and not fallback and end-index>=3:
@@ -451,7 +462,14 @@ class Voice:
         self.inventory = defaultdict(list)
         self.lexical = defaultdict(list)
         self.inhalations = []
-        for unit in playback_zones(bank):
+        dark = bank.get("phrase_model",{}).get("dark_l")
+        if dark is None and bank.get("phrase_model",{}).get("lateral_cost"):
+            raise ValueError("Lateral selection requires source labels")
+        for position,unit in enumerate(playback_zones(bank)):
+            if dark is not None and "l" in unit["phones"]:
+                mask = dark.get(str(position),0)
+                unit = dict(unit,laterals=[(j,bool(mask & (1<<j)))
+                            for j,p in enumerate(unit["phones"]) if p=="l"])
             if unit.get("inhale"):
                 self.inhalations.append(unit)
                 continue
@@ -702,7 +720,8 @@ class Voice:
                 flank_cost = self.expression.flank_cost
             selected = choose_phrase(desired,self.selection,pitches,lengths,word_ranges,self.lexical,
                                      link_weight,self.bank.get("phrase_model",{}).get("span_weight",0.),targets,flank_cost,
-                                     self.bank.get("phrase_model",{}).get("repeat_cost",0.))
+                                     self.bank.get("phrase_model",{}).get("repeat_cost",0.),
+                                     self.bank.get("phrase_model",{}).get("lateral_cost",0.))
             if self.expression:
                 annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),targets)
             else:
