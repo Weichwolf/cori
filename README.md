@@ -13,7 +13,13 @@ With a selected local model and UK dictionary, run
 python cori.py --list
 python cori.py neural "The sea was quiet."
 python cori.py neural "Did it open on your phone?" -o local/phone.wav
+printf 'The sea was quiet. Where was everyone?\n' | python cori.py neural --stream -o local/story.wav
 ```
+
+Streaming reads UTF-8 sentences from stdin. Omit `-o` for terminal playback
+or pipe stdout as mono 22050 Hz signed little-endian PCM16.
+See [streaming and sentence training](docs/neural-stream.md) for latency,
+input boundaries and listening results.
 
 See the [aligned neural speech results](docs/neural-timing.md) for pitch, word
 durations and listening comparisons.

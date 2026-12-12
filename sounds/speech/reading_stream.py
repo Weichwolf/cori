@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Incremental UTF-8 input and bounded HiFi-GAN overlap processing for neural readings."""
+
+import codecs
+import re
+import shutil
+import subprocess
+import sys
+import wave
+
+import numpy as np
+
+from bank import WORD, chunks
+from speech import TITLE_BEFORE_PERIOD
+from vocoder import RATE, STEP
+
+BOUNDARY = re.compile(r"""[.!?]+["'’”)]*(?=\s)|\n""")
+BLOCK = 48
+CONTEXT = 20
+# Middle half of non-paragraph gaps in the training chapters, in milliseconds.
+GAPS = {".": (780, 1240), "?": (403, 860), "!": (260, 513), ",": (190, 450),
+        ";": (400, 590), ":": (450, 625)}
+
+
+def trailing_frames(text, predicted, lead):
+    """Bound the final silence estimate when the next word is not yet known."""
+    end = text.rstrip().rstrip("\"'’”)]")[-1:]
+    if end not in GAPS:
+        return max(16, min(58, round(predicted)))
+    low, high = (round(ms*RATE/(1000*STEP)) for ms in GAPS[end])
+    return max(1, max(low, min(high, round(predicted)+lead))-lead)
+
+
+def cut(text, limit):
+    """Wait for whitespace after punctuation and protect split words and titles."""
+    stop = len(text)
+    for match in BOUNDARY.finditer(text):
+        if match.group() == "." and TITLE_BEFORE_PERIOD.search(text[:match.start()]):
+            continue
+        stop = match.end()
+        break
+    # A long sentence can be segmented earlier at a natural clause break.
+    tokens = list(re.finditer(r"\S+", text[:stop]))
+    if len(tokens) > limit:
+        choices = [t.end() for t in tokens[:limit] if t.group().endswith((",", ";", ":"))]
+        return choices[-1] if choices else tokens[limit-1].end()
+    return stop if stop < len(text) or text.endswith("\n") else None
+
+
+def sentences(stream, limit=48):
+    if limit < 1:
+        raise ValueError("Invalid word limit")
+    decode = codecs.getincrementaldecoder("utf-8")()
+    pending = ""
+    read = getattr(stream, "read1", stream.read)
+    while True:
+        raw = read(4096)
+        pending += decode.decode(raw, final=not raw)
+        while (end := cut(pending, limit)) is not None:
+            piece, pending = pending[:end].strip(), pending[end:].lstrip()
+            if WORD.search(chunks(piece)):
+                yield piece
+        if not raw:
+            if WORD.search(chunks(pending)):
+                yield pending.strip()
+            return
+        if len(pending) > 16384:
+            raise ValueError("Input token too long")
+
+
+def blocks(mel, decoder, size=BLOCK):
+    """Discard each halo so convolutional padding is audible only at true endpoints."""
+    if size < 1:
+        raise ValueError("Invalid block size")
+    length = mel.shape[1]
+    for start in range(0, length, size):
+        end = min(length, start+size)
+        left = max(0, start-CONTEXT)
+        right = min(length, end+CONTEXT)
+        audio = decoder(mel[:, left:right])
+        yield audio[0, (start-left)*STEP:(end-left)*STEP]
+
+
+def pcm(mel, decoder):
+    length = mel.shape[1]*STEP
+    edge = np.linspace(0, 1, round(.005*RATE), dtype=np.float32)
+    offset = 0
+    for block in blocks(mel, decoder):
+        samples = block.cpu().numpy().copy()
+        if not np.isfinite(samples).all():
+            raise ValueError("Nonfinite speech signal")
+        if offset == 0:
+            samples[:len(edge)] *= edge
+        offset += len(samples)
+        if offset == length:
+            samples[-len(edge):] *= edge[::-1]
+        yield np.rint(np.clip(samples, -1, 1)*32000).astype("<i2").tobytes()
+
+
+def write(blocks, output):
+    """Write raw mono PCM16 on stdout, or finalize a seekable WAV at EOF."""
+    if output is None and sys.stdout.isatty():
+        if player := shutil.which("paplay"):
+            cmd = [player, "--raw", "--channels=1", "--format=s16le", f"--rate={RATE}"]
+        elif player := shutil.which("aplay"):
+            cmd = [player, "-q", "-t", "raw", "-c", "1", "-f", "S16_LE", "-r", str(RATE)]
+        else:
+            raise ValueError("Install paplay or aplay, pipe stdout or supply -o for a WAV")
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE) as process:
+            for block in blocks:
+                process.stdin.write(block)
+                process.stdin.flush()
+        if process.returncode:
+            raise ValueError("Playback failed. Use -o to save a WAV")
+    elif output is None or str(output) == "-":
+        for block in blocks:
+            sys.stdout.buffer.write(block)
+            sys.stdout.buffer.flush()
+    else:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        with wave.open(str(output), "wb") as dest:
+            dest.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+            for block in blocks:
+                dest.writeframesraw(block)

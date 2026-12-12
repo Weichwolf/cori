@@ -87,8 +87,7 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None):
     return inputs, pauses
 
 
-@torch.inference_mode()
-def predict(text, lexicon, state, *, pitch_trace=None):
+def load_network(state):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     reading = state["kind"] == "reading"
@@ -98,11 +97,18 @@ def predict(text, lexicon, state, *, pitch_trace=None):
     else:
         net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
     net.load_state_dict(state["net"])
-    net.eval()
+    return net.eval()
+
+
+def frame_inputs(net, text, lexicon, state, streaming=False):
+    vocab = state["vocab"]
+    clauses = state.get("clauses", False)
     import lexical_stress
     positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") else None
     features, pauses = pronounce(text, lexicon, vocab, clauses, positions)
-    _, dur = net.phones(torch.tensor(features, dtype=torch.float32))
+    device = next(net.parameters()).device
+    _, dur = net.phones(torch.tensor(features, dtype=torch.float32, device=device))
+    dur = dur.cpu()
     counts = (7*dur.exp()).round().long().clamp(3, 25).numpy()
     for i, length in pauses.items():
         counts[i] = length if not clauses or i in (0, len(counts)-1) else int((7*dur[i].exp()).round().clamp(4, 100))
@@ -114,8 +120,22 @@ def predict(text, lexicon, state, *, pitch_trace=None):
         for i, ms in zip(internal, gaps, strict=True):
             if ms is not None:
                 counts[i] = round(ms*RATE/(1000*STEP))
-    x = torch.from_numpy(expand(features, counts))[None]
-    if reading:
+    if streaming:
+        from reading_stream import trailing_frames
+        counts[-1] = trailing_frames(text, float(7*dur[-1].exp()), counts[0])
+    if streaming or state.get("silence_edges"):
+        # The acoustic model needs silence as the neighbour beyond a recording edge.
+        # Zero is the padding index and can induce voiced tails on sustained pauses.
+        neighbors = features[:, :5]
+        neighbors[neighbors == 0] = vocab[SILENCE]
+    return torch.from_numpy(expand(features, counts))[None]
+
+
+@torch.inference_mode()
+def predict(text, lexicon, state, *, pitch_trace=None):
+    net = load_network(state)
+    x = frame_inputs(net, text, lexicon, state)
+    if state["kind"] == "reading":
         device = "cuda" if torch.cuda.is_available() else "cpu"
         valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
         mel, _, pitch, voice, _ = net.to(device)(x.to(device), valid)
@@ -126,10 +146,27 @@ def predict(text, lexicon, state, *, pitch_trace=None):
     return net(x)[0]
 
 
+def stream_audio(source, lexicon, state):
+    from reading_stream import sentences, pcm
+    if state["kind"] != "reading":
+        raise ValueError("Streaming requires a neural acoustic checkpoint")
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    net = load_network(state).to(device)
+    decoder = vocoder(device)
+    for sentence in sentences(source):
+        with torch.inference_mode():
+            x = frame_inputs(net, sentence, lexicon, state, streaming=True).to(device)
+            valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
+            mel = net(x, valid)[0]
+        yield from pcm(mel, decoder)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", choices=CHOICES, nargs="?")
     parser.add_argument("text", nargs="?")
+    parser.add_argument("--stream", action="store_true",
+                        help="Read UTF-8 stdin, play on a terminal, pipe 22050 Hz mono s16le or save WAV with -o")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--controls", type=Path, help="Also save a standalone replay bundle")
     parser.add_argument("--models", type=Path, help="Override the local model folder")
@@ -143,7 +180,9 @@ def main():
         for kind in CHOICES:
             print(kind, "ready" if checkpoint(kind).is_file() else "untrained")
         return
-    if not args.engine or not args.text:
+    if args.stream and (args.text is not None or args.controls or args.engine not in READERS):
+        parser.error("Use cori.py neural --stream with text on stdin")
+    if not args.engine or not (args.text or args.stream):
         parser.error('Use cori.py ENGINE "English text" or cori.py --list')
     if args.controls and (args.engine in NEURAL or args.engine in READERS):
         parser.error("Direct neural engines generate audio and have no standalone controls")
@@ -161,7 +200,14 @@ def main():
     if args.engine not in READERS and state["kind"] != args.engine:
         parser.error("Checkpoint and engine disagree")
     try:
-        controls = predict(args.text, read_lexicon(args.dictionary), state)
+        lexicon = read_lexicon(args.dictionary)
+        if args.stream:
+            from reading_stream import write
+            # Different convolution shapes can otherwise switch TF32 kernels at seams.
+            with torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
+                write(stream_audio(sys.stdin.buffer, lexicon, state), args.output)
+            return
+        controls = predict(args.text, lexicon, state)
     except (ValueError, OSError) as e:
         parser.error(str(e))
     if args.controls:

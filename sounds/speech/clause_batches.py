@@ -30,7 +30,23 @@ class Batches:
         return torch.where(clock < length[:, None], start[:, None]+clock, -1)
 
 
-def load(folder, units, device, validation, mels=None, stress=None):
+def reading_ranges(spans, lengths, sentences):
+    """Merge contiguous clauses within a single recording, never across skipped phones."""
+    start = size = 0
+    previous = None
+    for span, length in zip(spans, lengths, strict=True):
+        if previous is not None and (not sentences or previous[5] in ".!?" or
+                                     previous[1] != span[0] or previous[3] != span[2]):
+            yield start, size
+            start += size
+            size = 0
+        size += length
+        previous = span
+    if size:
+        yield start, size
+
+
+def load(folder, units, device, validation, mels=None, stress=None, sentences=False):
     from control_net import context, expand
     vocab = {SILENCE: 1}
     records = json.loads(units.read_bytes())
@@ -46,7 +62,9 @@ def load(folder, units, device, validation, mels=None, stress=None):
     offset = 0
     xs, audio = [], []
     for name, spans in sorted(records.items()):
-        group = groups[int(name.split("-")[0]) in validation]
+        held = int(name.split("-")[0]) in validation
+        group = groups[held]
+        lengths = []
         with np.load(folder/(name+".npz")) as row:
             labels, onset, idx = row["labels"].tolist(), row["onset"], row["idx"]
             pitch = row["f0"]
@@ -80,8 +98,10 @@ def load(folder, units, device, validation, mels=None, stress=None):
             counts = np.bincount(idx[selected]-i, minlength=j-i)
             x = expand(features, counts)
             xs.append(np.column_stack([x, pitch[selected]]).astype(np.float16))
-            group[((b-a+31)//32)*32].append((offset, b-a))
-            offset += b-a
+            lengths.append(b-a)
+        for start, size in reading_ranges(spans, lengths, sentences and not held):
+            group[((size+31)//32)*32].append((offset+start, size))
+        offset += sum(lengths)
     print("intact units", [sum(map(len, g.values())) for g in groups], offset, "frames", flush=True)
     def tensor(values):
         return torch.from_numpy(np.concatenate(values)).to(device)

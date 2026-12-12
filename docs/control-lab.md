@@ -128,8 +128,8 @@ waveform decoders. It still sounds breathy. In 0055 “pleasure” and “childh
 lose emphasis. In 0080 the narrator takes a breath after “eyes” and the
 generated voice runs through. On new texts, the phone question needs a clearer
 intonation change. “Not the whole meeting” lacks contrast. No listening
-qualification yet. The CLI is batch inference. Streaming, full alignment
-metrics, blind listening and fresh prose outside development remain open.
+qualification yet. The CLI also supports [sentence streaming](neural-stream.md).
+Blind listening and fresh prose outside development remain open.
 
 See [word-level results and pause selection](neural-timing.md) for the current
 CLI checkpoint and the remaining acoustic deficits.

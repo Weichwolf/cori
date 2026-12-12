@@ -129,6 +129,7 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
     vocab, x, mel, train_set, val_set = data
     torch.manual_seed(seed)
     net = Reading(len(vocab)+1, width, attention, pitch_bins, stress).cuda()
+    gap_state = {}
     if warm:
         initial = torch.load(warm, weights_only=True, map_location="cuda")
         if initial["vocab"] != vocab or initial["attention"] != attention:
@@ -137,6 +138,7 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
             # Preserve every old prediction at the start of the paired comparison.
             initial["net"]["encode.0.weight"] = F.pad(initial["net"]["encode.0.weight"], (0, STRESS_WIDTH))
         net.load_state_dict(initial["net"])
+        gap_state = {k:initial[k] for k in ("gaps", "gap_marks", "gap_seed") if k in initial}
     opt = torch.optim.AdamW(net.parameters(), lr=.0003 if warm else .001, fused=True)
     weights = torch.tensor([1., .35, .6, .2, .15, .25], device="cuda")
     schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00008)
@@ -169,7 +171,7 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
                 temp = output.with_suffix(".tmp")
                 torch.save(dict(kind="reading", net=net.state_dict(), vocab=vocab,
                                 width=width, attention=attention, seed=seed, step=step, pitch_bins=pitch_bins,
-                                validation=score.tolist(), intervals=intervals, contour=contour, clauses=True, stress=stress), temp)
+                                validation=score.tolist(), intervals=intervals, contour=contour, clauses=True, stress=stress, **gap_state), temp)
                 temp.replace(output)
             print(output.stem, step, np.round(score.tolist(), 4), round(time.monotonic()-start, 2),
                   "s", round(torch.cuda.max_memory_allocated()/2**20), "MiB", flush=True)
@@ -182,6 +184,7 @@ if __name__ == "__main__":
     cli.add_argument("--width", type=int, default=192)
     cli.add_argument("--steps", type=int, default=1500)
     cli.add_argument("--seed", type=int, default=320)
+    cli.add_argument("--sentences", action="store_true")
     cli.add_argument("--intervals", action="store_true")
     cli.add_argument("--contour", action="store_true")
     cli.add_argument("--stress", type=Path)
@@ -196,7 +199,7 @@ if __name__ == "__main__":
     w = args.work
     import lexical_stress
     positions = lexical_stress.load(args.stress) if args.stress else None
-    data = load(w/"control-all", w/"clause-units.json", "cuda", VALID, w/"mel22", positions)
+    data = load(w/"control-all", w/"clause-units.json", "cuda", VALID, w/"mel22", positions, args.sentences)
     for arch in ("attention", "local"):
         if args.arch in (arch, "both"):
             train(data, args.output/(arch+".pt"), args.steps, args.width,
