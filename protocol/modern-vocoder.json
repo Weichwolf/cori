@@ -1,0 +1,13 @@
+{
+  "purpose": "Texture, consonant detail, changing energy and quiet transitions in unseen prose.",
+  "cases": [
+    ["sheets", "She folded the sheets and slipped them into the drawer."],
+    ["stone", "A small grey stone fell out of my shoe."],
+    ["toast", "The toast was still warm, and the butter melted straight away."],
+    ["lift", "Can you hear that buzzing sound in the lift?"],
+    ["glass", "Somewhere across the water, a glass shattered."],
+    ["spring", "For the first time that spring, we slept with the windows open."],
+    ["step", "Watch your step. The floor is wet."],
+    ["keys", "He turned the key very slowly and pushed the door open."]
+  ]
+}

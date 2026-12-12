@@ -59,7 +59,7 @@ def benchmark(cases):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     state = torch.load(WORK/"neural/neural.pt", map_location="cpu", weights_only=True)
     net = load_network(state).to(device)
-    decoder = vocoder(device)
+    decoder = vocoder(device, state)
     lex = read_lexicon(WORK/"hard20/pronunciation.dict")
     measurements = []
     for key, text in cases:

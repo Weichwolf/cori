@@ -155,13 +155,18 @@ def train(state, data, engine, samples, folder, width, steps, seed, weight=0., w
                                 colour_extend=extend_penalty), folder/"attention.pt")
 
 
-def assess(data, engine, folders):
+def validation_samples(data):
     samples = []
     for width, spans in sorted(data[3].items()):
         clock = torch.arange(width, device="cuda")
         for chunk in spans.split(max(1, 1536//width)):
             start, length = chunk.unbind(1)
             samples.append(torch.where(clock < length[:, None], start[:, None]+clock, -1))
+    return samples
+
+
+def assess(data, engine, folders):
+    samples = validation_samples(data)
     print("validation", sum(len(batch) for batch in samples), flush=True)
     for folder in [None, *folders]:
         if folder is None:

@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""PyTorch inference for the frozen SpeechBrain LJSpeech HiFi-GAN generator."""
+"""SpeechBrain LJSpeech HiFi-GAN inference with optional adapted layers."""
 
 import hashlib
 import io
@@ -46,12 +46,28 @@ class Vocoder:
                 weight = v*(g/v.norm(dim=(1, 2), keepdim=True))
                 self.layers[name] = (weight, raw[name+".conv.bias"])
 
+    def adapted(self, patch):
+        """Share unchanged layers without mutating the cached base decoder."""
+        from copy import copy
+        decoder = copy(self)
+        decoder.layers = self.layers.copy()
+        for key, pair in patch.items():
+            if key not in self.layers or len(pair) != 2:
+                raise ValueError("Unexpected generator layer")
+            values = []
+            for value, base in zip(pair, self.layers[key], strict=True):
+                if value.shape != base.shape or value.dtype != base.dtype:
+                    raise ValueError(f"Incompatible generator tensor for {key}")
+                values.append(value.to(base.device))
+            decoder.layers[key] = tuple(values)
+        return decoder
+
     @torch.inference_mode()
     def __call__(self, mel):
         return self.synthesize(mel)
 
     def synthesize(self, mel):
-        """Keep the generator fixed while allowing gradients to its input."""
+        """Synthesize with gradients to the input and any trainable decoder weights."""
         def conv(x, name, dilation=1):
             w, b = self.layers[name]
             return F.conv1d(x, w, b, dilation=dilation, padding=dilation*(w.size(2)//2))

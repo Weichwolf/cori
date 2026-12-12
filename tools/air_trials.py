@@ -33,7 +33,7 @@ def measure(samples):
 def trial(model, cases, lexicon):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = load_network(model).to(device)
-    decoder = vocoder(device)
+    decoder = vocoder(device, model)
     for name, text in cases:
         x = frame_inputs(net, text, lexicon, model).to(device)
         mel = net(x, torch.ones(x.shape[:2], dtype=torch.bool, device=device))[0]

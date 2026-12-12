@@ -43,9 +43,16 @@ CHOICES = (*READERS, *ENGINES)
 
 
 @lru_cache(maxsize=1)
-def vocoder(device):
+def base_vocoder(device):
     from vocoder import Vocoder
     return Vocoder(device)
+
+
+def vocoder(device, state=None):
+    decoder = base_vocoder(device)
+    if state is not None and "generator" in state:
+        return decoder.adapted(state["generator"])
+    return decoder
 
 
 def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, breaks=None, roles=None):
@@ -214,7 +221,7 @@ def predict(text, lexicon, state, *, pitch_trace=None):
             pitch_trace.update(hz=(194*(pitch[0]/5).exp()).cpu().numpy(),
                                voiced=voice[0].sigmoid().cpu().numpy())
         from reading_air import blend, texture
-        return blend(vocoder(device)(mel), texture(net, text, x, mel)).cpu()
+        return blend(vocoder(device, state)(mel), texture(net, text, x, mel)).cpu()
     return net(x)[0]
 
 
@@ -224,7 +231,7 @@ def stream_audio(source, lexicon, state):
         raise ValueError("Streaming requires a neural acoustic checkpoint")
     device = "cuda" if torch.cuda.is_available() else "cpu"
     net = load_network(state).to(device)
-    decoder = vocoder(device)
+    decoder = vocoder(device, state)
     for sentence in sentences(source):
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True).to(device)

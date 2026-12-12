@@ -154,6 +154,7 @@ glides](neural-inhale.md) and [independent pitch prediction](neural-melody.md) t
 The current CLI also adds [context-sensitive pronunciation](neural-context.md).
 The [waveform loss experiments](neural-colour.md) improved spectral agreement
 without a clear listening preference. Context remains selected.
+The [generator adaptation trials](neural-vocoder.md) tune the final HiFi-GAN layers and measure spectral movement.
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
 The [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.
 The [question contour comparison](neural-questions.md) retains Duet.
