@@ -1,0 +1,17 @@
+{
+  "purpose": "Fresh text for phrase dynamics, quiet speech and contrast.",
+  "cases": [
+    ["bell", "The bell rang once, very softly, and then the doors opened."],
+    ["street", "As we turned into the next street, the music grew louder."],
+    ["price", "The price had doubled, but the room was exactly the same."],
+    ["bag", "I asked for a paper bag, and she handed me a cardboard box."],
+    ["alarm", "Turn that alarm off before you wake the whole house!"],
+    ["garden", "From the bottom of the garden I could barely hear the traffic."],
+    ["lift", "Did you hear someone calling from inside the lift?"],
+    ["wrong", "No, that's the number of the old office."],
+    ["voice", "She lowered her voice and read the final message aloud."],
+    ["winter", "By the end of winter, even the little bakery had closed."],
+    ["train", "There was a brief announcement, followed by the roar of a passing train."],
+    ["tonight", "We can fix the heating tomorrow, but what do we do tonight?"]
+  ]
+}

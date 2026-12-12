@@ -1,0 +1,17 @@
+{
+  "purpose": "Second listening set for phrase level models, with longer conversational prose.",
+  "cases": [
+    ["news", "At first I thought it was good news, until I saw the look on her face."],
+    ["rain", "We stood in the rain for nearly an hour, and nobody offered us a lift."],
+    ["box", "Inside the box was a note, written in blue ink on the back of a receipt."],
+    ["late", "If the flight is delayed again, will you still be able to meet me?"],
+    ["shelf", "Mind the glass on the top shelf!"],
+    ["ticket", "It was the only ticket left, so I bought it."],
+    ["crowd", "The crowd fell silent as the first runner came into view."],
+    ["whisper", "In a whisper she asked if the children were asleep."],
+    ["letters", "I found three letters in the drawer, all addressed to my mother."],
+    ["stairs", "Halfway down the stairs I remembered where I had left the phone."],
+    ["bike", "The bike was cheap enough, but the repairs cost a fortune."],
+    ["empty", "How could the platform be completely empty at this time of day?"]
+  ]
+}

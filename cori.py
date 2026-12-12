@@ -98,6 +98,11 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         word_index += 1
         if clauses and token in DIPHTHONGS and phones == DIPHTHONGS[token][0]:
             phones = DIPHTHONGS[token][1]
+        # Equal UK dictionary weights can put the strong ending first.
+        if (clauses and token in {"affectionate", "compassionate", "proportionate"}
+                and token not in (variants or {}) and word_index-1 not in choices
+                and phones[-5:] == ("ʃ", "ə", "ɲ", "ej", "t")):
+            phones = (*phones[:-3], "n", "ə", "t")
         if clauses and token in NOUN_VOWELS and token not in (variants or {}):
             original, position, vowel = NOUN_VOWELS[token]
             left = tokens[max(0, index-2):index]
@@ -173,6 +178,10 @@ def load_network(state):
         from reading_dynamics import Dynamics
         net.dynamics = Dynamics(state["dynamics_lexical"])
         net.dynamics.load_state_dict(state["dynamics"])
+    if reading and "levels" in state:
+        from reading_levels import Levels
+        net.levels = Levels(**state["level_params"])
+        net.levels.load_state_dict(state["levels"])
     if reading and "flow" in state:
         from reading_flow import Flow
         net.flow = Flow(state["flow_width"], bool(state.get("flow_pitch")),

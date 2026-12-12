@@ -183,6 +183,7 @@ The [vowel dynamics and flow experiments](neural-dynamics.md) retain [Sentence M
 The [pitch-conditioned flow trials](neural-pitch-flow.md) test pitch transfer, longer fits and noun pronunciation.
 The [sentence peak comparison](neural-peaks.md) measures peak placement with full sentence context.
 The [joint vowel trials](neural-nuclei.md) test timing and pitch at stressed nuclei.
+The [level trials](neural-levels.md) compare phrase dynamics and waveform feedback.
 
 ## Earlier screening runs
 
