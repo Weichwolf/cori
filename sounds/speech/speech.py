@@ -106,6 +106,9 @@ def prepare_lexicon(text, dictionary, g2p):
     if hasattr(lexicon,"expand"):
         lexicon.expand(tokens)
     missing = sorted(tokens - lexicon.keys())
+    if missing and not g2p:
+        extend_uk(lexicon, missing)
+        return lexicon
     if missing and g2p:
         with tempfile.TemporaryDirectory(prefix="cori-pronunciation-") as directory:
             folder = Path(directory)
@@ -130,6 +133,11 @@ def add_stream_pronunciations(voice, text):
     missing = sorted(tokens - voice.lexicon.keys())
     if not missing:
         return
+    extend_uk(voice.lexicon, missing)
+
+
+def extend_uk(lexicon, missing):
+    """Apply the same British IPA fallback in streaming and default batch mode."""
     phonemizer = shutil.which("espeak-ng")
     if phonemizer is None:
         raise ValueError(f"Install espeak-ng for live pronunciation of {', '.join(missing)}")
@@ -145,7 +153,7 @@ def add_stream_pronunciations(voice, text):
                   if raw and (label := phone(raw)) and label != SILENCE]
         if not phones:
             raise ValueError(f"No live pronunciation for {word}")
-        voice.lexicon[word] = tuple(label for token in phones
+        lexicon[word] = tuple(label for token in phones
                                    for label in PHONE_SEQUENCES.get(token,(token,)))
 
 
