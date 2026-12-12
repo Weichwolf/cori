@@ -149,3 +149,70 @@ the number of eligible labels from 113,915 to 113,922. Reverting to
 three probes reproduced the original Frankenstein weights byte for
 byte. The autocorrelation voicing gate used batch size as its energy
 divisor. The initial results above include this defect.
+
+## Correcting the pitch gate
+
+Commit bf828b2 records the experiment above. Freeze its blend bank and
+use the corrected compiler for the following comparison. The gate now
+uses mean squared amplitude over the 1,058 samples in each analysis
+window after removing DC. The same tone gives the same power and
+voicing decision when measured alone or with 127 copies. A second full
+inventory extraction with only the centre probe matches all 113,903
+tracks, feature rows and pitch labels obtained with three probes.
+Old matrices are incompatible. Use a fresh path after changing audio,
+alignments or extraction code. The cache signature covers the split
+manifest and the planner files.
+
+Recompile all 52 inventory readings. The change affects 51 MIDI files
+and all 32 development files. Steady is the unchanged blend bank
+compiled with the corrected gate. Refit both regressions and use the
+same settings as intoned for measured. On 9,314 of 40,784 natural
+Frankenstein vowels, validation MAE moves from 167.01 to 145.37 cents.
+On 285 of 1,628 replay vowels, validation MAE moves from 81.21 to 53.02.
+
+```sh
+variation blend steady '{}'
+f="$w/level-fit"
+python "$s/calibrate_voice.py" "$w/four-books" "$b" "$f" --count 2
+python "$s/realign_book.py" "$b/pronunciation.dict" "$MFA_ROOT_DIR/pretrained_models" "$f/clean" "$f"
+python "$s/vowel_register.py" "$w/four-books" "$b" "$f" "$w/register-fit.npz" "$w/level-read.json" --reading
+vowel_voice measured level-read '{"gain":0.9,"limit":270,"contrast":2.1}'
+evaluate_rhythm 32 wide steady measured
+evaluate_rhythm 12 dev measured
+python "$s/measure_vowel_register.py" "$b" "$w/steady-wide" "$w/measured-wide"
+python tools/check_bank.py "$w/measured"
+python tools/benchmark_synth.py "$w/measured" "$w/measured-dev"/*.mid
+python "$s/check_stream.py" "$w/measured" "$w/measured-stream" --long-first --prose
+```
+
+### Corrected comparison
+
+| Voice | Median Mel dB | Median F0 cents | Word timing ms | Weak joins | New / extended gaps | Impulse candidates |
+|---|---:|---:|---:|---:|---:|---:|
+| Steady | 7.29 | 148.79 | 30 | 21/874 | 6/34 | 149 |
+| Measured | 7.34 | 138.57 | 30 | 28/872 | 8/35 | 142 |
+
+On 773 common centres, mean absolute pitch error falls from 187.9
+to 171.0 cents. Resample entire passages with replacement 5,000 times
+using seed 611 and recompute the paired vowel-weighted MAE difference.
+The central 95% interval is −21.4 to −12.5 cents. This describes
+variability on the reused development chapter. It does not account
+for selection across experiments. On 86 complete words, mean stress
+contrast rises from 60.7 to 196.3 cents versus 327.2 recorded.
+The 12 overlapping passages give 7.29 dB, 129.90 cents and 30 ms for
+measured. Retain it as a prosody experiment and keep steady as control.
+The overall tradeoff remains unresolved.
+
+“Feelings” is more prominent. In 06-0064 both renders still rush
+“Cornelius Agrippa” and interrupt the address after “my dear Victor”.
+The measured alignment adds a 340 ms pause before “do” where the
+recording has none. In the new invitation sentence I hear a distinct
+accent on “invitation” but the second sentence still runs together.
+
+A fresh extraction reproduced the corrected regression coefficients
+byte for byte. Measured uses 29,995,949 bytes under the conservative
+budget, including 348 half-rate samples. All 2,880 addresses passed
+replay. The hybrid renderer matched 5,007,651 CPU frames. The 21-block
+stream passed with 56 ms minimum headroom after startup. There were
+no delayed MIDI attacks or early releases in the 32-passage run.
+Independent evaluation and hardware qualification are still open.

@@ -23,7 +23,7 @@ def contour(pcm,centres,*,brightness=False):
     k = possible.argmax(axis=1)+1
     left,middle,right = corr[np.arange(len(x))[:,None],k[:,None]+[-1,0,1]].T
     shift = .5*(right-left)/np.maximum(1e-8,2*middle-left-right)
-    level = 10*np.log10(power[:,-1]/len(x)+1)
+    level = 10*np.log10(power[:,-1]/x.shape[1]+1)
     valid = possible.any(1) & (level>40)
     pitch = RATE/(lag[k]+np.clip(shift,-.5,.5))
     result = np.where(valid,1200*np.log2(pitch/214),np.nan),level

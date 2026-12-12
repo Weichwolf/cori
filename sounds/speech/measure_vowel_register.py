@@ -22,8 +22,8 @@ def centres(run,variant):
         if not points:
             continue
         keys,times = zip(*points)
-        hz = contour(pcm,times)[0]
-        for key,value in zip(keys,hz,strict=True):
+        cents = contour(pcm,times)[0]
+        for key,value in zip(keys,cents,strict=True):
             if abs(value)<800:
                 result[path.stem.split("--")[0],key] = value
     return result
@@ -43,6 +43,19 @@ def contrasts(data,stress):
             yield group[primary]-np.mean([x for j,x in group.items() if j!=primary],axis=0)
 
 
+def paired_interval(values,cases):
+    """Resample whole passages, preserving word and vowel dependencies."""
+    x = np.asarray(values)
+    errors = abs(x[:,1:]-x[:,:1])
+    delta = errors[:,1:]-errors[:,:1]
+    labels,index,counts = np.unique(cases,return_inverse=True,return_counts=True)
+    sums = np.zeros((len(labels),delta.shape[1]))
+    np.add.at(sums,index,delta)
+    draws = np.random.default_rng(611).integers(len(labels),size=(5000,len(labels)))
+    means = sums[draws].sum(1)/counts[draws].sum(1)[:,None]
+    return np.percentile(means,[2.5,97.5],axis=0)
+
+
 def compare(bank,runs):
     paths = sorted(p.name for p in runs[0].glob("*.mid"))
     if not paths or any(sorted(p.name for p in r.glob("*.mid"))!=paths for r in runs):
@@ -51,6 +64,9 @@ def compare(bank,runs):
     common = sorted(set.intersection(*(set(rows) for rows in data)))
     values = [[rows[k] for rows in data] for k in common]
     stress = list(contrasts(data,load(bank/"stress.dict")))
+    if values and len(runs)>1:
+        interval = paired_interval(values,[case for case,_ in common])
+        print("Vowel MAE change vs first render, 95% passage bootstrap",interval.round(1))
     for name,group in (("vowels",values),("primary minus other",stress)):
         if group:
             x = np.asarray(group)

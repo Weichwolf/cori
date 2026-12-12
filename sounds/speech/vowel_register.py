@@ -5,6 +5,7 @@
 import argparse
 from concurrent.futures import ProcessPoolExecutor
 from functools import partial
+from hashlib import sha256
 import json
 from pathlib import Path
 
@@ -30,6 +31,17 @@ def predictors(words,phones,lengths,hz,stress):
         yield k,[*x,*extras]
 
 
+def signature(corpus,source):
+    """Invalidate cached text features when planner inputs or the split change."""
+    digest = sha256(b"vowel-register-window-power-v1")
+    for path in [corpus/"clips.json",*(source/name for name in (
+            "bank.json","phrase-model.json","prosody.json","pronunciation.dict",
+            "stress.dict","english.udpipe"))]:
+        if path.exists():
+            digest.update(sha256(path.read_bytes()).digest())
+    return digest.hexdigest()
+
+
 def collect(corpus,source,output,jobs):
     from book_cases import audit_bank
     from speech import read_voice
@@ -42,7 +54,7 @@ def collect(corpus,source,output,jobs):
         rows = [row for batch in pool.map(partial(observe,register_features=predictors),batches) for row in batch]
     tracks,x,y = zip(*rows)
     with output.open("xb") as f:
-        np.savez(f,tracks=tracks,x=x,y=y)
+        np.savez(f,tracks=tracks,x=x,y=y,signature=signature(corpus,source))
     print(len(rows),"voiced inventory vowels")
 
 
@@ -180,4 +192,7 @@ if __name__=="__main__":
         from book_cases import audit_bank
         from speech import read_voice
         audit_bank(args.bank,read_voice(args.bank),EXCLUDED)
+        with np.load(args.matrix) as data:
+            if "signature" not in data or str(data["signature"])!=signature(args.corpus,args.bank):
+                cli.error("Incompatible cached features. Use a fresh matrix path.")
     train(args.bank,args.calibration,args.matrix,args.output,args.reading)

@@ -70,17 +70,18 @@ def observe(batch,*,register_features=None):
         if not vowels:
             continue
         pcm = load_pcm(corpus/"decoded",clip["track"],cache)
+        fractions = (.5,) if register_features else FRACTIONS
         times = np.array([round(RATE*(clip["offset_seconds"]+a+(b-a)*f))
-                          for a,b,_ in vowels for f in FRACTIONS])
-        pitches = contour(pcm,times)[0].reshape(-1,3)
+                          for a,b,_ in vowels for f in fractions])
+        pitches = contour(pcm,times)[0].reshape(-1,len(fractions))
         matcher = SequenceMatcher(None,[v[0] for v in plan],[v[2] for v in vowels],autojunk=False)
         for i,j,n in matcher.get_matching_blocks():
             for offset in range(n):
                 a,b,_ = vowels[j+offset]
                 p = pitches[j+offset]
                 if register_features:
-                    if b-a>=.035 and abs(p[1])<800:
-                        rows.append((clip["track"],plan[i+offset][1],p[1]))
+                    if b-a>=.035 and abs(p[0])<800:
+                        rows.append((clip["track"],plan[i+offset][1],p[0]))
                 elif b-a>=.045 and np.all(np.abs(np.diff(p))<350):
                     rows.append((clip["track"],plan[i+offset][1],p[2]-p[0],p[1]-(p[0]+p[2])/2))
     return rows

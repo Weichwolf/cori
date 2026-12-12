@@ -940,6 +940,22 @@ class WordClock(unittest.TestCase):
         with self.assertRaises(ValueError):
             correct(bends,pitch,events,hop,96,3,1.1)
 
+    def test_pitch_power_is_independent_of_batch_size(self):
+        from pitch_feedback import contour
+
+        t = np.arange(RATE//10)/RATE
+        for amplitude in (100.,250.):
+            pcm = amplitude*np.sin(2*np.pi*200*t)
+            centre = RATE//20
+            pitch,level = contour(pcm,[centre])
+            repeated,levels = contour(pcm,[centre]*128)
+            np.testing.assert_allclose(levels,level[0])
+            np.testing.assert_allclose(repeated,pitch[0])
+            half = round(.012*RATE)
+            expected = 10*np.log10(1+np.var(pcm[centre-half:centre+half]))
+            self.assertAlmostEqual(level[0],expected,places=9)
+            self.assertEqual(np.isfinite(pitch[0]),amplitude==250.)
+
     def test_upper_band_energy_reuses_the_pitch_spectrum(self):
         from pitch_feedback import contour
 
