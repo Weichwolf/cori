@@ -92,6 +92,9 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         word_index += 1
         if clauses and token in DIPHTHONGS and phones == DIPHTHONGS[token][0]:
             phones = DIPHTHONGS[token][1]
+        # These UK entries end at the vowel and omit the final nasal.
+        if clauses and token in {"travelling", "traveling", "tooting"} and phones[-1:] == ("ɪ",):
+            phones = (*phones, "ŋ")
         pronunciation = []
         for raw in phones:
             label = raw if raw in vocab else FALLBACK.get(raw, raw)
@@ -152,6 +155,8 @@ def load_network(state):
     if reading and "forms" in state:
         from reading_forms import Forms
         net.forms = Forms(state["forms"])
+    if reading and "prominence" in state:
+        net.prominence = True
     if reading and "accent" in state:
         from reading_accent import Accent
         net.accent = Accent(local=state.get("local_accent", False),
@@ -218,7 +223,12 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         # Zero is the padding index and can induce voiced tails on sustained pauses.
         neighbors = features[:, :5]
         neighbors[neighbors == 0] = vocab[SILENCE]
+    if "prominence" in state:
+        from reading_prominence import predict as predict_prominence
+        counts, shift = predict_prominence(text, features, counts, vocab[SILENCE], state["prominence"])
     frames = expand(features, counts)
+    if "prominence" in state:
+        frames = np.column_stack([frames[:, :-2], shift.astype(np.float32), frames[:, -2:]])
     if "questions" in state and "?" in text:
         from reading_questions import annotate
         frames = annotate(text, features, counts, frames, vocab[SILENCE])

@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Word statistics and contextual control adjustments."""
+
+from importlib.util import find_spec
+import unittest
+
+import numpy as np
+
+
+@unittest.skipUnless(find_spec("torch"), "Optional neural speech lab")
+class ProminenceTests(unittest.TestCase):
+    def test_voiced_halves(self):
+        from tools.prominence_trials import summarize
+        ids = np.array([-1, 0, 0, 0, 0, 0, 0, 1, 1])
+        speech = np.array([False]+[True]*5+[False, True, True])
+        pitch = np.array([1, 2, 0, 4, 8, 10, 99, 0, 0])
+        result = summarize(ids, speech, pitch, pitch > 0, 10)
+        np.testing.assert_array_equal(result, [[50, 3, 9, 2, 2], [20, 0, 0, 0, 0]])
+
+    def test_fractional_length(self):
+        from reading_prominence import retime
+        x = np.array([3, 4, 3, 4, 3, 4])
+        self.assertEqual(retime(x, np.log(1.1)).sum(), 23)
+        self.assertEqual(retime(x, -2.).sum(), 16)
+        np.testing.assert_array_equal(retime(x, 0), x)
+        self.assertTrue((retime(x, -.3) >= 2).all())
+
+    def test_pause_and_modes(self):
+        from reading_prominence import apply
+        phones = np.zeros((7, 8))
+        phones[:, 2] = [1, 2, 3, 1, 2, 3, 1]
+        phones[[1, 4], 7] = 1
+        counts = np.array([6, 5, 5, 30, 5, 5, 15])
+        adjustments = np.array([[1., 1., 1.], [-1., -.4, -.4]])
+        result, shift = apply(phones, counts, 1, adjustments, "both")
+        self.assertEqual(shift.size, counts.sum())
+        self.assertEqual(result[1:3].sum(), 12)
+        self.assertEqual(result[4:6].sum(), 8)
+        self.assertAlmostEqual(shift[12], .5)
+        self.assertAlmostEqual(shift[51], -.2)
+        self.assertEqual(shift[30], 0)
+        self.assertEqual(result[3], 30)
+        np.testing.assert_array_equal(apply(phones, counts, 1, adjustments, "pitch")[0], counts)
+        self.assertFalse(apply(phones, counts, 1, adjustments, "duration")[1].any())
+        with self.assertRaises(ValueError):
+            apply(phones, counts, 1, adjustments[:1], "both")
+
+    def test_padding(self):
+        import torch
+        from reading_prominence import Prominence, WIDTH
+        net = Prominence(False, True).eval()
+        with torch.no_grad():
+            net.head.weight.fill_(.01)
+        x = torch.randn(2, 5, WIDTH+1)
+        mask = torch.tensor([[True]*5, [True]*3+[False]*2])
+        out = net(x, mask)
+        torch.testing.assert_close(out[1, :3], net(x[1:, :3], mask[1:, :3])[0])
+        self.assertFalse(out[1, 3:].any())
+
+    def test_wordpiece_starts(self):
+        from reading_semantics import windows
+        vocab = {"[CLS]": 1, "[SEP]": 2, "a": 3, "##s": 4, "!": 5}
+        self.assertEqual(list(windows(["as", "a"], "!", vocab, all_words=True)),
+                         [([1, 3, 4, 3, 5, 2], [1, 3])])
+
+    def test_clause_pace(self):
+        from reading_prominence import preserve, retime
+        duration = np.array([100., 200., 400.])
+        delta = preserve(duration, np.array([-.5, .2, .7]))
+        self.assertAlmostEqual(np.dot(duration, np.exp(.2*delta)), duration.sum())
+        np.testing.assert_allclose(preserve(duration, np.ones(3)), 0, atol=1e-7)
+        phones = retime(np.array([6, 6, 6]), np.log(1.2), np.array([False, True, False]))
+        self.assertGreater(phones[1], phones[0])
+        self.assertEqual(phones.sum(), 22)
+
+    def test_truncated_entries(self):
+        from bank import SILENCE
+        from cori import pronounce
+        vocab = {SILENCE: 1, "ɪ": 2, "ŋ": 3}
+        for word in ("travelling", "traveling", "tooting"):
+            lex = {word: ("ɪ",)}
+            rows, _ = pronounce(word, lex, vocab, clauses=True)
+            self.assertEqual(rows[:, 2].tolist(), [1, 2, 3, 1])
+            lex[word] = ("ɪ", "ŋ")
+            rows, _ = pronounce(word, lex, vocab, clauses=True)
+            self.assertEqual(rows[:, 2].tolist(), [1, 2, 3, 1])

@@ -55,7 +55,7 @@ def voiced_targets(words, active, labels, hz):
 
 
 @torch.no_grad()
-def prepare(work, state):
+def prepare(work, state, word_targets=None):
     if not state.get("clauses") or any(k in state for k in ("accent", "questions")):
         raise ValueError("Expected the Duet base reader")
     units = json.loads((work/"clause-units.json").read_bytes())
@@ -91,6 +91,9 @@ def prepare(work, state):
     # Never use recorded phones, pitch or timings in the model inputs.
     active = ((cache[:, 1] > .5) & (rows[:, 2] != state["vocab"]["#"])).cpu().numpy()
     targets = np.zeros(len(rows), dtype=np.float32)
+    if word_targets is not None:
+        speech = (rows[:, 2] != state["vocab"]["#"]).cpu().numpy()
+        predicted = cache[:, 0].cpu().numpy()
     previous = None
     for name, part, start, words in records:
         if previous != name:
@@ -103,6 +106,9 @@ def prepare(work, state):
         if ref_words[-1] != words[-1]:
             raise ValueError(f"Alignment mismatch in {name}")
         span = slice(start, start+len(words))
+        if word_targets is not None:
+            word_targets(name, part, words, speech[span], predicted[span], active[span],
+                         ref_words, labels[ids] != "#", f0[a:b])
         targets[span] = voiced_targets(words, active[span], ref_words, f0[a:b]*(labels[ids] != "#"))
     result = torch.cat([rows, torch.as_tensor(targets, device="cuda", dtype=rows.dtype)[:, None]], 1)
     return result, cache, *batches

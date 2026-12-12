@@ -127,6 +127,8 @@ class Reading(Melody):
         if hasattr(self, "questions") and x.size(-1) > 12+self.features:
             from reading_questions import adjust
             pitch = adjust(x, valid, pitch, voice, self.questions)
+        if hasattr(self, "prominence"):
+            pitch = pitch+x[..., -3]
         prob = voice.sigmoid()
         if hasattr(self, "accent"):
             pitch = self.accent(x, valid, pitch, prob, energy)

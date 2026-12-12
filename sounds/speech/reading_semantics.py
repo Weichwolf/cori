@@ -78,11 +78,11 @@ def encode(ids, weights, depth):
     return x
 
 
-def windows(words, mark, vocab):
+def windows(words, mark, vocab, *, all_words=False):
     """Assign each boundary to one context window with both adjacent pieces."""
     tokens, cuts = [], []
     for i, word in enumerate(words):
-        if 2 <= i <= len(words)-2:
+        if all_words or 2 <= i <= len(words)-2:
             cuts.append(len(tokens))
         tokens.extend(pieces(word, vocab))
     if mark:
@@ -99,17 +99,19 @@ def windows(words, mark, vocab):
 
 
 @torch.no_grad()
-def vectors(clauses, device):
+def vectors(clauses, device, *, all_words=False):
     vocab, weights = encoder(device)
     tokens, positions = [], []
     for words, mark in clauses:
-        for ids, cuts in windows(words, mark, vocab):
+        for ids, cuts in windows(words, mark, vocab, all_words=all_words):
             positions.extend((len(tokens), cut) for cut in cuts)
             tokens.append(ids)
     width = max(map(len, tokens))
     ids = torch.tensor([t+[0]*(width-len(t)) for t in tokens], device=device)
     x = encode(ids, weights, 8)
     row, col = torch.tensor(positions, device=device).T
+    if all_words:
+        return x[row, col]
     return torch.cat((x[row, col-1], x[row, col]), -1)
 
 

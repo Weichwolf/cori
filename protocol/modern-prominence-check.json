@@ -1,0 +1,15 @@
+{
+  "purpose": "New narrative to compare how word duration changes are distributed within phones.",
+  "cases": [
+    ["bell", "The church bell rang twice before anyone thought of looking at the clock."],
+    ["guest", "It was nearly midnight when the last of our guests finally went home."],
+    ["wind", "The wind was getting stronger, and the sky had turned a curious shade of green."],
+    ["shoes", "I could see a pair of muddy shoes just inside the door."],
+    ["flowers", "On the way home from the hospital we stopped to buy some flowers."],
+    ["joke", "He was the only person in the room who understood the joke."],
+    ["pocket", "She slipped the photograph into her pocket and closed the drawer."],
+    ["engine", "For a few seconds all we could hear was the low hum of the engine."],
+    ["glass", "The glass fell from his hand and broke into a thousand pieces."],
+    ["clock", "I was sure I had set the alarm for seven, but it was already half past eight."]
+  ]
+}

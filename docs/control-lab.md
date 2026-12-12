@@ -166,6 +166,7 @@ without a clear listening preference. The selected checkpoint adds a
 The [generator adaptation trials](neural-vocoder.md) tune the final HiFi-GAN layers and measure spectral movement.
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
 The selected reader adds [contextual pause prediction](neural-semantics.md).
+The [word timing and pitch experiments](neural-prominence.md) compare contextual duration corrections.
 The earlier [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.
 The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.

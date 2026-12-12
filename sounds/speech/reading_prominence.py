@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Predict duration and pitch residuals from contextual word representations."""
+
+import numpy as np
+import torch
+from torch import nn
+
+from control_clause import WIDTH, clauses, word_features
+from reading_semantics import vectors
+
+
+def inputs(parts, duration, semantic):
+    base = np.concatenate([word_features(*part) for part in parts])
+    lexical = torch.from_numpy(base).to(duration.device)
+    clock = (duration[:, None].clamp_min(10)/200).log()
+    x = torch.cat([lexical, clock], 1)
+    if semantic:
+        tokens = [(words, mark) for words, mark, _ in parts]
+        embeddings = vectors(tokens, str(duration.device), all_words=True)
+        x = torch.cat([x, .25*embeddings], 1)
+    return x
+
+
+class Prominence(nn.Module):
+    def __init__(self, semantic, neighbors, width=64):
+        super().__init__()
+        self.project = nn.Sequential(nn.Linear(WIDTH+1+768*semantic, width), nn.SiLU(), nn.Dropout(.25))
+        self.links = nn.Conv1d(width, width, 3, padding=1) if neighbors else None
+        self.head = nn.Linear(width, 3)
+        nn.init.zeros_(self.head.weight)
+        nn.init.zeros_(self.head.bias)
+
+    def forward(self, x, valid):
+        h = self.project(x)*valid.unsqueeze(-1)
+        if self.links is not None:
+            h = h+torch.nn.functional.silu(self.links(h.transpose(1, 2)).transpose(1, 2))
+        return self.head(h)*valid.unsqueeze(-1)
+
+
+def retime(counts, adjustment, vowels=None):
+    """Round a word once and distribute frame changes across its phones."""
+    target = round(counts.sum()*np.exp(np.clip(adjustment, -.30, .30)))
+    weights = counts if vowels is None else counts*np.where(vowels, 3., 1.)
+    ideal = counts+(target-counts.sum())*weights/weights.sum()
+    result = np.maximum(2, np.floor(ideal).astype(int))
+    while result.sum() < target:
+        result[np.argmax(ideal-result)] += 1
+    while result.sum() > target and (result > 2).any():
+        result[np.argmax(np.where(result > 2, result-ideal, -np.inf))] -= 1
+    return result
+
+
+def apply(phones, counts, silence, adjustments, mode, vowels=None):
+    """Return the new phone clock and one smooth correction per frame."""
+    counts = counts.copy()
+    starts = np.flatnonzero(phones[:, 7])
+    if len(starts) != len(adjustments):
+        raise ValueError("Inconsistent word predictions")
+    spans = []
+    for i, (start, end) in enumerate(zip(starts, [*starts[1:], len(phones)])):
+        while end > start and phones[end-1, 2] == silence:
+            end -= 1
+        if mode != "pitch":
+            local = vowels[start:end] if vowels is not None else None
+            counts[start:end] = retime(counts[start:end], adjustments[i, 0]*.2, local)
+        spans.append((start, end))
+    edges = np.cumsum(np.r_[0, counts])
+    shift = np.zeros(edges[-1], dtype=np.float32)
+    if mode != "duration":
+        for (_, left, right), (a, b) in zip(adjustments, spans, strict=True):
+            length = edges[b]-edges[a]
+            shift[edges[a]:edges[b]] = np.interp((np.arange(length)+.5)/length, [.25, .75],
+                                                  np.clip([left, right], -1., 1.)*.5)
+        shift = np.convolve(np.pad(shift, 2), [.1, .2, .4, .2, .1], mode="valid")
+    return counts, shift
+
+
+@torch.inference_mode()
+def predict(text, phones, counts, silence, config):
+    from vocoder import RATE, STEP
+    parts = []
+    previous = ""
+    for words, mark in clauses(text, complete=True):
+        parts.append((words, mark, previous))
+        previous = mark
+    ids = np.cumsum(phones[:, 7].astype(int))-1
+    keep = (phones[:, 2] != silence) & (ids >= 0)
+    milliseconds = np.bincount(ids[keep], weights=counts[keep])*1000*STEP/RATE
+    device = "cuda" if torch.cuda.is_available() else "cpu"
+    d = torch.as_tensor(milliseconds, dtype=torch.float32, device=device)
+    rows = inputs(parts, d, config["semantic"]).cpu()
+    lengths = [len(words) for words, _, _ in parts]
+    padded = nn.utils.rnn.pad_sequence(rows.split(lengths), batch_first=True)
+    valid = torch.arange(padded.shape[1]) < torch.tensor(lengths)[:, None]
+    scores = []
+    for weights in config["states"]:
+        net = Prominence(config["semantic"], config["neighbors"], config.get("width", 64))
+        net.load_state_dict(weights)
+        scores.append(net.eval()(padded, valid)[valid])
+    adjustment = torch.stack(scores).mean(0).numpy()
+    adjustment[:, 0] *= config.get("scale", 1.)
+    if config.get("preserve"):
+        cursor = 0
+        for length in lengths:
+            group = slice(cursor, cursor+length)
+            adjustment[group, 0] = preserve(milliseconds[group], adjustment[group, 0])
+            cursor += length
+    vowels = np.isin(phones[:, 2], config["vowels"]) if "vowels" in config else None
+    return apply(phones, counts, silence, adjustment, config["mode"], vowels)
+
+def preserve(duration, changes):
+    """Redistribute time within each clause at the original predicted pace."""
+    ratio = np.exp(.2*changes)
+    return changes-5*np.log(np.average(ratio, weights=duration))
