@@ -55,7 +55,7 @@ def vocoder(device, state=None):
     return decoder
 
 
-def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, breaks=None, roles=None):
+def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, breaks=None, roles=None, forms=None):
     text = TITLE_PERIOD.sub(r"\1", chunks(text)) if clauses else chunks(text)
     words = set(WORD.findall(text))
     if not words:
@@ -74,6 +74,9 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
     word_index = 0
     tokens = re.findall(WORD.pattern+r"|[.,;!?:]+", text)
     choices = roles(tokens) if roles is not None and not words.isdisjoint(roles.targets) else {}
+    if forms is not None:
+        from collections import ChainMap
+        choices.update(forms(tokens, ChainMap(variants or {}, lexicon)))
     for token in tokens:
         if not WORD.fullmatch(token):
             if labels[-1] != SILENCE:
@@ -145,6 +148,9 @@ def load_network(state):
     if reading and "roles" in state:
         from reading_context import Context
         net.roles = Context(state["roles"])
+    if reading and "forms" in state:
+        from reading_forms import Forms
+        net.forms = Forms(state["forms"])
     if reading and "accent" in state:
         from reading_accent import Accent
         net.accent = Accent(local=state.get("local_accent", False),
@@ -181,7 +187,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         from reading_breaks import predict_breaks
         breaks = predict_breaks(text, state["breaks"], state.get("break_threshold", .6))
     features, pauses = pronounce(text, lexicon, vocab, clauses, positions,
-                                 state.get("pronunciations"), breaks, getattr(net, "roles", None))
+                                 state.get("pronunciations"), breaks, getattr(net, "roles", None),
+                                 getattr(net, "forms", None))
     device = next(net.parameters()).device
     _, dur = getattr(net, "timing", net).phones(torch.tensor(features, dtype=torch.float32, device=device))
     dur = dur.cpu()

@@ -1,0 +1,17 @@
+{
+  "purpose": "Article and conjunction contrasts in fresh contemporary prose, with sound and spelling mismatches.",
+  "cases": [
+    ["hour", "The update took the best part of an hour."],
+    ["union", "The union rejected the offer."],
+    ["office", "The office is closed for the evening."],
+    ["energy", "Can we afford the energy bill this winter?"],
+    ["artist", "The artist sent the image to an editor."],
+    ["access", "Who has access to our medical records?"],
+    ["call", "I tried to ask, but the call dropped."],
+    ["code", "Scan the code and tap the green button."],
+    ["wind", "Wind and solar power kept the lights on."],
+    ["news", "And now, a brief look at the news."],
+    ["map", "I downloaded the map and opened it on my phone."],
+    ["cloud", "The files were safe and sound in the cloud."]
+  ]
+}
