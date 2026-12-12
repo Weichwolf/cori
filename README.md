@@ -10,7 +10,8 @@ See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),
 [joint audio search](docs/voice-search.md), [pitch feedback](docs/melody-search.md),
 [lateral articulation](docs/laterals.md), [dental stops](docs/dental.md),
 [vowel register](docs/vowel-register.md), [pause placement](docs/pause-placement.md),
-[rounded stops](docs/labial.md) and [word contrast](docs/word-contrast.md).
+[rounded stops](docs/labial.md), [word contrast](docs/word-contrast.md)
+and [pitch correction](docs/wheel-residual.md).
 The Python reference runs on CPU.
 The GPU training tools use PyTorch and Triton. Audiobook listening
 qualification remains open. Recordings and playable banks stay local.

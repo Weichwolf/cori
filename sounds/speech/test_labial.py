@@ -66,3 +66,28 @@ language l a ɲ ɟʷ ɪ dʒ
         self.assertGreater(unit.start,2*RATE)
         self.assertLess(unit.start,unit.start+unit.anchors[0])
         self.assertLess(unit.start+unit.anchors[0],unit.stop)
+
+
+class ConcurrentCalibrationTests(unittest.TestCase):
+    def test_g2p_extraction_is_private(self):
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+        from speech import prepare_lexicon
+        with TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/"pretrained_models").mkdir()
+            dictionary = root/"pronunciation.dict"
+            dictionary.write_text("the d ə\n")
+            workspaces = []
+            def generate(command,*,env,**kwargs):
+                scratch = Path(env["MFA_ROOT_DIR"])
+                self.assertNotEqual(scratch,root)
+                self.assertEqual((scratch/"pretrained_models").resolve(),root/"pretrained_models")
+                workspaces.append(scratch)
+                Path(command[4]).write_text("quibble cʷ ɪ b ə l\n")
+            with patch.dict("os.environ",MFA_ROOT_DIR=str(root)),patch("subprocess.run",generate):
+                for _ in range(2):
+                    lexicon = prepare_lexicon("the quibble",dictionary,"english_uk_mfa")
+                    self.assertEqual(lexicon.rounded["quibble"],(0,))
+            self.assertEqual(len(set(workspaces)),2)
+            self.assertTrue(all(not p.exists() for p in workspaces))

@@ -646,6 +646,11 @@ class Expression:
                     else:
                         fitted = smooth_voice(*args)
                     bends = np.rint(fitted/scale).astype(int)
+                residual = self.model.get("wheel_residual")
+                capture = getattr(self,"observe_wheel",None)
+                if residual or capture:
+                    from wheel_residual import correct
+                    correct(self,score,times,initial,bends,pitch,residual,capture)
                 if depth := self.model.get("word_clock"):
                     from word_clock import correct
                     correct(bends,pitch,score["events"],HOP,self.detune,self.bend_range,depth,

@@ -2394,10 +2394,12 @@ class BendEnvelope(unittest.TestCase):
         from measure_bend_spectrum import neutral
 
         score = dict(events=[dict(at=50,gate=80,frames=100)],wheel=[(0,3000)],
-                     breath=[(40,95)],frames=200)
+                     breath=[(40,95)],balance=[(70,12)],filter_changes=[(65,80,100)],frames=200)
         replay = neutral(score,2*PHASE_ONE*np.arange(200))
         self.assertEqual(replay["events"],[dict(at=100,gate=160,frames=180)])
         self.assertEqual(replay["breath"],[(80,95)])
+        self.assertEqual(replay["balance"],[(140,12)])
+        self.assertEqual(replay["filter_changes"],[(130,80,100)])
         self.assertEqual(replay["wheel"],[])
         self.assertEqual(score["events"][0]["gate"],80)
 

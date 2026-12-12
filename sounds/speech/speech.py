@@ -123,6 +123,15 @@ def prepare_lexicon(text, dictionary, g2p):
             new = folder / "new.dict"
             call = ["mfa", "g2p", str(words), g2p, str(new), "--num_jobs", "1", "--quiet"]
             environment = {key:value for key,value in os.environ.items() if key != "PYTHONPATH"}
+            # MFA extracts and removes its G2P symbol table during a run.
+            # Share downloaded archives but isolate each compiler's workspace.
+            if root := environment.get("MFA_ROOT_DIR"):
+                archives = Path(root)/"pretrained_models"
+                if archives.is_dir():
+                    scratch = folder/"mfa"
+                    scratch.mkdir()
+                    (scratch/"pretrained_models").symlink_to(archives.resolve(),target_is_directory=True)
+                    environment["MFA_ROOT_DIR"] = str(scratch)
             subprocess.run(call, check=True, timeout=120, env=environment)
             additions = read_lexicon(new)
         lexicon.update(additions)

@@ -76,6 +76,10 @@ def audit_bank(directory, data, forbidden):
     if set(data.get("phrase_model",{}).get("comma_tracks",[])) & forbidden:
         raise ValueError("Comma timing includes speech from a reserved chapter")
     model = data.get("phrase_model",{})
+    if "wheel_residual" in model:
+        tracks = model["wheel_residual"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved wheel residual tracks")
     if "reading_rate" in model:
         tracks = model["reading_rate"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:

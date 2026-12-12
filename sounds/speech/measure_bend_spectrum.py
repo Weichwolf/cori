@@ -19,8 +19,6 @@ from speech import PRELUDE,pcm_file,read_voice
 
 def neutral(score,phase):
     """Remove bend, mapping note and controller times onto integrated source time."""
-    if score.get("balance"):
-        raise ValueError("Expected a dry or breath-controlled patch")
     def at(t):
         return round(phase[t]/PHASE_ONE)
     notes = []
@@ -33,7 +31,9 @@ def neutral(score,phase):
             note["frames"] = note["gate"]+original["frames"]-original["gate"]
         notes.append(note)
     return dict(score,wheel=[],events=notes,frames=at(len(phase)-1)+1,
-                breath=[(at(t),v) for t,v in score.get("breath",[])])
+                breath=[(at(t),v) for t,v in score.get("breath",[])],
+                balance=[(at(t),v) for t,v in score.get("balance",[])],
+                filter_changes=[(at(t),cc,v) for t,cc,v in score.get("filter_changes",[])])
 
 
 def phone_centres(path, *, all_phones=False):
@@ -59,6 +59,8 @@ def aligned(directory,folder,variant,*,phone_family="V"):
     def load(path):
         return pcm_file(directory,path,raw=True)
 
+    grids = next((folder/sub/"grids" for sub in ("audit","clean") if (folder/sub/"grids").is_dir()),
+                 folder/"grids")
     labels = sorted((folder/"synth/cori").glob("*--"+variant+".lab"))
     if not labels:
         raise ValueError("Missing text cases for requested variant")
@@ -74,8 +76,8 @@ def aligned(directory,folder,variant,*,phone_family="V"):
         rate,ref = wavfile.read(folder/"clips"/(case+"--original.wav"))
         if rate!=RATE or ref.ndim!=1:
             raise ValueError("Expected mono reference at bank rate")
-        left = phone_centres(folder/"grids"/(case+"--original.TextGrid"),all_phones=phone_family!="V")
-        right = phone_centres(folder/"grids"/(label_path.stem+".TextGrid"),all_phones=phone_family!="V")
+        left = phone_centres(grids/(case+"--original.TextGrid"),all_phones=phone_family!="V")
+        right = phone_centres(grids/(label_path.stem+".TextGrid"),all_phones=phone_family!="V")
         matcher = SequenceMatcher(None,[v[0] for v in left],[v[0] for v in right],autojunk=False)
         rows = []
         for i,j,n in matcher.get_matching_blocks():
