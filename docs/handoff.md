@@ -1,0 +1,114 @@
+# GPU host handoff
+
+Work through [#2](https://github.com/Weichwolf/cori/issues/2) first.
+The previous machine ran Python 3.13.5, NumPy 2.5.5 and SciPy 1.18.1.
+Install an accelerator runtime appropriate to the new host and record the
+GPU, driver, VRAM and a measured device calculation before claiming acceleration.
+The existing numerical code is CPU-based.
+
+## Corpus
+
+Use a separate environment for Montreal Forced Aligner 3.3.10. Put its
+`mfa` executable and FFmpeg on PATH alongside curl. The alignment frontend
+uses Vosk and the small English US 0.15 model to locate text in recordings.
+Use the UK dictionary and acoustic alignment for phones. Keep all models local.
+
+```sh
+. .venv/bin/activate
+python -m pip install -r requirements-corpus.txt
+export OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1
+work="$PWD/local/cori-speech"
+export MFA_ROOT_DIR="$work/tooling/models"
+mkdir -p "$MFA_ROOT_DIR"
+mfa model download acoustic english_mfa
+mfa model download dictionary english_uk_mfa
+mfa model download g2p english_uk_mfa
+python tools/corpus.py fetch
+curl -fL https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip -o "$work/vosk.zip"
+unzip -q "$work/vosk.zip" -d "$work"
+python tools/corpus.py prepare --recognizer "$work/vosk-model-small-en-us-0.15"
+python tools/corpus.py audit
+python tools/corpus.py merge
+```
+
+The fetcher downloads the four Archive.org editions and matching Gutenberg
+texts and checks the MP3 sizes and MD5s. It reuses verified local files.
+Inspect any source or alignment drift before merging. Never silently overwrite
+the frozen protocols to make a new run pass. The historical merge contains
+6,490 aligned inventory clips. One Black Beauty clip was unaligned.
+
+| Book | Archive identifier | Gutenberg | Reserved track IDs |
+| --- | --- | ---: | --- |
+| Frankenstein (1818) | frankenstein_cs_librivox | 41445 | 6, 13, 22 |
+| A Guide to Men | guidetomen_1002_librivox | 30630 | 103, 109 |
+| The War of the Worlds v3 | waroftheworlds_ver3_1710_librivox | 36 | 203, 218 |
+| Black Beauty v2 | blackbeauty_0910_librivox | 271 | 305, 337 |
+
+Track 6 is development only. Chapters 13 and 22 supply the twelve locked
+regression passages in protocol/frankenstein.json. They have already been
+heard. Set aside additional untouched passages for future blind listening.
+
+## Baseline and evaluation
+
+Build the initial inventory under a fresh directory. This basic build is an
+entry point for issue #3. It does not recreate the tuned 2,880-region reference
+with one command. Never overwrite a fresh layout with the old bank.json.
+
+```sh
+src=sounds/speech
+bank="$work/base"
+python "$src/build_bank.py" "$work/four-books" "$work/four-books/textgrids" "$bank" --budget 30000000
+python "$src/train_prosody.py" "$work/four-books" "$work/four-books/textgrids" "$bank/prosody.json"
+cp "$MFA_ROOT_DIR/pretrained_models/dictionary/english_uk_mfa.dict" "$bank/pronunciation.dict"
+python "$src/book_cases.py" "$work/alignment" "$work/full-textgrids" "$bank" "$work/dev" --development 12 --g2p english_uk_mfa
+```
+
+Use `tools/check_reference.py --bank` only for an exact phaseprotect
+reconstruction. For an intentional new bank use book_cases.py to audit its
+own budget and source tracks. The training-only prosody_probe.py diagnoses
+how close the compiler can come when given measured word durations and median
+vowel F0. It rejects reserved tracks and avoids intervals used by the bank.
+
+After development, lock the candidate and generate the test MIDI before opening
+the reference audio. The commands below use new output directories.
+
+```sh
+run="$work/evaluation"
+python "$src/book_cases.py" "$work/alignment" "$work/full-textgrids" "$bank" "$run" --holdout protocol/frankenstein.json --g2p english_uk_mfa
+python "$src/realign_book.py" "$bank/pronunciation.dict" "$MFA_ROOT_DIR/pretrained_models" "$run/audit" "$run"
+python "$src/listening_report.py" "$run/audit"
+python "$src/measure_wire.py" "$bank" "$run"/*.mid
+python "$src/check_stream.py" "$bank" "$work/stream-check" --long-first
+```
+
+Only text is input to test synthesis. Inspect original/Python A/B audio,
+pitch coverage, long and new pauses, boundary impulse candidates and timing
+drift. Speech recognition is excluded from acceptance. The stricter engineering
+targets are 6 dB, 150 cents and 25 ms. Require natural transitions and
+sentence rhythm even if medians pass. Only after listening acceptance,
+qualify a single part in Desktop 1.25 and then reduce the bank below
+15,000,000 bytes with at most 0.5 dB and 30 cents extra median error.
+
+## Current evidence and next experiment
+
+On 12 inventory passages with 249 words, supplying measured word targets
+changed F0 error from 145.98 to 79.61 cents and timing from 40 to 30 ms,
+while log-mel distance rose from 6.29 to 6.39 dB. Both readings still sounded
+assembled. Full F0 curves, energy and pauses were not supplied. This is a
+diagnostic of the current planner, not an upper bound for every synth.
+
+The phaseprotect model searches Note On placements after DIN scheduling.
+It protects sharp sample transients and optimizes neighboring attacks together.
+All twelve reference SMFs replayed byte-identically, 841 attacks selected the
+expected keys, and 31,911 messages simulated with zero queueing. The long
+first-block test left only 7.8 ms of lead in one local run. This is insufficient
+evidence for reliable real-time operation on another host.
+
+For a sentence x, let m be discrete MIDI, B the shared bank, P the shared
+patch and R the synth. Fit a streaming predictor of m from x and minimize
+the distance of R(B,P,m) from training audio. Alternate MIDI fitting, bank
+selection and patch search. Compare independent ablations. Include spectral
+shape, pitch, timing, energy, pause decisions and phase continuity. Enforce
+legal sample addressing, memory, CC quantization and DIN bandwidth throughout.
+Require CPU replay on final candidates. Keep improvements only when supported
+by listening and held-out development data.

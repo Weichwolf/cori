@@ -1,0 +1,120 @@
+{
+  "source": "https://archive.org/details/frankenstein_cs_librivox",
+  "manifest_sha256": "aa59d387f4dacf70388c815e01159894a29798b66801a403f2b318db89626dc7",
+  "excluded_bank_tracks": [
+    6,
+    13,
+    22
+  ],
+  "development_track": 6,
+  "blind_excerpts": [
+    {
+      "id": "13-0011",
+      "track": 13,
+      "role": "holdout",
+      "offset_seconds": 145.215,
+      "duration": 11.28,
+      "anchor_coverage": 1.0,
+      "text": "it is also a duty owed\nto yourself; for excessive sorrow prevents improvement or enjoyment, or\neven the discharge of daily usefulness, without which no man is fit for\nsociety."
+    },
+    {
+      "id": "13-0019",
+      "track": 13,
+      "role": "holdout",
+      "offset_seconds": 257.505,
+      "duration": 10.11,
+      "anchor_coverage": 0.9091,
+      "text": "i thought also of my father, and surviving brother:\nshould i by my base desertion leave them exposed and unprotected to the\nmalice of the fiend whom i had let loose among them?"
+    },
+    {
+      "id": "13-0030",
+      "track": 13,
+      "role": "holdout",
+      "offset_seconds": 366.45,
+      "duration": 10.275,
+      "anchor_coverage": 0.9615,
+      "text": "to her sacrilege toward the dead; eternal woe and tears\nshe then thought was the just tribute she should pay to innocence so\nblasted and destroyed."
+    },
+    {
+      "id": "13-0039",
+      "track": 13,
+      "role": "holdout",
+      "offset_seconds": 464.775,
+      "duration": 5.88,
+      "anchor_coverage": 1.0,
+      "text": "i\nknow, i feel she was innocent; you are of the same opinion, and that\nconfirms me."
+    },
+    {
+      "id": "13-0052",
+      "track": 13,
+      "role": "holdout",
+      "offset_seconds": 592.995,
+      "duration": 7.56,
+      "anchor_coverage": 1.0,
+      "text": "and both had often expressed an earnest desire to see the\nscenery of this place, which had been described to them as so wonderful\nand sublime."
+    },
+    {
+      "id": "13-0061",
+      "track": 13,
+      "role": "holdout",
+      "offset_seconds": 698.585,
+      "duration": 9.15,
+      "anchor_coverage": 0.9259,
+      "text": "we passed the bridge of pelissier, where the ravine, which the river\nforms, opened before us, and we began to ascend the mountain that\noverhangs it."
+    },
+    {
+      "id": "22-0016",
+      "track": 22,
+      "role": "holdout",
+      "offset_seconds": 183.105,
+      "duration": 8.1,
+      "anchor_coverage": 0.92,
+      "text": "but so blind is the experience of man,\nthat what i conceived to be the best assistants to my plan may have\nentirely destroyed it."
+    },
+    {
+      "id": "22-0030",
+      "track": 22,
+      "role": "holdout",
+      "offset_seconds": 334.095,
+      "duration": 9.27,
+      "anchor_coverage": 0.931,
+      "text": "i\nmust perform my engagement, and let the monster depart with his mate,\nbefore i allowed myself to enjoy the delight of an union from which i\nexpected peace."
+    },
+    {
+      "id": "22-0040",
+      "track": 22,
+      "role": "holdout",
+      "offset_seconds": 449.385,
+      "duration": 7.95,
+      "anchor_coverage": 1.0,
+      "text": "these\ntwo years, said he, will pass swiftly, and it will be the last delay\nthat will oppose itself to your happiness."
+    },
+    {
+      "id": "22-0056",
+      "track": 22,
+      "role": "holdout",
+      "offset_seconds": 621.515,
+      "duration": 11.43,
+      "anchor_coverage": 0.9231,
+      "text": "after some days spent in listless indolence, during which i traversed\nmany leagues, i arrived at strasburgh, where i waited two days for\nclerval. he came."
+    },
+    {
+      "id": "22-0070",
+      "track": 22,
+      "role": "holdout",
+      "offset_seconds": 775.955,
+      "duration": 9.15,
+      "anchor_coverage": 0.9688,
+      "text": "i lay at the bottom of the boat, and, as i gazed on the cloudless blue\nsky, i seemed to drink in a tranquillity to which i had long been a\nstranger."
+    },
+    {
+      "id": "22-0080",
+      "track": 22,
+      "role": "holdout",
+      "offset_seconds": 885.365,
+      "duration": 10.38,
+      "anchor_coverage": 0.9091,
+      "text": "than\nthose who pile the glacier, or retire to the inaccessible peaks of the\nmountains of our own country.\n\nclerval! beloved friend!"
+    }
+  ]
+}

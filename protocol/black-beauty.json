@@ -1,0 +1,119 @@
+{
+  "source_book": "black-beauty",
+  "manifest_sha256": "cb8fa772e9d60b05cd612ab9b337b468d3b8c5e2682d827d79e45dc2e4fad6bc",
+  "excluded_bank_tracks": [
+    305,
+    337
+  ],
+  "development_track": null,
+  "blind_excerpts": [
+    {
+      "id": "305-0006",
+      "track": 305,
+      "role": "holdout",
+      "offset_seconds": 83.115,
+      "duration": 8.52,
+      "anchor_coverage": 1.0,
+      "text": "as we came back through the park we met the squire and mrs. gordon\nwalking; they stopped, and john jumped off.\n\nwell, john, how does he go?"
+    },
+    {
+      "id": "305-0015",
+      "track": 305,
+      "role": "holdout",
+      "offset_seconds": 180.66,
+      "duration": 13.845,
+      "anchor_coverage": 0.8889,
+      "text": "blackbird ever was.\n\nyes, she said, he is really quite a beauty, and he has such a sweet,\ngood-tempered face, and such a fine, intelligent eye--what do you say to\ncalling him black beauty?"
+    },
+    {
+      "id": "305-0018",
+      "track": 305,
+      "role": "holdout",
+      "offset_seconds": 219.675,
+      "duration": 11.43,
+      "anchor_coverage": 0.8857,
+      "text": "they both laughed, and james\nsaid, if it was not for bringing back the past, i should have named him\nrob roy, for i never saw two horses more alike.\n\nthat's no wonder, said john;"
+    },
+    {
+      "id": "305-0020",
+      "track": 305,
+      "role": "holdout",
+      "offset_seconds": 243.735,
+      "duration": 8.07,
+      "anchor_coverage": 0.9643,
+      "text": "i did not wonder that my mother was so\ntroubled. it seems that horses have no relations; at least they never\nknow each other after they are sold."
+    },
+    {
+      "id": "305-0023",
+      "track": 305,
+      "role": "holdout",
+      "offset_seconds": 273.225,
+      "duration": 6.75,
+      "anchor_coverage": 0.9167,
+      "text": "he seemed to know just how a horse feels, and\nwhen he cleaned me he knew the tender places and the ticklish places;"
+    },
+    {
+      "id": "305-0027",
+      "track": 305,
+      "role": "holdout",
+      "offset_seconds": 320.505,
+      "duration": 7.47,
+      "anchor_coverage": 0.96,
+      "text": "when we came to a hill, instead of slackening\nher pace, she would throw her weight right into the collar, and pull\naway straight up."
+    },
+    {
+      "id": "337-0007",
+      "track": 337,
+      "role": "holdout",
+      "offset_seconds": 90.975,
+      "duration": 7.98,
+      "anchor_coverage": 1.0,
+      "text": "we had all come home on the saturday\nnight very tired, and very glad to think that the next day would be all\nrest, but so it was not to be."
+    },
+    {
+      "id": "337-0010",
+      "track": 337,
+      "role": "holdout",
+      "offset_seconds": 120.315,
+      "duration": 7.44,
+      "anchor_coverage": 0.9667,
+      "text": "the place is more than ten\nmiles away from here, out in the country, and she says if she takes the\ntrain she should still have four miles to walk;"
+    },
+    {
+      "id": "337-0013",
+      "track": 337,
+      "role": "holdout",
+      "offset_seconds": 153.72,
+      "duration": 13.005,
+      "anchor_coverage": 0.9787,
+      "text": "pinches all round, for that matter, said polly, for it's only\nhalf sunday without you, but you know we should do to other people as\nwe should like they should do to us; and i know very well what i should\nlike if my mother was dying;"
+    },
+    {
+      "id": "337-0019",
+      "track": 337,
+      "role": "holdout",
+      "offset_seconds": 214.575,
+      "duration": 12.78,
+      "anchor_coverage": 0.8837,
+      "text": "and i'll have the meat pie ready for an early tea instead of for\ndinner, said polly; and away she went, while he made his preparations\nto the tune of polly's the woman and no mistake, of which tune he was\nvery fond."
+    },
+    {
+      "id": "337-0024",
+      "track": 337,
+      "role": "holdout",
+      "offset_seconds": 274.875,
+      "duration": 10.59,
+      "anchor_coverage": 0.925,
+      "text": "if your cows would not be offended, said jerry, there is nothing my\nhorse would like so well as to have an hour or two in your beautiful\nmeadow; he's quiet, and it would be a rare treat for him."
+    },
+    {
+      "id": "337-0029",
+      "track": 337,
+      "role": "holdout",
+      "offset_seconds": 329.295,
+      "duration": 8.88,
+      "anchor_coverage": 0.9688,
+      "text": "he sat down by a bank under a shady tree, and listened to the\nbirds, then he sang himself, and read out of the little brown book he is\nso fond of,"
+    }
+  ]
+}
