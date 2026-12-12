@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "sounds/speech"))
 from bank import CATALOG_COUNT, KEY_COUNT, RATE, sample_address
 from book_cases import audit_bank, early_releases
 from corpus_split import EXCLUDED
-from intonation import PHASE_ONE, increment, playback_zones
+from intonation import PHASE_ONE, TAPS, increment, playback_zones
 from midi_speech import DIN_FRAMES, performance, play_notes, note_messages
 from speech import PRELUDE, direct_render, read_voice, to_midi
 
@@ -35,6 +35,14 @@ def header(data, unit):
                 smpl + b"data" + struct.pack("<I", pcm_bytes))
     if not data.startswith(expected) or len(data) != len(expected) + pcm_bytes:
         raise ValueError(f"Unexpected WAV header or sample length: {unit['file']}")
+
+    if "loop" in unit:
+        pcm = np.frombuffer(data, "<i2", offset=len(expected))
+        a, b = unit["loop"]
+        if (not TAPS <= a < b < len(pcm) or not pcm[a-1] <= 0 < pcm[a]
+                or not pcm[b-1] <= 0 < pcm[b]
+                or not np.array_equal(pcm[a-TAPS:a], pcm[b-TAPS:b])):
+            raise ValueError(f"Discontinuous loop return: {unit['file']}")
 
 
 def check_addresses(bank):
@@ -106,7 +114,11 @@ def report(directory):
     old = json.loads((reference / "bank.json").read_bytes())
     previous = {u["file"]: u for u in old["units"]}
     known = {hashes[name] for name in previous}
-    matches = Counter()
+    def source(u):
+        return u["track"], u["source_start"], u["source_stop"], tuple(u["phones"])
+
+    shared = {source(u) for u in previous.values()} & {source(u) for u in bank["units"]}
+    matches = Counter(distinct_shared_intervals=len(shared))
     for unit in bank["units"]:
         name = unit["file"]
         data = (directory / name).read_bytes()

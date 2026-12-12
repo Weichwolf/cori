@@ -52,3 +52,32 @@ class BankPlayback(unittest.TestCase):
         write_sample(self.path, bytes(2 * self.unit["frames"]), self.unit["key"])
         with self.assertRaisesRegex(ValueError, "Silent"):
             exercise(self.directory, self.bank, self.directory)
+
+    def test_joinable_units_use_different_keys(self):
+        from finish_bank import distribute
+        units = [dict(selector=s, key=k, phones=p) for s, k, p in
+                 [(42, 8, "dj"), (42, 9, "oa"), (43, 8, "ju"), (43, 9, "ab")]]
+        self.assertEqual(distribute(units), 0)
+        self.assertNotEqual(units[0]["key"], units[2]["key"])
+        self.assertEqual(len({(u["selector"], u["key"]) for u in units}), 4)
+
+    def test_sustain_phase_and_header(self):
+        from finish_bank import sustain
+        from intonation import TAPS
+        t = np.arange(RATE) / RATE
+        audio = np.rint(5000 * np.sin(2 * np.pi * 200 * t)).astype("<i2")
+        unit, pcm = sustain(audio, "a", 1, RATE // 2)
+        unit.update(key=60, file=self.path.name)
+        write_sample(self.path, pcm.tobytes(), 60)
+        header(self.path.read_bytes(), unit)
+        pcm[unit["loop"][1]-TAPS] += 1
+        write_sample(self.path, pcm.tobytes(), 60)
+        with self.assertRaisesRegex(ValueError, "loop return"):
+            header(self.path.read_bytes(), unit)
+        self.assertIsNone(sustain(np.zeros_like(audio), "a", 1, RATE // 2))
+
+    def test_reject_reserved_training_data(self):
+        from finish_bank import vowels
+        (self.directory / "clips.json").write_text('[{"role":"inventory","track":6}]')
+        with self.assertRaisesRegex(ValueError, "isolated inventory"):
+            vowels(self.directory, set())
