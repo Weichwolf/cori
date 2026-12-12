@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from bank import RATE
+from labial import expand
+from labial_cover import choices
+from speech import read_lexicon
+
+
+class LabialTests(unittest.TestCase):
+    def lexicon(self):
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            (root/"pronunciation-rules.json").write_text(
+                '{"derive":true,"aliases":{"kwik":"quick","two":"quick"}}')
+            path = root/"pronunciation.dict"
+            path.write_text("""quick 0.6 cʷ ɪ k
+quick 0.6 k ɪ k
+quiet 0.9 kʷ aj ɪ ʔ
+two 0.1 tʷ ʉː
+two 0.9 tʰ ʉː
+queue kʰ j ʉː
+equal iː kʷ ɫ̩
+language l a ɲ ɟʷ ɪ dʒ
+""")
+            return read_lexicon(path)
+
+    def test_weighted_selection_and_context(self):
+        lex = self.lexicon()
+        self.assertEqual(lex["quick"],("k","ɪ","k"))
+        self.assertEqual(expand("quick",lex["quick"],lex),("k","w","ɪ","k"))
+        self.assertEqual(expand("quiet",("k","aj","t"),lex),("k","w","aj","t"))
+        self.assertEqual(expand("quick",("k","w","ɪ","k"),lex),("k","w","ɪ","k"))
+        self.assertEqual(expand("equal",lex["equal"],lex),("iː","k","w","ə","l"))
+        for word in ("two","queue"):
+            self.assertEqual(expand(word,lex[word],lex),lex[word])
+
+    def test_no_new_silence_for_missing_release(self):
+        lex = self.lexicon()
+        phones = lex["quick"]
+        self.assertEqual(expand("quick",phones,lex,{("w","ɪ")}),phones)
+        for keys in ({("k","w"),("w","ɪ")},{("k","w","ɪ")}):
+            self.assertEqual(expand("quick",phones,lex,keys),("k","w","ɪ","k"))
+
+    def test_alias_and_inflection(self):
+        lex = self.lexicon()
+        lex.expand(["quickly","languages","unequal"])
+        for word,index in (("kwik",1),("quickly",1),("languages",4),("unequal",4)):
+            self.assertEqual(expand(word,lex[word],lex)[index],"w")
+
+    def test_reject_reserved_before_opening_grid(self):
+        with self.assertRaises(ValueError):
+            choices(Path("."),[dict(track=6,role="inventory")])
+
+    def test_only_word_internal_releases(self):
+        row = dict(role="inventory",track=1,offset_seconds=2,id="a",anchor_coverage=1)
+        phones = [(0,.12,"cʷ"),(.12,.2,"ɪ"),(.2,.29,"tʷ"),(.29,.4,"ɛ")]
+        with patch("labial_cover.read_tier",side_effect=[phones,[(0,.29,"first"),(.29,.4,"end")]]):
+            pool = choices(Path("."),[row])
+        self.assertEqual(list(pool),[("k","w","ɪ")])
+        unit, = next(iter(pool.values()))
+        self.assertGreater(unit.start,2*RATE)
+        self.assertLess(unit.start,unit.start+unit.anchors[0])
+        self.assertLess(unit.start+unit.anchors[0],unit.stop)

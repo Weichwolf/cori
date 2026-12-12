@@ -45,7 +45,8 @@ INTERNAL_TIMING_TOLERANCE = .095
 
 
 def read_lexicon(path, *, aspirated=None):
-    lexicon = {}
+    from labial import Pronunciations
+    lexicon = Pronunciations()
     weights = {}
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         fields = line.strip().split()
@@ -61,6 +62,11 @@ def read_lexicon(path, *, aspirated=None):
         if labels and weight > weights.get(word, -1):
             lexicon[word] = labels
             weights[word] = weight
+            if "ʷ" in line:
+                source = [p for p in fields[first_phone:] if phone(p) not in (None,SILENCE)]
+                lexicon.rounded[word] = tuple(i for i,p in enumerate(source) if "ʷ" in p)
+            elif word in lexicon.rounded:
+                del lexicon.rounded[word]
             if aspirated is not None:
                 if "ʰ" in fields[first_phone]:
                     aspirated.add(word)
@@ -118,7 +124,9 @@ def prepare_lexicon(text, dictionary, g2p):
             call = ["mfa", "g2p", str(words), g2p, str(new), "--num_jobs", "1", "--quiet"]
             environment = {key:value for key,value in os.environ.items() if key != "PYTHONPATH"}
             subprocess.run(call, check=True, timeout=120, env=environment)
-            lexicon.update(read_lexicon(new))
+            additions = read_lexicon(new)
+        lexicon.update(additions)
+        lexicon.rounded.update(additions.rounded)
         missing = sorted(set(missing) - set(lexicon))
     if missing:
         raise ValueError(f"No pronunciation for {', '.join(missing)}. Enable the UK MFA G2P model.")
@@ -651,6 +659,9 @@ class Voice:
                 pronunciation = contextual or preferred[position] or self.choose_pronunciation(
                     word,pronunciation,prior,following or ())
                 pronunciation = self.link_vowels(word, pronunciation, following)
+                if self.bank.get("phrase_model",{}).get("labial_glides") and "w" in self.available:
+                    from labial import expand
+                    pronunciation = expand(word,pronunciation,self.lexicon,self.inventory)
                 pronounced = []
                 for label in pronunciation:
                     actual = label if label in self.available else PHONE_EQUIVALENTS.get(label,"ə")

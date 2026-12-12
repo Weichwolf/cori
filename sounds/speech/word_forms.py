@@ -40,17 +40,28 @@ class Lexicon(dict):
 
     def __init__(self,entries,path):
         super().__init__(entries)
+        self.rounded = getattr(entries,"rounded",{}).copy()
         rules = json.loads(path.read_text())
         for word,alias in rules.get("aliases",{}).items():
             if alias not in entries:
                 raise ValueError(f"Unknown pronunciation alias {alias}")
+            if word not in self and alias in self.rounded:
+                self.rounded[word] = self.rounded[alias]
             self.setdefault(word,entries[alias])
         self.stems = frozenset(self) if rules.get("derive") else frozenset()
 
     def expand(self,words):
         def lookup(word):
-            return self[word] if word in self.stems else None
+            nonlocal stem
+            if word in self.stems:
+                stem = word
+                return self[word]
+            return None
+        stem = None
         if self.stems:
             for word in words:
                 if word not in self and (form:=derive(word,lookup)):
                     self[word] = form
+                    if stem in self.rounded:
+                        offset = len(form)-len(self[stem]) if word.endswith(stem) else 0
+                        self.rounded[word] = tuple(offset+i for i in self.rounded[stem])
