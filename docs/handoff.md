@@ -161,3 +161,40 @@ The generated /s p ɛ k t z/ for "spectres" omits the second vowel expected
 from the dictionary's "specter" /s p ɛ k t ə/. Keep the stock alignment
 as a baseline. Review predicted phones and boundaries before adopting
 an expanded lexicon. No listening result follows from this probe.
+
+### Recognition repeatability and the locked excerpts
+
+On this host the original shared-worker pass produced 2,304 Frankenstein
+inventory clips (22,903.370 s) before alignment. Its complete manifest
+SHA-256 was `53a7a9c5f2be781189b399eda3079d1de0d026be2a834ecb9fd5340fac07927a`.
+All twelve frozen excerpts matched in ID, chapter, role, text, offset
+and duration. The anchor coverage for 22-0016 differed (0.88 versus
+0.92). The historical inventory had 2,302 aligned clips and 22,911.660 s.
+Do not use the new run as an exact reconstruction of the old bank.
+
+Repeated recognition of Frankenstein track 4 within one process yielded
+different segmentation records. Two fresh processes matched the first
+pass exactly. The revised preparation runs one track per process and
+uses a separate cache. For the eight evaluation chapters it cuts only
+the published excerpts, checking their text against the corresponding
+Gutenberg chapters. No recognition score determines their inclusion.
+Keep all other passages in those chapters unavailable to fitting.
+Track 6 remains development only.
+
+In the four-clip pronunciation probe, listening to the original phrase
+"a mere tale of spectres or enchantment" confirmed an audible short second
+syllable in "spectres". A zero count of unknown phones alone would miss
+the G2P error.
+
+### CUDA smoke test
+
+With PyTorch 2.11.0+cu128, run `python tools/check_accelerator.py`.
+The test writes 64 Standard MIDI files, parses them through the reference
+player and compares 64 independent one-second pitch-bent readings of a
+shared seeded noise sample against CPU PCM. All 2,822,400 gated frames
+matched exactly on the RTX 3060. One run measured 232.23 ms for the CPU
+mix and 7.84 ms per batch for CUDA interpolation with inputs resident
+(146.1 MiB peak allocated). These timings exclude MIDI parsing. The GPU
+timing also excludes transfer and pitch-step preparation. This is a
+single-note arithmetic check. Overlaps, mixed rates, loops, releases,
+controller changes and filter state still need validation in issue #4.
