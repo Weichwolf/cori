@@ -158,7 +158,9 @@ def serialize(bank, entries):
     return (json.dumps(bank, ensure_ascii=False, separators=(",", ":")) + "\n").encode()
 
 
-def build(corpus, base, phrase, output):
+def build(corpus, base, phrase, output, reserve=0):
+    if reserve < 0:
+        raise ValueError("Negative model reserve")
     bank = json.loads((base / "bank.json").read_bytes())
     if bank["intonation_zones"] or any(u["track"] in EXCLUDED for u in bank["units"]):
         raise ValueError("Expected direct inventory bank")
@@ -189,7 +191,7 @@ def build(corpus, base, phrase, output):
     options = iter(compression_options(entries))
     while True:
         manifest = serialize(bank, entries)
-        excess = bank["worst_case_footprint_bytes"] + len(manifest) + other - bank["budget_bytes"]
+        excess = bank["worst_case_footprint_bytes"] + len(manifest) + other + reserve - bank["budget_bytes"]
         if excess < 0:
             break
         while excess >= 0:
@@ -209,5 +211,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     for name in ("corpus", "base", "phrase", "output"):
         cli.add_argument(name, type=Path)
+    cli.add_argument("--reserve", type=int, default=0, help="Bytes for additional compiler weights")
     args = cli.parse_args()
-    build(args.corpus, args.base, args.phrase, args.output)
+    build(args.corpus, args.base, args.phrase, args.output, args.reserve)
