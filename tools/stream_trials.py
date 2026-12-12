@@ -85,9 +85,10 @@ def benchmark(cases):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
+    parser.add_argument("--prompts", type=Path, default=ROOT/"protocol/modern-english.json")
     args = parser.parse_args()
     os.environ["PATH"] = str(ROOT/"local/bin")+os.pathsep+os.environ.get("PATH", "")
-    cases = json.loads((ROOT/"protocol/modern-english.json").read_bytes())["cases"]
+    cases = json.loads(args.prompts.read_bytes())["cases"]
     args.output.mkdir()
     pipe = open_pipe(cases[0][1], "\n".join(t for k,t in cases[1:]), args.output/"readings.wav")
     print(pipe, flush=True)

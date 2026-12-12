@@ -41,7 +41,7 @@ def vocoder(device):
     return Vocoder(device)
 
 
-def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, breaks=None):
+def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, breaks=None, roles=None):
     text = TITLE_PERIOD.sub(r"\1", chunks(text)) if clauses else chunks(text)
     words = set(WORD.findall(text))
     if not words:
@@ -58,7 +58,9 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         extend_uk(lexicon, missing)
     labels, onset, pauses = [SILENCE], [0], {0: 6}
     word_index = 0
-    for token in re.findall(WORD.pattern+r"|[.,;!?:]+", text):
+    tokens = re.findall(WORD.pattern+r"|[.,;!?:]+", text)
+    choices = roles(tokens) if roles is not None and not words.isdisjoint(roles.targets) else {}
+    for token in tokens:
         if not WORD.fullmatch(token):
             if labels[-1] != SILENCE:
                 pauses[len(labels)] = 38 if set(token) & set(".?!") else 19
@@ -68,9 +70,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         if breaks and word_index in breaks:
             labels.append(SILENCE)
             onset.append(0)
+        phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
         word_index += 1
         pronunciation = []
-        for raw in (variants or {}).get(token, lexicon[token]):
+        for raw in phones:
             label = raw if raw in vocab else FALLBACK.get(raw, raw)
             if label not in vocab and set(label) <= vocab.keys():
                 pronunciation.extend(label)
@@ -111,6 +114,9 @@ def load_network(state):
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
+    if reading and "roles" in state:
+        from reading_context import Context
+        net.roles = Context(state["roles"])
     if reading and "accent" in state:
         from reading_accent import Accent
         net.accent = Accent(local=state.get("local_accent", False),
@@ -144,7 +150,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         from reading_breaks import predict_breaks
         breaks = predict_breaks(text, state["breaks"], state.get("break_threshold", .6))
     features, pauses = pronounce(text, lexicon, vocab, clauses, positions,
-                                 state.get("pronunciations"), breaks)
+                                 state.get("pronunciations"), breaks, getattr(net, "roles", None))
     device = next(net.parameters()).device
     _, dur = getattr(net, "timing", net).phones(torch.tensor(features, dtype=torch.float32, device=device))
     dur = dur.cpu()

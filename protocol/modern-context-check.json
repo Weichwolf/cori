@@ -1,0 +1,32 @@
+{
+  "purpose": "Second context screen for a frozen reader. Includes questions, commands and distant cues.",
+  "cases": [
+    ["survey", "The results of the project were published last night. I read them over breakfast."],
+    ["refuge", "They live above the shop, close to the river."],
+    ["cameras", "The cameras record everything. The pictures are live."],
+    ["shutters", "Close both shutters before the wind gets any stronger."],
+    ["save", "The new treatment could save thousands of lives."],
+    ["announcer", "We interrupt this live broadcast for a minute."],
+    ["concert", "I bought a record at the concert. Have you read the reviews?"],
+    ["report", "Did you read my report? I sent it on Friday."],
+    ["tablet", "What use is a tablet with a broken screen?"],
+    ["doctor", "The doctor examined the wound and asked me to wait."],
+    ["blind", "We had to wind the blind up by hand."],
+    ["wire", "She wound the wire round a pencil."],
+    ["class", "I read a chapter aloud to the class each week."],
+    ["deadline", "The deadline is close. We still need to present the budget."],
+    ["science", "The object was too small to see. Its surface was covered in minute holes."],
+    ["design", "Can we use the same design for two separate buildings?"],
+    ["flight", "His conduct on the flight was unacceptable. He had no excuse."],
+    ["distance", "By noon we had crossed the desert. I could see a town in the distance."],
+    ["map", "A neighbour who lives nearby offered to read the map."],
+    ["policy", "I refuse to sign the new policy. Does anybody else object?"]
+  ],
+  "labels": {
+    "survey":"other past", "refuge":"verb other", "cameras":"verb other", "shutters":"verb other",
+    "save":"other", "announcer":"other noun", "concert":"other past", "report":"bare",
+    "tablet":"other", "doctor":"other", "blind":"verb", "wire":"verb", "class":"bare",
+    "deadline":"other verb", "science":"other modifier", "design":"verb other", "flight":"other other",
+    "distance":"other", "map":"verb bare", "policy":"verb verb"
+  }
+}

@@ -12,6 +12,9 @@ PyTorch 2.11 with CUDA and praat-parselmouth 0.4.7. Provide the UK pronunciation
 dictionary at local/cori-speech/hard20/pronunciation.dict or pass --dictionary
 to the CLI. The historical sample bank is unnecessary. Install espeak-ng on
 PATH for unfamiliar words. Keep model files and audio in ignored local/.
+For [context training](neural-context.md), install ufal.udpipe 1.4.0.1
+and place the English EWT tagger at
+local/cori-speech/hard20/english.udpipe. The CLI runs without that tagger.
 Each training command creates a fresh output directory. Use a new name for reruns.
 
 The acoustic network learns only from Cori. The frozen
@@ -47,7 +50,8 @@ for seed in 322 323; do
 done
 python "$s/reading_melody.py" "$w/duet" "$w/air-glides/attention.pt" \
     "$w/phrase322/attention.pt" "$w/phrase323/attention.pt"
-cp "$w/duet/attention.pt" "$w/neural/neural.pt"
+python tools/context_trials.py "$w/context" --listen
+cp "$w/context/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -147,6 +151,7 @@ CLI checkpoint and remaining acoustic deficits. See [separate timing and
 unprinted pauses](neural-breaks.md) for the next two comparisons. The current
 default adds [neural pause decoding](neural-air.md), [breathing and restored
 glides](neural-inhale.md) and [independent pitch prediction](neural-melody.md) to Diction.
+The current CLI also adds [context-sensitive pronunciation](neural-context.md).
 The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.
 The [predicted duration runs](neural-predicted-clock.md) test separate phrase and vowel corrections.
