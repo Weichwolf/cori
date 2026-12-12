@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Resolve a dictionary collision between said and the vowel of side."""
+
+import numpy as np
+import torch
+from torch import nn
+
+
+def revise(labels, onset, spans):
+    """Change only the vowel symbol, retaining the aligned phone boundaries."""
+    for _, _, start, end, words, *_ in spans:
+        starts = np.flatnonzero(onset[start:end])+start
+        for i, word in zip(starts, words, strict=True):
+            if word == "said" and labels[i:i+3] == ["s", "aj", "d"]:
+                labels[i+1] = "ɛ"
+
+
+class Vowel(nn.Module):
+    def __init__(self, vocab):
+        super().__init__()
+        self.register_buffer("phones", torch.tensor([vocab[k] for k in ("s", "aj", "d")]))
+        self.change = nn.Parameter(torch.zeros(3, 32))
+
+    def matches(self, x):
+        triplets = x[..., :5].unfold(-1, 3, 1)
+        local = (triplets == self.phones).all(-1)
+        # The vowel and closing stop must continue the same word.
+        return local & (x[..., 6:9] == 0) & (x[..., 7:10] == 0)
+
+    def forward(self, embedded, x):
+        match = self.matches(x)
+        correction = match[..., None]*self.change
+        return embedded+torch.nn.functional.pad(correction, (0, 0, 1, 1)).flatten(-2)

@@ -46,7 +46,8 @@ def reading_ranges(spans, lengths, sentences):
         yield start, size
 
 
-def load(folder, units, device, validation, mels=None, stress=None, sentences=False, join_validation=False):
+def load(folder, units, device, validation, mels=None, stress=None, sentences=False, join_validation=False,
+         revise=None):
     from control_net import context, expand
     vocab = {SILENCE: 1}
     records = json.loads(units.read_bytes())
@@ -72,6 +73,8 @@ def load(folder, units, device, validation, mels=None, stress=None, sentences=Fa
                 waveform = row["x"]
             else:
                 mel = np.load(mels/(name+".npy"))
+        if revise is not None:
+            revise(labels, onset, spans)
         phones = context(labels, onset, vocab)
         for a,b,i,j,words,mark,prev in spans:
             if "?" in labels[i:j] or not 0 <= a < b <= len(idx) or not 0 <= i < j <= len(labels):

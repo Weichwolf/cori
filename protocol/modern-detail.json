@@ -1,0 +1,13 @@
+{
+  "purpose": "New consonant clusters, vowel transitions, and contrasts for acoustic refinement.",
+  "cases": [
+    ["film", "The first few minutes of the film were almost silent."],
+    ["frost", "A thin layer of frost covered the windscreen."],
+    ["train", "I was sure we'd missed the train. Then I saw the lights."],
+    ["shoes", "Could you put your shoes on the shelf by the stairs?"],
+    ["letter", "She took a letter from her pocket and slowly unfolded it."],
+    ["cat", "The cat stretched, yawned, and settled back to sleep."],
+    ["bike", "He fixed the brakes on my bike last week."],
+    ["bell", "As the last bell sounded, the children rushed outside."]
+  ]
+}

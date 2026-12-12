@@ -51,7 +51,8 @@ done
 python "$s/reading_melody.py" "$w/duet" "$w/air-glides/attention.pt" \
     "$w/phrase322/attention.pt" "$w/phrase323/attention.pt"
 python tools/context_trials.py "$w/context" --listen
-cp "$w/context/attention.pt" "$w/neural/neural.pt"
+python tools/vowel_trials.py "$w/side"
+cp "$w/side/selected/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -153,7 +154,8 @@ default adds [neural pause decoding](neural-air.md), [breathing and restored
 glides](neural-inhale.md) and [independent pitch prediction](neural-melody.md) to Diction.
 The current CLI also adds [context-sensitive pronunciation](neural-context.md).
 The [waveform loss experiments](neural-colour.md) improved spectral agreement
-without a clear listening preference. Context remains selected.
+without a clear listening preference. The selected checkpoint adds a
+[localized vowel correction](neural-detail.md) to Context.
 The [generator adaptation trials](neural-vocoder.md) tune the final HiFi-GAN layers and measure spectral movement.
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
 The [word boundary models](neural-boundaries.md) learn where to pause and for how long without punctuation.

@@ -130,6 +130,14 @@ def load_network(state):
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
+    if reading and "vowel" in state:
+        from reading_vowel import Vowel
+        net.vowel = Vowel(vocab)
+        net.vowel.load_state_dict(state["vowel"])
+    if reading and "detail" in state:
+        from reading_detail import Detail
+        net.detail = Detail(state["detail_width"])
+        net.detail.load_state_dict(state["detail"])
     if reading and "colour" in state:
         from reading_colour import Colour
         net.colour = Colour(state["colour_width"])
