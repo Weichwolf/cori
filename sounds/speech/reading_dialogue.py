@@ -55,7 +55,14 @@ def adjust(text, padded, valid, scores, config, inside=False):
     extra = padded.new_zeros((*valid.shape, 3))
     extra[valid] = torch.cat([scores[:, 1:], padded.new_tensor(flags)[:, None]], 1)
     x = torch.cat([padded, extra], -1)
-    net = Dialogue(config["width"], config["depth"]).eval()
+    if config.get("transition"):
+        # The parent predicts within sentences. A quote may start in the next one.
+        x = x[valid].unsqueeze(0)
+        valid = torch.ones(x.shape[:2], dtype=torch.bool, device=x.device)
+        model = Transition
+    else:
+        model = Dialogue
+    net = model(config["width"], config["depth"]).eval()
     outputs = []
     for weights in config["states"]:
         net.load_state_dict(weights)
@@ -81,3 +88,43 @@ def tags(text, inside=False):
         i += len(words)
         result.append(mark in ("?", "!") and flags[i-1] and not flags[i] and attribution(following))
     return result
+
+
+def switches(flags, valid):
+    """Return signed change into speech (+1) or narration (-1) at each seam."""
+    return (flags[:, 1:].float()-flags[:, :-1].float())*(valid[:, 1:] & valid[:, :-1])
+
+
+def positions(flags, valid):
+    """Distances one and two words before and after a change of quotation state."""
+    from torch.nn.functional import pad
+    edges = pad(switches(flags, valid), (2, 2))
+    return edges.unfold(1, 4, 1)*valid[..., None]
+
+
+class Transition(nn.Module):
+    """Modify the two words on each side of a quote boundary within one passage."""
+
+    def __init__(self, width, depth):
+        super().__init__()
+        self.depth = depth
+        size = (0, WIDTH, WIDTH+768)[depth]
+        self.front = nn.Sequential(nn.Linear(size+8, width), nn.SiLU(), nn.Dropout(.2))
+        self.context = nn.Conv1d(width, width, 3, padding=1)
+        self.head = nn.Linear(width, 3)
+        nn.init.zeros_(self.head.weight)
+        nn.init.zeros_(self.head.bias)
+
+    def forward(self, x, valid):
+        where = positions(x[..., -1], valid)
+        parent = x[..., -3:-1]
+        cues = [where, x[..., WIDTH:WIDTH+1], x[..., -3:]]
+        if self.depth:
+            cues.append(x[..., :WIDTH])
+        if self.depth == 2:
+            cues.append(x[..., WIDTH+1:-3])
+        h = self.front(torch.cat(cues, -1))*valid[..., None]
+        context = self.context(h.transpose(1, 2)).transpose(1, 2)
+        z = self.head(h+torch.nn.functional.silu(context)).tanh()
+        pitch = (parent+z[..., 1:]).clamp(-1, 1)-parent
+        return torch.cat((z[..., :1], pitch), -1)*where.ne(0).any(-1, keepdim=True)

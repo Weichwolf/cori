@@ -37,11 +37,22 @@ def restore(source, clips):
     inside = False
     for clip in clips:
         text = clip["text"]
-        start = plain.index(text, cursor)
-        cursor = start+len(text)
+        splits = set(clip.get("splits", ()))
+        original = text
+        width = clip.get("split_width", 1)
+        for i in sorted(splits, reverse=True):
+            at = i+width*sum(j < i for j in splits)
+            if original[at:at+width] != (" " if width == 1 else ", "):
+                raise ValueError("Missing restored separator")
+            original = original[:at]+original[at+width:]
+        start = plain.index(original, cursor)
+        cursor = start+len(original)
         flags = []
         for token in WORD.finditer(text):
-            while pos < len(events) and events[pos][0] <= start+token.start():
+            offset = token.start()
+            for i in sorted(splits):
+                offset -= width*int(i < offset)
+            while pos < len(events) and events[pos][0] <= start+offset:
                 inside = events[pos][1]
                 pos += 1
             flags.extend([inside]*len(WORD.findall(chunks(token.group()))))

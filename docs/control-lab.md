@@ -187,6 +187,7 @@ The [joint vowel trials](neural-nuclei.md) test timing and pitch at stressed nuc
 The [level trials](neural-levels.md) compare phrase dynamics and waveform feedback.
 The [junction trials](neural-junctions.md) add pitch, level and pause activity targets to sentence punctuation.
 The [dialogue trials](neural-dialogue.md) select contextual pauses before reporting clauses.
+The [quotation boundary trials](neural-transitions.md) repair lost separators and compare pitch and timing changes at switches.
 
 ## Earlier screening runs
 
