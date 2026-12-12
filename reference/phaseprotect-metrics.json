@@ -1,0 +1,18 @@
+{
+  "matched_words": 314,
+  "reference_words": 314,
+  "matched_word_duration_ratio": 0.9457,
+  "median_signed_word_duration_error_ms": 0.0,
+  "median_absolute_word_duration_error_ms": 30.0,
+  "median_mel_spectral_distance_db": 6.07,
+  "median_voiced_pitch_error_cents": 98.95,
+  "median_word_pitch_error_cents": 94.89,
+  "p90_mel_spectral_distance_db": 7.95,
+  "p90_absolute_word_duration_error_ms": 110.0,
+  "voiced_words": 309,
+  "comparable_voiced_frames": 1900,
+  "reference_voiced_frames": 2226,
+  "voiced_coverage": 0.8535,
+  "gaps_extended_by_over_35ms": 8,
+  "new_gaps_over_35ms": 1
+}

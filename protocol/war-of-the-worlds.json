@@ -1,0 +1,119 @@
+{
+  "source_book": "war-of-the-worlds",
+  "manifest_sha256": "9a25ac21544e1d69695586d0ae285eaaf0e495f2a6048e62a029066edc5ea29c",
+  "excluded_bank_tracks": [
+    203,
+    218
+  ],
+  "development_track": null,
+  "blind_excerpts": [
+    {
+      "id": "203-0006",
+      "track": 203,
+      "role": "holdout",
+      "offset_seconds": 79.785,
+      "duration": 8.25,
+      "anchor_coverage": 1.0,
+      "text": "there was very little talking. few of\nthe common people in england had anything but the vaguest astronomical\nideas in those days."
+    },
+    {
+      "id": "203-0010",
+      "track": 203,
+      "role": "holdout",
+      "offset_seconds": 118.095,
+      "duration": 6.0,
+      "anchor_coverage": 1.0,
+      "text": "it was only when i got thus close to it that the strangeness of this\nobject was at all evident to me."
+    },
+    {
+      "id": "203-0016",
+      "track": 203,
+      "role": "holdout",
+      "offset_seconds": 169.455,
+      "duration": 8.1,
+      "anchor_coverage": 1.0,
+      "text": "i thought the unscrewing might be automatic. in spite\nof ogilvy, i still believed that there were men in mars."
+    },
+    {
+      "id": "203-0021",
+      "track": 203,
+      "role": "holdout",
+      "offset_seconds": 224.445,
+      "duration": 14.1,
+      "anchor_coverage": 0.9286,
+      "text": "a message received from mars.\n\n\nremarkable story from woking,\n\n\nand so forth. in addition, ogilvy's wire to the astronomical exchange\nhad roused every observatory in the three kingdoms."
+    },
+    {
+      "id": "203-0026",
+      "track": 203,
+      "role": "holdout",
+      "offset_seconds": 290.205,
+      "duration": 7.02,
+      "anchor_coverage": 0.9583,
+      "text": "an enterprising sweet-stuff dealer in the chobham\nroad had sent up his son with a barrow-load of green apples and ginger\nbeer."
+    },
+    {
+      "id": "203-0031",
+      "track": 203,
+      "role": "holdout",
+      "offset_seconds": 348.585,
+      "duration": 11.07,
+      "anchor_coverage": 1.0,
+      "text": "the growing crowd, he said, was becoming a serious impediment to their\nexcavations, especially the boys. they wanted a light railing put up,\nand help to keep the people back."
+    },
+    {
+      "id": "218-0018",
+      "track": 218,
+      "role": "holdout",
+      "offset_seconds": 228.285,
+      "duration": 11.46,
+      "anchor_coverage": 0.95,
+      "text": "wiser now for the\nartilleryman's teaching, i sought out food and drink. i had found oil\nand rags for my burns, and i also took a hat and a flannel shirt that i\nfound in one of the bedrooms."
+    },
+    {
+      "id": "218-0032",
+      "track": 218,
+      "role": "holdout",
+      "offset_seconds": 394.305,
+      "duration": 7.02,
+      "anchor_coverage": 1.0,
+      "text": "up the\nhill richmond town was burning briskly; outside the town of richmond\nthere was no trace of the black smoke."
+    },
+    {
+      "id": "218-0043",
+      "track": 218,
+      "role": "holdout",
+      "offset_seconds": 530.055,
+      "duration": 9.57,
+      "anchor_coverage": 0.963,
+      "text": "i suppose it was nearly eleven o'clock before we gathered courage to\nstart again, no longer venturing into the road, but sneaking along\nhedgerows and through plantations,"
+    },
+    {
+      "id": "218-0056",
+      "track": 218,
+      "role": "holdout",
+      "offset_seconds": 680.115,
+      "duration": 12.78,
+      "anchor_coverage": 0.9688,
+      "text": "it can't be midnight yet, i said, and then came a blinding glare of\nvivid green light. everything in the kitchen leaped out, clearly\nvisible in green and black, and vanished again."
+    },
+    {
+      "id": "218-0068",
+      "track": 218,
+      "role": "holdout",
+      "offset_seconds": 797.025,
+      "duration": 13.86,
+      "anchor_coverage": 0.8947,
+      "text": "a martian! said the curate.\n\ni listened again.\n\nit was not like the heat-ray, i said, and for a time i was inclined\nto think one of the great fighting-machines had stumbled against the\nhouse,"
+    },
+    {
+      "id": "218-0078",
+      "track": 218,
+      "role": "holdout",
+      "offset_seconds": 913.065,
+      "duration": 6.84,
+      "anchor_coverage": 0.95,
+      "text": "the fifth cylinder, i whispered, the fifth shot from mars, has\nstruck this house and buried us under the ruins!"
+    }
+  ]
+}

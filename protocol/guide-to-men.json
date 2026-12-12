@@ -1,0 +1,119 @@
+{
+  "source_book": "guide-to-men",
+  "manifest_sha256": "60f488a4d5b45b5c069897ee851b638b319a82a4041f786b542f88141ea7b878",
+  "excluded_bank_tracks": [
+    103,
+    109
+  ],
+  "development_track": null,
+  "blind_excerpts": [
+    {
+      "id": "103-0005",
+      "track": 103,
+      "role": "holdout",
+      "offset_seconds": 69.435,
+      "duration": 9.42,
+      "anchor_coverage": 0.963,
+      "text": "true love, in a bachelor, is exemplified by his willingness to marry a\nwoman--against all his instincts, his sense of self-preservation, and\nhis better judgment."
+    },
+    {
+      "id": "103-0015",
+      "track": 103,
+      "role": "holdout",
+      "offset_seconds": 169.035,
+      "duration": 14.94,
+      "anchor_coverage": 0.9211,
+      "text": "falling in love consists merely in uncorking the imagination and\nbottling the common-sense.\n\nin the medley of love a man's soul sings a sonata, while his heart plays\na waltz and his pulse beats to rag-time."
+    },
+    {
+      "id": "103-0020",
+      "track": 103,
+      "role": "holdout",
+      "offset_seconds": 226.995,
+      "duration": 9.54,
+      "anchor_coverage": 0.8857,
+      "text": "the only thing more astonishing than the length of time a man's love\nwill subsist on nothing is the celerity with which it is surfeited the\nmoment it has any encouragement to feed on."
+    },
+    {
+      "id": "103-0022",
+      "track": 103,
+      "role": "holdout",
+      "offset_seconds": 246.735,
+      "duration": 6.27,
+      "anchor_coverage": 1.0,
+      "text": "a man is so apt to mistake his love of experiment for love of a woman\nthat half the time he doesn't know which is which."
+    },
+    {
+      "id": "103-0025",
+      "track": 103,
+      "role": "holdout",
+      "offset_seconds": 277.155,
+      "duration": 10.5,
+      "anchor_coverage": 0.9,
+      "text": "a spinster under a\ncloak of cynicism, a wife under a mantle of tact, and a widow under a\ncloud of mystery--and then women wonder why they are \"misunderstood.\""
+    },
+    {
+      "id": "103-0031",
+      "track": 103,
+      "role": "holdout",
+      "offset_seconds": 334.155,
+      "duration": 10.53,
+      "anchor_coverage": 1.0,
+      "text": "don't doubt a man when he says, \"i never loved like this before.\" each\ntime a man falls in love with so much more ease and facility that he\ndoesn't recognize it as the same old emotion at all."
+    },
+    {
+      "id": "109-0006",
+      "track": 109,
+      "role": "holdout",
+      "offset_seconds": 91.095,
+      "duration": 12.69,
+      "anchor_coverage": 0.9231,
+      "text": "no matter how unhappy a man may have been with his first wife nothing on\nearth will make him flatter her successor by acknowledging that she was\nnot a combination of circe, st. cecilia and the venus di milo."
+    },
+    {
+      "id": "109-0012",
+      "track": 109,
+      "role": "holdout",
+      "offset_seconds": 146.025,
+      "duration": 14.1,
+      "anchor_coverage": 0.925,
+      "text": "some widowers are bereaved--others, relieved.\n\na man may forget all about how to make love during ten years of\nmatrimony, but it's wonderful how quickly he can brush up on the fine\npoints again after he becomes a widower.\n\n["
+    },
+    {
+      "id": "109-0017",
+      "track": 109,
+      "role": "holdout",
+      "offset_seconds": 210.825,
+      "duration": 9.54,
+      "anchor_coverage": 0.9706,
+      "text": "don't fancy your husband has ceased to love you merely because he no\nlonger seems to notice your presence around the house; wait until he\ngets so that he doesn't even notice your absence."
+    },
+    {
+      "id": "109-0022",
+      "track": 109,
+      "role": "holdout",
+      "offset_seconds": 265.605,
+      "duration": 14.34,
+      "anchor_coverage": 0.881,
+      "text": "every bride fancies that she married the original \"cave-man\" until she\ntries to persuade him to go out and argue with the furniture-movers.\n\nwhat a man calls his conscience in a love affair is merely a pain in his\nvanity,"
+    },
+    {
+      "id": "109-0026",
+      "track": 109,
+      "role": "holdout",
+      "offset_seconds": 314.205,
+      "duration": 7.71,
+      "anchor_coverage": 0.9,
+      "text": "brains and beauty are an impossible combination in a woman--not\nnecessarily impossible to find, but impossible to live with."
+    },
+    {
+      "id": "109-0030",
+      "track": 109,
+      "role": "holdout",
+      "offset_seconds": 361.74,
+      "duration": 4.485,
+      "anchor_coverage": 1.0,
+      "text": "about the same thrilling effect as offering him a\nsandwich, immediately after dinner."
+    }
+  ]
+}

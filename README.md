@@ -1,0 +1,85 @@
+# Cori
+
+Cori is a private research project for British English speech at audiobook quality.
+It uses Cori Samuel’s LibriVox recordings to study how much a single
+Blofeld-inspired synthesizer part can say through MIDI.
+
+**Start on the GPU host with [issue #2](https://github.com/Weichwolf/cori/issues/2)
+and [the handoff](docs/handoff.md).** The Python CPU reference works today.
+GPU training, exact bank reconstruction and audiobook-level listening acceptance
+are open. No recordings or playable bank are distributed here.
+
+## Signal path
+
+1. **Text → MIDI** predicts pronunciation, timing, pitch and dynamics from bounded
+   text context. It selects reusable sample regions and writes notes, pitch bend
+   and controls to a Standard MIDI File or an incremental MIDI stream.
+2. **MIDI → speech** reads the performance with one shared sample bank and patch.
+   The Python reference implements interpolation, looped vowels, articulation,
+   a shared pitch wheel and filter controls. At 44.1 kHz and 120 BPM, 22,050 PPQ
+   maps one tick to one audio frame.
+3. **Training** will alternate between text-model updates, discrete sample search
+   and synthesizer parameter optimization. The reference renderer remains the
+   final check after quantization. A neural decoder in playback would defeat the
+   hardware objective.
+
+## Quick test
+
+Use Python 3.13, NumPy and SciPy. Run from the repository root.
+
+```sh
+python3 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r requirements.txt
+export OPENBLAS_NUM_THREADS=1
+python -m unittest discover -s sounds/speech
+python tools/check_reference.py
+```
+
+The tests and metadata check work without downloads of speech assets.
+The files in [reference/](reference/) contain the phaseprotect region map,
+compiler parameters, SHA-256 checksums and historical metrics. They cannot play
+audio by themselves. For a local bank including its dictionaries and PCM, run
+
+```sh
+bank=local/cori-speech/phaseprotect
+python tools/check_reference.py --bank "$bank"
+python sounds/speech/speech.py --bank "$bank" --midi local/line.mid \
+    --wav local/line.wav "The sea was quiet."
+python sounds/speech/speech.py --bank "$bank" --from-midi local/line.mid --wav local/replay.wav
+cmp local/line.wav local/replay.wav
+printf 'The sea was quiet.\n' | python sounds/speech/speech.py --bank "$bank" --stream
+```
+
+The stream emits JSON lines carrying MIDI bytes and absolute frame offsets.
+Use espeak-ng for missing live pronunciations and MFA UK G2P for offline
+unknown words. Playback does not need either pronunciation tool.
+
+## Research status
+
+The protected phase search reduced median pitch jumps on 133 matched
+evaluation joins from 20.47 to 18.44 cents. Cori measured 9.68 cents.
+The original heldwide65 bank still has slightly better whole-word results.
+Neither version passes the listening requirement.
+
+| Twelve frozen Frankenstein excerpts | heldwide65 | phaseprotect | V1 target |
+| --- | ---: | ---: | ---: |
+| Median gain-adjusted word log-mel distance | 6.05 dB | 6.07 dB | ≤ 6.5 dB |
+| Median voiced F0 error | 97.56 cents | 98.95 cents | ≤ 180 cents |
+| Median absolute word duration error | 30 ms | 30 ms | ≤ 40 ms |
+| Comparable voiced frames | 85.18% | 85.35% | report |
+| New gaps over 35 ms | 1 | 1 | report |
+| Storage including headers, alignment and metadata | 29,994,891 B | 29,994,936 B | < 30,000,000 B |
+
+Keep all source audio, derived PCM, device assets and listening comparisons local.
+The [research notes](docs/experiments.md) retain earlier findings and failed
+approaches. Use the [issues](https://github.com/Weichwolf/cori/issues) for active work.
+
+## Provenance
+
+Python tooling is GPL-3.0-only. See [LICENSE](LICENSE). The port originates
+from the working tree of Weichwolf/blofeld-src at 32edfdef and subsequent
+unpublished speech research. The MIDI writer uses the original project’s
+SMF and VLQ helpers. Device profile installation and old recognition-based
+qualification are outside this Python reference. Third-party tools, downloaded
+models, books and recordings retain their own terms.
