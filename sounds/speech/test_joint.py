@@ -93,3 +93,34 @@ class JointTests(unittest.TestCase):
                         {("sample", 3): 1}, {"lə": -310, "p": 100, "r": -50})
         self.assertEqual(result, [100, 73, 100, 111, 100, 95])
         self.assertEqual(spans, [100]*6)
+
+
+class InventoryRefinementTests(unittest.TestCase):
+    def test_one_word_lookahead(self):
+        from comma_fit import learn
+        from reading_pause import predict
+
+        rows = [(1, ",", ["she", "left"], word, False, gap)
+                for word, gap in [("slowly", 90), ("softly", 370)] for _ in range(60)]
+        model = learn(rows)
+        for words in (["she", "left"], []):
+            self.assertEqual(predict(model, ",", words, None, 155), 155)
+        self.assertLess(predict(model, ",", ["she", "left"], "slowly", 0),
+                        predict(model, ",", ["she", "left"], "softly", 0))
+        self.assertEqual(predict(model, ".", ["she"], "softly", 260), 260)
+
+    def test_periodic_shift(self):
+        from pulse_bank import normalize
+
+        for rate in (RATE, RATE//2):
+            x = np.arange(rate//4)
+            pcm = np.rint(9000*np.sin(2*np.pi*182*x/rate)).astype("<i2")
+            pcm[-1] = 1
+            unit = dict(storage_rate=rate)
+            result = normalize(pcm, unit, 1., 214)
+            self.assertEqual(result.shape, pcm.shape)
+            np.testing.assert_array_equal(result[[1,-1]], pcm[[1,-1]])
+            y = result[rate//20:-rate//20]
+            peak = np.argmax(abs(np.fft.rfft(y, n=rate)))
+            self.assertLessEqual(abs(peak-214), 1)
+            self.assertIs(normalize(pcm, dict(unit, loop=True), 1., 214), pcm)

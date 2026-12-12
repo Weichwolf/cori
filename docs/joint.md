@@ -145,3 +145,52 @@ vowels have less obvious looping while “incantations” still sounds rough.
 The filter alone was barely distinguishable. Keep dynamics as a control
 and cadence as an experimental comparison. No convincing general
 listening win or passing bank yet.
+
+## Pulse and punctuation ablations
+
+Run each from cadence before the same twelve-passage protocol.
+
+```sh
+python "$src/pulse_bank.py" "$w/cadence" "$w/pulse"
+cp -r "$w/cadence" "$w/commas"
+python "$src/comma_fit.py" "$corpus" "$w/cadence" "$w/commas.json"
+cp "$w/commas.json" "$w/commas/phrase-model.json"
+cp -r "$w/cadence" "$w/verbs"
+python - "$w/verbs/phrase-model.json" <<'PY'
+import json, pathlib, sys
+path = pathlib.Path(sys.argv[1])
+model = json.loads(path.read_bytes())
+model["verb_forms"] = True
+path.write_text(json.dumps(model, ensure_ascii=False, separators=(",", ":")))
+PY
+```
+
+Pulse moves stable voiced regions 65% toward 214 Hz by interpolating
+adjacent cycles in integrated phase. Keep the original edges, looped
+notes, placement metadata and breaths. MIDI feedback measures the
+changed waveform. The resulting bank changed 2,043 recordings.
+The apparent 30 ms duration median coincided with pitch coverage
+falling from 80.02% to 70.95%. Mel rose to 7.38 dB, pitch was 136.39
+cents, and weak joins rose to 73/337. The wheel curvature p95 rose
+from 59.68 to 59.91. “Liberty” and “fate” remained choppy. Reject.
+
+Commas fits 12,784 aligned inventory gaps with one word of lookahead.
+Use five folds by chapter and measure on Frankenstein inventory only.
+Adding other books and regularized lexical offsets lowered mean absolute
+error from 134.66 to 133.23 ms. Asymmetric weighting at 0.4 cut the
+count of errors above +150 ms from 1,058 to 822 while increasing the
+count below -150 ms from 699 to 1,025. Keep symmetric weights for
+the replay. Results were 7.32 dB, 137.01 cents, 40 ms, 48/340 weak
+joins and 66 flags. One more new gap exceeded 35 ms. In 06-0059 the
+gap before “in” fell from 300 to 270 ms against no reference gap.
+In 06-0052 the breath before “or” disappeared. Reject.
+
+Verbs re-enables the existing auxiliary rule. Only 06-0052 changed.
+In “did not read” the previously short /ɛ/ became /iː/ with a held
+vowel between the /t ɹ iː/ and /iː d/ units. The ending against /d s/
+still sounds indistinct. The aligned word error fell from 12.234 to
+7.034 dB and the duration deficit from 220 to 110 ms. Pitch error
+increased from 260 to 287 cents. Global medians matched cadence with
+51/342 weak joins and 70 flags. Retain the pronunciation correction
+as a regression case. All three trials passed MIDI replay and wire
+checks. None qualifies as a general replacement.

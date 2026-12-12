@@ -38,14 +38,14 @@ def examples(text,aligned,model):
             yield mark,seq,words[i],bool(PARAGRAPH.match(parts[j+2])),gap
 
 
-def observations(corpus,model):
+def observations(corpus,model,*,all_books=False):
     from build_bank import read_tier
 
     clips = json.loads((corpus/"clips.json").read_bytes())
     if not clips or any(c["role"]!="inventory" or c["track"] in RESERVED for c in clips):
         raise ValueError("Expected inventory chapters only")
     for row in clips:
-        if row["track"]>30:
+        if not all_books and row["track"]>30:
             continue
         path = corpus/"textgrids"/(row["id"]+".TextGrid")
         aligned = [(a,b,w) for a,b,w in read_tier(path,"words") if WORD.fullmatch(w)]
@@ -95,7 +95,14 @@ def predict(model,mark,words,after,default):
     if not weights or not words or (mark=="," and not after):
         return default
     value = sum(w*x for w,x in zip(weights,features(mark,words,after),strict=True))
+    if mark=="," and "comma_terms" in model:
+        value += sum(model["comma_terms"].get(key,0) for key in terms(words,after))
     return max(60,min(1600,round(value)))
+
+
+def terms(words,after):
+    return ("a"+words[0],"b"+words[-1],"c"+after,
+            "s"+words[0] if len(words)==1 else "multi")
 
 
 def validate(rows):
