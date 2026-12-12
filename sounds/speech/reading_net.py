@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Single-reader duration, pitch, energy and mel prediction from complete clauses."""
+
+import argparse
+from pathlib import Path
+import time
+
+import numpy as np
+import torch
+from torch import nn
+import torch.nn.functional as F
+
+from clause_batches import load
+from control_clause import WIDTH
+from control_net import VALID
+
+
+class Residual(nn.Module):
+    def __init__(self, width, dilation):
+        super().__init__()
+        self.norm = nn.LayerNorm(width)
+        self.temporal = nn.Conv1d(width, width, 5, padding=2*dilation, dilation=dilation)
+        self.mix = nn.Sequential(nn.SiLU(), nn.Linear(width, width), nn.Dropout(.08))
+
+    def forward(self, x, mask):
+        z = self.norm(x)*mask
+        return (x+self.mix(self.temporal(z.transpose(1, 2)).transpose(1, 2)))*mask
+
+
+class Reading(nn.Module):
+    def __init__(self, size, width=192, attention=True, pitch_bins=False):
+        super().__init__()
+        self.embed = nn.Embedding(size, 32)
+        self.encode = nn.Sequential(nn.Linear(165+WIDTH, width), nn.SiLU(),
+                                    nn.Linear(width, width), nn.LayerNorm(width))
+        self.duration = nn.Sequential(nn.Linear(width, width), nn.SiLU(), nn.Linear(width, 1))
+        self.clock = nn.Linear(2, width)
+        self.front = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 8))
+        self.attention = nn.MultiheadAttention(width, 4, batch_first=True) if attention else None
+        self.prosody = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 3))
+        self.pitch_bins = pitch_bins
+        self.condition = nn.Linear(67 if pitch_bins else 3, width)
+        self.back = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 2, 1))
+        self.mel = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 80))
+
+    def phones(self, x):
+        phones = self.embed(x[..., :5].long()).flatten(-2)
+        h = self.encode(torch.cat((phones, x[..., 5:10+WIDTH]), -1))
+        return h, self.duration(h).squeeze(-1)
+
+    def forward(self, x, valid, teacher=None):
+        h, duration = self.phones(x)
+        mask = valid.unsqueeze(-1)
+        h = (h+self.clock(x[..., -2:]))*mask
+        for block in self.front:
+            h = block(h, mask)
+        if self.attention:
+            h = h+self.attention(h, h, h, key_padding_mask=~valid, need_weights=False)[0]
+        pitch, voice, energy = self.prosody(h).float().unbind(-1)
+        prob = voice.sigmoid()
+        control = torch.stack((pitch*prob, prob, energy), -1)
+        if teacher is not None:
+            # Drop all target prosody for half the clauses. Inference always predicts it.
+            use = torch.rand(len(h), 1, 1, device=h.device) < .5
+            control = torch.where(use, teacher, control)
+        if self.pitch_bins:
+            centres = torch.linspace(-3.6, 3.6, 64, device=h.device)
+            prob = control[..., 1:2]
+            position = control[..., :1]/prob.clamp_min(.05)
+            bands = torch.exp(-.5*((position-centres)/.14).square())
+            control = torch.cat([control, 4*prob*bands], -1)
+        h = (h+self.condition(control))*mask
+        for block in self.back:
+            h = block(h, mask)
+        return self.mel(h).float()*2-6, duration.float(), pitch, voice, energy
+
+
+def loss(net, inputs, targets, ids, contour=False):
+    valid = ids >= 0
+    rows = inputs[ids].float().masked_fill(~valid[..., None], 0)
+    target = targets[ids].float()
+    f0 = rows[..., -1]
+    voiced = (f0 > 0).float()
+    tone = (f0.clamp_min(1)/194).log()*5*voiced
+    power = (target.logsumexp(-1)-1)/2
+    teacher = torch.stack((tone, voiced, power), -1) if net.training else None
+    with torch.autocast("cuda", dtype=torch.bfloat16):
+        mel, dur, pitch, voice, energy = net(rows[..., :-1], valid, teacher)
+    def mean(cost, weight=valid):
+        return (cost*weight).sum()/weight.sum().clamp_min(1)
+    clock = rows[..., -3]
+    # Every phone gets one vote for duration regardless of its alignment length.
+    timing = mean(F.smooth_l1_loss(dur, clock, reduction="none"), (-clock).exp()*valid)
+    pitch_loss = mean((pitch-tone).abs(), voiced*valid)
+    if contour:
+        # Match total predicted time and voiced pitch spread within each intact clause.
+        ratio = ((dur-clock).clamp(-3, 2).exp()*valid).sum(1)/valid.sum(1)
+        timing = timing+.25*(ratio-1).abs().mean()
+        def spread(z):
+            count = voiced.sum(1).clamp_min(1)
+            centre = (z*voiced).sum(1)/count
+            return ((((z-centre[:, None]).square()*voiced).sum(1)/count)+1e-4).sqrt()
+        pitch_loss = pitch_loss+.45*(spread(pitch)-spread(tone)).abs().mean()
+    delta = mel-target
+    detail = mean(delta.diff(dim=1).abs().mean(2), valid[:, 1:])
+    return torch.stack([mean(delta.abs().mean(2)), detail, timing,
+                        pitch_loss,
+                        mean(F.binary_cross_entropy_with_logits(voice, voiced, reduction="none")),
+                        mean((energy-power).abs())])
+
+
+def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=False, contour=False):
+    vocab, x, mel, train_set, val_set = data
+    torch.manual_seed(seed)
+    net = Reading(len(vocab)+1, width, attention, pitch_bins).cuda()
+    if warm:
+        initial = torch.load(warm, weights_only=True, map_location="cuda")
+        if initial["vocab"] != vocab or initial["attention"] != attention:
+            raise ValueError("Vocabulary mismatch")
+        net.load_state_dict(initial["net"])
+    opt = torch.optim.AdamW(net.parameters(), lr=.0003 if warm else .001, fused=True)
+    weights = torch.tensor([1., .35, .6, .2, .15, .25], device="cuda")
+    schedule = torch.optim.lr_scheduler.CosineAnnealingLR(opt, steps, eta_min=.00008)
+    torch.manual_seed(320)
+    rng = np.random.default_rng(320)
+    validation = [val_set.sample(4096, rng) for _ in range(12)]
+    torch.manual_seed(seed)
+    rng = np.random.default_rng(seed)
+    torch.cuda.reset_peak_memory_stats()
+    print(output.stem, sum(p.numel() for p in net.parameters()), "parameters", flush=True)
+    best = float("inf")
+    start = time.monotonic()
+    for step in range(1, steps+1):
+        opt.zero_grad(set_to_none=True)
+        costs = loss(net, x, mel, train_set.sample(4096, rng), contour)
+        (costs @ weights).backward()
+        nn.utils.clip_grad_norm_(net.parameters(), 1.)
+        opt.step()
+        schedule.step()
+        if step in (1, 50, steps) or step%250 == 0:
+            net.eval()
+            with torch.no_grad():
+                score = torch.stack([loss(net, x, mel, ids) for ids in validation]).mean(0)
+            net.train()
+            value = float(score @ weights)
+            if not np.isfinite(value):
+                raise ValueError("Invalid validation loss")
+            if value < best:
+                best = value
+                temp = output.with_suffix(".tmp")
+                torch.save(dict(kind="reading", net=net.state_dict(), vocab=vocab,
+                                width=width, attention=attention, seed=seed, step=step, pitch_bins=pitch_bins,
+                                validation=score.tolist(), contour=contour, clauses=True), temp)
+                temp.replace(output)
+            print(output.stem, step, np.round(score.tolist(), 4), round(time.monotonic()-start, 2),
+                  "s", round(torch.cuda.max_memory_allocated()/2**20), "MiB", flush=True)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("work", type=Path)
+    cli.add_argument("output", type=Path)
+    cli.add_argument("--width", type=int, default=192)
+    cli.add_argument("--steps", type=int, default=1500)
+    cli.add_argument("--seed", type=int, default=320)
+    cli.add_argument("--contour", action="store_true")
+    cli.add_argument("--pitch-bins", action="store_true")
+    cli.add_argument("--warm", type=Path)
+    cli.add_argument("--arch", choices=["both", "attention", "local"], default="both")
+    args = cli.parse_args()
+    if args.steps <= 0 or args.width < 16 or args.width%4:
+        cli.error("Provide positive steps and a width divisible by four")
+    args.output.mkdir()
+    torch.set_float32_matmul_precision("high")
+    w = args.work
+    data = load(w/"control-all", w/"clause-units.json", "cuda", VALID, w/"mel22")
+    for arch in ("attention", "local"):
+        if args.arch in (arch, "both"):
+            train(data, args.output/(arch+".pt"), args.steps, args.width,
+                  arch == "attention", args.seed, args.warm, args.pitch_bins, args.contour)

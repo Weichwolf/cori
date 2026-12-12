@@ -1,0 +1,175 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Speak British English using a locally trained Cori controller."""
+
+import argparse
+from functools import lru_cache
+from importlib.util import find_spec
+import os
+from pathlib import Path
+import re
+import shutil
+import subprocess
+import sys
+
+ROOT = Path(__file__).resolve().parent
+if __name__ == "__main__" and find_spec("torch") is None:
+    python = ROOT/".venv/bin/python"
+    if python.is_file() and Path(sys.prefix) != ROOT/".venv":
+        os.execv(python, [str(python), *sys.argv])
+    sys.exit("Install PyTorch in the project virtual environment. See docs/control-lab.md")
+sys.path.insert(0, str(ROOT/"sounds/speech"))
+from bank import SILENCE, WORD, chunks
+from control_net import Controller, ENGINES, NEURAL, context, expand
+from control_synth import render_pcm, write_pcm
+from speech import extend_uk, read_lexicon, TITLE_PERIOD
+
+import numpy as np
+import torch
+
+FALLBACK = {"e": "ɛ", "aɪ": "aj", "aʊ": "aw", "eɪ": "ej", "ɔɪ": "ɔj",
+            "əʊ": "əw", "ɔː": "ɒː", "uː": "ʉː", "u": "ʉ", "r": "ɹ", "g": "ɡ",
+            "æ": "a", "ɑːɹ": "ɑː", "aː": "ɑː", "ɜːɹ": "ɜː"}
+WORK = ROOT/"local/cori-speech"
+READERS = ("neural", "attention", "local")
+CHOICES = (*READERS, *ENGINES)
+
+
+@lru_cache(maxsize=1)
+def vocoder(device):
+    from vocoder import Vocoder
+    return Vocoder(device)
+
+
+def pronounce(text, lexicon, vocab, clauses=False):
+    text = TITLE_PERIOD.sub(r"\1", chunks(text)) if clauses else chunks(text)
+    words = set(WORD.findall(text))
+    if not words:
+        raise ValueError("Expected British English text")
+    # The alignment dictionary lists /sajd/ for the past tense of say.
+    if "said" in words:
+        lexicon["said"] = ("s", "ɛ", "d")
+    missing = sorted(words-lexicon.keys())
+    if missing:
+        extend_uk(lexicon, missing)
+    labels, onset, pauses = [SILENCE], [0], {0: 6}
+    for token in re.findall(WORD.pattern+r"|[.,;!?:]+", text):
+        if not WORD.fullmatch(token):
+            if labels[-1] != SILENCE:
+                pauses[len(labels)] = 38 if set(token) & set(".?!") else 19
+                labels.append(SILENCE)
+                onset.append(0)
+            continue
+        pronunciation = []
+        for raw in lexicon[token]:
+            label = raw if raw in vocab else FALLBACK.get(raw, raw)
+            if label not in vocab and set(label) <= vocab.keys():
+                pronunciation.extend(label)
+            else:
+                pronunciation.append(label)
+        labels.extend(pronunciation)
+        onset.extend([1]+[0]*(len(pronunciation)-1))
+    if labels[-1] != SILENCE:
+        labels.append(SILENCE)
+        onset.append(0)
+    pauses[len(labels)-1] = 15
+    unknown = set(labels)-vocab.keys()
+    if unknown:
+        raise ValueError(f"Unknown phones {sorted(unknown)}")
+    inputs = context(labels, onset, vocab)
+    if clauses:
+        from control_clause import attach
+        inputs = np.column_stack([inputs, attach(text, onset)])
+    return inputs, pauses
+
+
+@torch.inference_mode()
+def predict(text, lexicon, state):
+    vocab = state["vocab"]
+    clauses = state.get("clauses", False)
+    reading = state["kind"] == "reading"
+    if reading:
+        from reading_net import Reading
+        net = Reading(len(vocab)+1, state["width"], state["attention"], state.get("pitch_bins", False))
+    else:
+        net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
+    net.load_state_dict(state["net"])
+    net.eval()
+    features, pauses = pronounce(text, lexicon, vocab, clauses)
+    _, dur = net.phones(torch.tensor(features, dtype=torch.float32))
+    counts = (7*dur.exp()).round().long().clamp(3, 25).numpy()
+    for i, length in pauses.items():
+        counts[i] = length if not clauses or i in (0, len(counts)-1) else int((7*dur[i].exp()).round().clamp(4, 100))
+    x = torch.from_numpy(expand(features, counts))[None]
+    if reading:
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
+        mel = net.to(device)(x.to(device), valid)[0]
+        return vocoder(device)(mel).cpu()
+    return net(x)[0]
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("engine", choices=CHOICES, nargs="?")
+    parser.add_argument("text", nargs="?")
+    parser.add_argument("--list", action="store_true")
+    parser.add_argument("--controls", type=Path, help="Also save a standalone replay bundle")
+    parser.add_argument("--models", type=Path, help="Override the local model folder")
+    parser.add_argument("--dictionary", type=Path, default=WORK/"hard20/pronunciation.dict")
+    parser.add_argument("-o", "--output", type=Path, help="Save WAV without starting a player")
+    args = parser.parse_args()
+    def checkpoint(kind):
+        folder = args.models or WORK/("neural" if kind in NEURAL or kind in READERS else "lab")
+        return folder/(kind+".pt")
+    if args.list:
+        for kind in CHOICES:
+            print(kind, "ready" if checkpoint(kind).is_file() else "untrained")
+        return
+    if not args.engine or not args.text:
+        parser.error('Use cori.py ENGINE "English text" or cori.py --list')
+    if args.controls and (args.engine in NEURAL or args.engine in READERS):
+        parser.error("Direct neural engines generate audio and have no standalone controls")
+    model = checkpoint(args.engine)
+    if not model.exists():
+        parser.error(f"No local checkpoint at {model}. See docs/control-lab.md")
+    os.environ["PATH"] = str(ROOT/"local/bin")+os.pathsep+os.environ.get("PATH", "")
+    torch.set_num_threads(min(4, torch.get_num_threads()))
+    state = torch.load(model, map_location="cpu", weights_only=True)
+    if args.engine in READERS and state["kind"] not in (*NEURAL, "reading"):
+        parser.error("Expected a neural speech checkpoint")
+    if args.engine in ("local", "attention") and (state["kind"] != "reading" or
+            state["attention"] != (args.engine == "attention")):
+        parser.error("Checkpoint and context architecture disagree")
+    if args.engine not in READERS and state["kind"] != args.engine:
+        parser.error("Checkpoint and engine disagree")
+    try:
+        controls = predict(args.text, read_lexicon(args.dictionary), state)
+    except (ValueError, OSError) as e:
+        parser.error(str(e))
+    if args.controls:
+        if args.output == args.controls:
+            parser.error("Use separate WAV and control paths")
+        args.controls.parent.mkdir(parents=True, exist_ok=True)
+        with args.controls.open("wb") as file:
+            np.savez(file, kind=args.engine, controls=controls.numpy(),
+                     tables=state["tables"].numpy() if state["tables"] is not None else [])
+    dest = args.output or WORK/(args.engine+".wav")
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    torch.set_num_threads(1)
+    if state["kind"] == "reading":
+        from vocoder import RATE
+        write_pcm(controls[0].numpy(), dest, RATE)
+    elif state["kind"] in NEURAL:
+        write_pcm(controls[0].numpy(), dest)
+    else:
+        render_pcm(args.engine, controls, state["tables"], dest)
+    print(dest, flush=True)
+    if not args.output:
+        player = shutil.which("paplay") or shutil.which("aplay")
+        if not player or subprocess.run([player, str(dest)]).returncode:
+            print("Playback unavailable. The WAV is saved above.", file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

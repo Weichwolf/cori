@@ -1,8 +1,21 @@
 # Cori
 
 Cori is a private research project for British English speech at audiobook quality.
-It uses Cori Samuel’s LibriVox recordings to study how much a single
-Blofeld-inspired synthesizer part can say through MIDI.
+The aim is to make new readings nearly indistinguishable from Cori Samuel’s
+LibriVox recordings. The current priority is fully neural single-speaker TTS.
+The text model learns Cori's reading from the four books. A frozen neural vocoder
+converts its predicted spectrogram into a waveform.
+
+See the [neural lab, setup and experiment matrix](docs/control-lab.md).
+With a selected local model and UK dictionary, run
+
+```sh
+python cori.py --list
+python cori.py neural "The sea was quiet."
+python cori.py neural "Did it open on your phone?" -o local/phone.wav
+```
+
+## Earlier research
 
 See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),
 [CUDA comparison](docs/gpu-synth.md), [text decoder](docs/decoder.md),
@@ -18,7 +31,7 @@ The Python reference runs on CPU.
 The GPU training tools use PyTorch and Triton. Audiobook listening
 qualification remains open. Recordings and playable banks stay local.
 
-## Signal path
+## Historical MIDI baseline
 
 1. **Text → MIDI** predicts pronunciation, timing, pitch and dynamics from bounded
    text context. It selects reusable sample regions and writes notes, pitch bend
@@ -32,7 +45,7 @@ qualification remains open. Recordings and playable banks stay local.
    final check after quantization. A neural decoder in playback would defeat the
    hardware objective.
 
-## Quick test
+## Historical baseline quick test
 
 Use Python 3.13, NumPy and SciPy. Run from the repository root.
 
@@ -64,7 +77,7 @@ The stream emits JSON lines carrying MIDI bytes and absolute frame offsets.
 Use espeak-ng for missing live pronunciations and MFA UK G2P for offline
 unknown words. Playback does not need either pronunciation tool.
 
-## Research status
+## Historical benchmark
 
 The protected phase search reduced median pitch jumps on 133 matched
 evaluation joins from 20.47 to 18.44 cents. Cori measured 9.68 cents.

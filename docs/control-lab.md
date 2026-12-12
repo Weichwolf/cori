@@ -1,0 +1,166 @@
+# Cori neural speech lab
+
+The immediate goal is natural British English narration in one voice.
+[Issue 6](https://github.com/Weichwolf/cori/issues/6) tracks direct neural TTS.
+Hardware, MIDI and further work on deterministic sources are deferred.
+The previous [comma experiment](comma-context.md) belongs to the historical system.
+
+## Rebuild
+
+Use the [private corpus setup](handoff.md), Python 3.13, NumPy, SciPy,
+PyTorch 2.11 with CUDA and praat-parselmouth 0.4.7. Provide the UK pronunciation
+dictionary at local/cori-speech/hard20/pronunciation.dict or pass --dictionary
+to the CLI. The historical sample bank is unnecessary. Install espeak-ng on
+PATH for unfamiliar words. Keep model files and audio in ignored local/.
+Each training command creates a fresh output directory. Use a new name for reruns.
+
+The acoustic network learns only from Cori. The frozen
+[SpeechBrain LJSpeech HiFi-GAN](https://huggingface.co/speechbrain/tts-hifigan-ljspeech)
+is an external Apache-2.0 neural vocoder trained on another reader.
+Its hash is checked before loading tensors. The 22,050 Hz input uses
+80 Slaney mel bands, FFT length 1024, hop 256 and natural log amplitude.
+A six-second inventory reconstruction of 01-0000 preserved the pitch,
+breath and timbre well by ear. This tests only the vocoder.
+
+```sh
+w=local/cori-speech
+s=sounds/speech
+mkdir -p "$w/hifigan"
+curl -fL https://huggingface.co/speechbrain/tts-hifigan-ljspeech/resolve/17fbdc3aae35b81e1554111fa54eab5f2b70cedb/generator.ckpt -o "$w/hifigan/generator.ckpt"
+python "$s/control_data.py" "$w/four-books" "$w/control-all"
+python "$s/control_clause.py" "$w/four-books" "$w/control-all" "$w/clause-units.json"
+python "$s/reading_data.py" "$w/four-books" "$w/clause-units.json" "$w/mel22"
+for seed in 320 321; do
+  python "$s/reading_net.py" "$w" "$w/readnet-$seed" --seed "$seed" --steps 1500
+done
+python "$s/reading_net.py" "$w" "$w/binned" --steps 3500 --arch attention --pitch-bins
+python "$s/reading_net.py" "$w" "$w/contour" --seed 321 --steps 3000 --arch attention --pitch-bins --contour --warm "$w/binned/attention.pt"
+mkdir -p "$w/neural"
+cp "$w/contour/attention.pt" "$w/neural/neural.pt"
+```
+
+Exclude all chapters in corpus_split.EXCLUDED, including development chapter
+six. The four books supplied 6,488 inventory clips. One failed preparation.
+Keep usable portions of clips with unknown phones. Require lexical agreement
+with aligned words and reject units containing an unlabelled phone or lacking
+terminal punctuation. The first unit of a clipped excerpt may lack its left
+context. Splitting relies on punctuation and may mishandle abbreviations.
+The 21,723 retained units from 6,035 clips include 400 questions. Tracks 5,
+110, 211 and 326 supply 687 validation units. The other 21,036 are available
+for fitting. Buckets round to 32 frames. Loss excludes padding. Validation
+uses 12 fixed sampled batches, with reference durations and predicted prosody.
+Run independent text-only checks before promoting a model.
+
+## Neural architecture and experiments
+
+Each word receives lexical flags for its neighbours, clause position,
+boundary marks and contrast cues. Each phone sees two phones on either side
+and word onsets. A duration head predicts log duration. An expanded frame
+sequence passes through residual convolutions and optional self-attention.
+Auxiliary heads estimate log pitch, voicing and energy. Each training clause has
+a 50 percent chance of using target prosody. Inference
+always predicts these values. A second convolution stack emits mel spectra.
+This borrows the separation of variance predictors from
+[FastSpeech 2](https://arxiv.org/abs/2006.04558). The implementation is a
+small custom model. The [HiFi-GAN](https://arxiv.org/abs/2010.05646) decoder
+produces speech without recorded units, MIDI or an analytic oscillator.
+
+The validation loss combines log-mel L1, temporal difference L1, duration
+Huber, voiced pitch L1, voicing cross entropy and energy L1 with weights
+1, 0.35, 0.6, 0.2, 0.15 and 0.25. The contour experiment adds penalties for
+total duration and within-clause pitch spread during training. A warm start
+loads model weights and begins a new optimizer schedule. It is not an exact
+optimizer resume. Seeds are recorded, GPU results can vary.
+
+| Trial | Trainable parameters | Steps | Validation log-mel L1 | Decision |
+| --- | ---: | ---: | ---: | --- |
+| Local context | 2,138,132 | 1,500 | 0.7233 / 0.7252 | Retain as ablation |
+| With attention | 2,286,356 | 1,500 | 0.7172 / 0.7225 | Small advantage on two seeds |
+| Attention and 64 soft pitch bins | 2,298,644 | 3,500 | 0.6878 | Evaluate longer training separately from the change in conditioning |
+| Contour warm start | 2,298,644 | 2,750 selected of 3,000 more | 0.6772 | Selected for neural CLI |
+
+These are natural-log training diagnostics. They cannot be compared to the
+5 dB word-aligned development target. The pitch-bin experiment also used
+more steps. The first two 1,500-step runs took about 22–24 seconds each
+on an RTX 3060, excluding data preparation. Training peak allocated memory
+was about 1.6 GiB. The external vocoder adds about 14 million frozen parameters.
+
+## Evaluation
+
+```sh
+python cori.py --list
+python cori.py attention "Did it open on your phone?" --models "$w/binned" -o local/phone.wav
+python tools/modern_readings.py "$w/new-binned" attention --models "$w/binned"
+python tools/reading_trials.py "$w/binned/attention.pt" "$w/test-binned"
+python tools/reading_trials.py "$w/contour/attention.pt" "$w/test-contour"
+python -m unittest discover -s sounds/speech
+python tools/check_reference.py
+```
+
+The modern suite checks ten full texts against normalized inventory transcripts.
+It is a development set with no target recordings. The chapter-six trial
+requires the 32 historical development transcripts and originals under
+hard20-wide, or an equivalent directory via --texts. It renders all texts
+before reading any evaluation audio. No test timing enters synthesis.
+Pitch range is P90 minus P10 of voiced frames in cents, summarized across passages.
+Duration ratios compare whole clips, including pauses. The independent books
+and regression excerpts remain sealed in these experiments.
+
+| Median across 32 | F0 Hz | P90–P10 cents | Duration ratio |
+| --- | ---: | ---: | ---: |
+| Cori | 215.0 | 743 | 1.000 |
+| Attention at 1,500 | 207.3 | 470 | 0.894 |
+| Pitch bins at 3,500 | 212.2 | 502 | 0.928 |
+| Contour warm start | 216.0 | 572 | 0.985 |
+
+The contour run used 51 more seconds and 1,575 MiB peak. The extra steps
+and changed loss are confounded. The phone question still lacks lift and
+there is an exaggerated pause between sentences. The reading of 0080
+still misses the breath. Phrasing improved in 0046. Playback of the new
+video-call sentence matched the saved trial WAV byte for byte on this host.
+A pronunciation correction maps “said” to /sɛd/ after hearing “sighed” in
+0064. The old alignment dictionary contains /sajd/ and remains unchanged.
+For unseen phones the CLI maps UK fallback IPA to supported units.
+
+The binned voice says “And when very young” more smoothly than the small
+waveform decoders. It still sounds breathy. In 0055 “pleasure” and “childhood”
+lose emphasis. In 0080 the narrator takes a breath after “eyes” and the
+generated voice runs through. On new texts, the phone question needs a clearer
+intonation change. “Not the whole meeting” lacks contrast. No listening
+qualification yet. The CLI is batch inference. Streaming, full alignment
+metrics, blind listening and fresh prose outside development remain open.
+
+## Earlier screening runs
+
+The first 0.96-second pilot used four deterministic instruments with separate
+controllers and one neural waveform decoder. The waveform pilot is retained
+as a comparison only. Overlapping 16-sample neural blocks and temporal
+convolutions were subsequently trained on the complete clauses. A pitch clock
+conditions these neural generators. They learn the output samples directly.
+
+```sh
+python "$s/control_net.py" "$w/control-all" "$w/screen" --clauses "$w/clause-units.json" --steps 750 --kinds frames conv frames-wide conv-wide
+for seed in 320 321; do
+  python "$s/control_net.py" "$w/control-all" "$w/neural-$seed" --clauses "$w/clause-units.json" --steps 1000 --kinds frames conv --pitch-head --seed "$seed"
+done
+```
+
+The small decoders have about 634k parameters, the wide versions 1.25M.
+At 750 steps the narrow convolutional decoder's pitch collapsed. Its spectral
+score alone looked deceptively good. Supervised pitch gradients recovered
+the range. At 1,000 steps the convolutional model achieved multiresolution
+log-power errors of 1.2465 and 1.2422 versus 1.2753 and 1.2724 for the frame
+model. Both buzzed on the phone question. Widening nearly doubled the runtime
+with little audible benefit at 750 steps. These losses differ from acoustic
+model losses. Avoid multihour training without a reproducible validation trend
+and audible progress on fresh text.
+
+For historical source comparisons, train control_net.py without --clauses
+using --kinds pulse minimum glottal wavetable --steps 6000. Then run
+control_probe.py with the prepared data and model directory. On common
+inventory validation windows the four spectral losses were 1.2393, 1.2383,
+1.2248 and 1.4334. Free optimization of controls for 250 iterations on a
+different training-only batch reduced the glottal loss from 1.2131 to 0.3136.
+Such an inversion is diagnostic only. Wavetable pitch collapsed and the voice
+was audibly distorted. All four replayed 0046 and 0064 byte for byte on CPU
+from --controls bundles using control_synth.py without a text model.
