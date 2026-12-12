@@ -36,6 +36,9 @@ def render(engine, folder, target, lexicon, cases):
         raise ValueError("Engine mismatch")
     report = dict(engine=engine, step=state["step"], sha256=hashlib.sha256(raw).hexdigest(),
                   parameters=sum(v.numel() for v in state["net"].values()), cases={})
+    if "pitch_sources" in state:
+        report["pitch_parameters"] = sum(v.numel() for source in state["pitch_sources"]
+                                         for v in source["weights"].values())
     target.mkdir(parents=True)
     for key, text in cases:
         output = predict(text, lexicon, state)

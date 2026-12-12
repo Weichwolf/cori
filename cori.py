@@ -108,6 +108,9 @@ def load_network(state):
     else:
         net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
     net.load_state_dict(state["net"])
+    if reading and "pitch_sources" in state:
+        from reading_melody import attach
+        attach(net, state)
     if reading and "air" in state:
         from reading_air import Air
         net.air = Air()

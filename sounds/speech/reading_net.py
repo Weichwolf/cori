@@ -72,21 +72,16 @@ class PhoneTiming(nn.Module):
         return h, self.duration(h).squeeze(-1)
 
 
-class Reading(PhoneTiming):
-    def __init__(self, size, width=192, attention=True, pitch_bins=False, stress=False, phrase=False):
+class Melody(PhoneTiming):
+    def __init__(self, size, width, attention, stress, phrase):
         super().__init__(size, width, stress)
         self.clock = nn.Linear(2, width)
         self.front = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 8))
         self.attention = nn.MultiheadAttention(width, 4, batch_first=True) if attention else None
         self.prosody = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 3))
-        self.pitch_bins = pitch_bins
-        self.condition = nn.Linear(67 if pitch_bins else 3, width)
-        self.back = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 2, 1))
-        self.mel = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 80))
-
         self.phrase = PhraseContext(width) if phrase else None
 
-    def forward(self, x, valid, teacher=None):
+    def analyze(self, x, valid):
         h, duration = self.phones(x)
         mask = valid.unsqueeze(-1)
         h = (h+self.clock(x[..., -2:]))*mask
@@ -96,7 +91,30 @@ class Reading(PhoneTiming):
             h = h+self.attention(h, h, h, key_padding_mask=~valid, need_weights=False)[0]
         if self.phrase is not None:
             h = h+self.phrase(h, mask)
-        pitch, voice, energy = self.prosody(h).float().unbind(-1)
+        return h, duration, self.prosody(h).float().unbind(-1)
+
+
+class Reading(Melody):
+    def __init__(self, size, width=192, attention=True, pitch_bins=False, stress=False, phrase=False):
+        # Preserve the initialization order of earlier acoustic runs.
+        super().__init__(size, width, attention, stress, False)
+        self.pitch_bins = pitch_bins
+        self.condition = nn.Linear(67 if pitch_bins else 3, width)
+        self.back = nn.ModuleList(Residual(width, d) for d in (1, 2, 4, 2, 1))
+        self.mel = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 80))
+
+        self.phrase = PhraseContext(width) if phrase else None
+
+    def forward(self, x, valid, teacher=None):
+        mask = valid.unsqueeze(-1)
+        h, duration, (pitch, voice, energy) = self.analyze(x, valid)
+        if hasattr(self, "pitch_sources"):
+            contours = [source.analyze(x, valid)[2][0] for source in self.pitch_sources]
+            pitch = torch.stack(contours).mean(0)
+            if self.pitch_gain != 1:
+                weights = voice.sigmoid()*valid
+                center = (pitch*weights).sum(1, keepdim=True)/weights.sum(1, keepdim=True).clamp_min(1)
+                pitch = center+self.pitch_gain*(pitch-center)
         prob = voice.sigmoid()
         control = torch.stack((pitch*prob, prob, energy), -1)
         if teacher is not None:
@@ -173,6 +191,8 @@ def train(data, output, steps, width, attention, seed, warm=None, pitch_bins=Fal
         initial = torch.load(warm, weights_only=True, map_location="cuda")
         if initial["vocab"] != vocab or initial["attention"] != attention:
             raise ValueError("Vocabulary mismatch")
+        if "pitch_sources" in initial:
+            raise ValueError("Use tools/adapt_melody.py for external pitch sources")
         if stress and not initial.get("stress"):
             if "timing" in initial:
                 raise ValueError("Rebuild the external timing predictor with matching stress inputs")

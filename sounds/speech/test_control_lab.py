@@ -108,6 +108,37 @@ class Synthesis(unittest.TestCase):
         self.assertEqual(features[3, 2], 1)
         self.assertEqual(predict_breaks("No. Only two.", []), {})
 
+    def test_independent_melody(self):
+        import torch
+        from reading_net import Reading, WIDTH
+        from reading_melody import attach, combine
+
+        def state(net):
+            return dict(kind="reading", vocab={"#":1}, net=net.state_dict(), width=32,
+                        attention=True, phrase=net.phrase is not None)
+
+        with torch.random.fork_rng(devices=[]):
+            torch.manual_seed(39)
+            base = Reading(2, 32, pitch_bins=True).eval()
+            sources = [Reading(2, 32, phrase=True).eval() for _ in range(2)]
+            x = torch.zeros(2, 23, 12+WIDTH)
+            valid = torch.ones(2, 23, dtype=torch.bool)
+            valid[1, 16:] = False
+            prior = base(x, valid)
+            combined = combine(state(base), [state(m) for m in sources])
+            attach(base, combined)
+            result = base.eval()(x, valid)
+            expected = torch.stack([m(x, valid)[2] for m in sources]).mean(0)
+            torch.testing.assert_close(result[2], expected)
+            for index in (1, 3, 4):
+                torch.testing.assert_close(prior[index], result[index])
+            self.assertFalse(torch.equal(prior[0], result[0]))
+            base.pitch_gain = 1.2
+            torch.testing.assert_close(base(x, valid)[2][1, :16],
+                                       base(x[1:, :16], valid[1:, :16])[2][0])
+            with self.assertRaises(ValueError):
+                combine(state(base), [dict(state(sources[0]), vocab={})])
+
     def test_separate_phone_clock(self):
         import torch
         from reading_clock import combine
