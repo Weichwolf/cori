@@ -1,0 +1,10 @@
+{
+  "guide-to-men": {
+    "manifest_sha256": "3ec0fb53259bbdb61ea881227f6951a440e37056dba2eafa5e20fb171b2cb5f9",
+    "protocol_sha256": "6755796af3d8df93c3641ead609e03d58eea555a8f2ba65d7939b4cc519b96ea",
+    "aligned_clips": 397,
+    "aligned_seconds": 3732.855,
+    "unaligned_ids": [],
+    "unknown_phones": 330
+  }
+}

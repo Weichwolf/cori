@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Regression checks for the four frozen evaluation splits."""
 
+from hashlib import sha256
 import json
 import unittest
 
 from tools.corpus import BOOKS, NAMES, ROOT, check_split, partition_clips
+from book_cases import select_blind
 from corpus_split import TRACK_OFFSETS, source_role
 from merge_inventory import check_inventory_track
 
@@ -63,3 +65,18 @@ class FrozenSplits(unittest.TestCase):
         self.rows[0]["text"] += " extra"
         with self.assertRaisesRegex(ValueError, "frozen passage"):
             check_split("guide-to-men", self.rows, self.protocol, self.aligned)
+
+    def test_reviewed_protocol_hashes(self):
+        reports = json.loads((ROOT / "protocol/isolated-inventory.json").read_bytes())
+        for book, report in reports.items():
+            with self.subTest(book=book):
+                path = ROOT / "protocol" / f"{book}.json"
+                self.assertEqual(sha256(path.read_bytes()).hexdigest(), report["protocol_sha256"])
+                modified = json.dumps(json.loads(path.read_bytes())["blind_excerpts"]).encode()
+                with self.assertRaisesRegex(ValueError, "manifest"):
+                    select_blind(path, modified)
+
+    def test_foreign_chapter_rejected_before_alignment(self):
+        row = {"track": 201, "role": "inventory", "id": "201-0000"}
+        with self.assertRaisesRegex(ValueError, "does not belong"):
+            partition_clips("guide-to-men", [row])

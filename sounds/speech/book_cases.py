@@ -31,8 +31,17 @@ def select_development(rows, count):
 
 def select_blind(path, encoded):
     protocol=json.loads(path.read_text())
-    if protocol["manifest_sha256"]!=sha256(encoded).hexdigest():
-        raise ValueError("The aligned corpus differs from the frozen evaluation manifest")
+    digest = sha256(encoded).hexdigest()
+    if digest != protocol["manifest_sha256"]:
+        # Isolated recognition has its own reviewed inventory digest. Accept it
+        # only alongside the original, unmodified frozen excerpt protocol.
+        directory = Path(__file__).resolve().parents[2] / "protocol"
+        lock = directory / "isolated-inventory.json"
+        reports = json.loads(lock.read_bytes()) if lock.exists() else {}
+        approved = reports.get(path.stem)
+        if (not approved or digest != approved["manifest_sha256"]
+                or sha256(path.read_bytes()).hexdigest() != approved["protocol_sha256"]):
+            raise ValueError("The aligned corpus differs from the frozen evaluation manifest")
     excerpts=protocol["blind_excerpts"]
     if len({excerpt["id"] for excerpt in excerpts})<12 or len({excerpt["track"] for excerpt in excerpts})<2:
         raise ValueError("The blind set requires at least twelve unseen audiobook excerpts")

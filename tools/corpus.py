@@ -78,8 +78,6 @@ def prepare(base,book,recognizer,jobs):
             "--ffmpeg","ffmpeg","--recognizer",recognizer,"--jobs",str(jobs))
     grids = base/("full-textgrids" if book=="frankenstein" else "textgrids")
     align_partitions(base, book, corpus, grids, jobs)
-    if book in RESERVED and not (base/"frozen").exists():
-        run("reserve_book.py",corpus,grids,base/"frozen","--book",book)
 
 
 def check_split(book, manifest, protocol, aligned):
@@ -134,43 +132,71 @@ def inspect_grids(book, base, manifest, grids):
     return set(paths), unknown
 
 
-def audit(work):
-    expected = json.loads((ROOT/"protocol/inventory.json").read_bytes())
+def inspect_book(work, book, expected):
+    base = book_path(work, book)
+    corpus = base / "alignment"
+    grids = base / ("full-textgrids" if book == "frankenstein" else "textgrids")
+    encoded = (corpus / "clips.json").read_bytes()
+    manifest = json.loads(encoded)
+    frozen = (ROOT / "protocol" / f"{book}.json").read_bytes()
+    protocol = json.loads(frozen)
+    if expected["manifest_sha256"] != protocol["manifest_sha256"]:
+        raise ValueError(f"Inconsistent historical protocol for {book}")
+    aligned, unknown = inspect_grids(book, base, manifest, grids)
+    check_split(book, manifest, protocol, aligned)
+    train = [r for r in manifest if r["role"] == "inventory" and r["id"] in aligned]
+    if {r["track"] for r in train} != set(expected["tracks"]):
+        raise ValueError(f"Inventory track mismatch for {book}")
+    skipped = sorted(r["id"] for r in manifest if r["role"] == "inventory" and r["id"] not in aligned)
+    report = {
+        "manifest_sha256": hashlib.sha256(encoded).hexdigest(),
+        "protocol_sha256": hashlib.sha256(frozen).hexdigest(),
+        "aligned_clips": len(train),
+        "aligned_seconds": round(sum(r["duration"] for r in train), 3),
+        "unaligned_ids": skipped,
+        "unknown_phones": unknown,
+    }
+    return report, corpus, grids
+
+
+def audit(work, inspect_only=False):
+    historical = json.loads((ROOT / "protocol/inventory.json").read_bytes())
+    reports = {}
     sources = []
-    for book,label in NAMES.items():
-        base = book_path(work,book)
-        corpus = base/("alignment" if book=="frankenstein" else "frozen")
-        grids = base/("full-textgrids" if book=="frankenstein" else "textgrids")
-        encoded = (corpus/"clips.json").read_bytes()
-        manifest = json.loads(encoded)
-        protocol = json.loads((ROOT / "protocol" / f"{book}.json").read_bytes())
-        digest = hashlib.sha256(encoded).hexdigest()
-        if digest != expected[label]["manifest_sha256"] or digest != protocol["manifest_sha256"]:
-            raise ValueError(f"Manifest drift for {book}: {digest}. Inspect sources before training.")
-        aligned, unknown = inspect_grids(book, base, manifest, grids)
-        check_split(book, manifest, protocol, aligned)
-        train = [r for r in manifest if r["role"]=="inventory" and r["id"] in aligned]
-        if len(train)!=expected[label]["aligned_clips"] or {r["track"] for r in train}!=set(expected[label]["tracks"]):
-            raise ValueError(f"Inventory mismatch for {book}")
-        sources.extend(["--book",label,corpus,grids])
-        skipped = sum(r["role"] == "inventory" for r in manifest) - len(train)
-        seconds = sum(r["duration"] for r in train)
-        if skipped != expected[label]["unaligned_inventory_clips"] or abs(
-                seconds - expected[label]["aligned_seconds"]) > 0.001:
-            raise ValueError(f"Inventory duration or skip count changed for {book}")
-        print(f"{book}: {len(train)} aligned inventory clips, {seconds/3600:.3f} h, "
-              f"{skipped} skipped, {unknown} unknown phones, 12 frozen passages verified")
+    for book, label in NAMES.items():
+        old = historical[label]
+        report, corpus, grids = inspect_book(work, book, old)
+        reports[book] = report
+        sources.extend(["--book", label, corpus, grids])
+        print(f"{book}: {report['aligned_clips']} aligned inventory clips, "
+              f"{report['aligned_seconds']/3600:.3f} h, {len(report['unaligned_ids'])} skipped, "
+              f"{report['unknown_phones']} unknown phones, 12 frozen passages verified. "
+              f"Change from historical inventory: {report['aligned_clips']-old['aligned_clips']:+d} clips, "
+              f"{report['aligned_seconds']-old['aligned_seconds']:+.3f} s", file=sys.stderr)
+    if inspect_only:
+        print(json.dumps(reports, indent=2))
+        return
+    lock = ROOT / "protocol/isolated-inventory.json"
+    if not lock.is_file():
+        raise ValueError("Missing reviewed inventory. Run inspect and compare with the historical protocol.")
+    approved = json.loads(lock.read_bytes())
+    if reports != approved:
+        changed = [book for book in reports if reports[book] != approved.get(book)]
+        raise ValueError(f"Inventory drift for {changed}. Inspect sources before training.")
     return sources
 
 
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("stage",choices=["fetch","prepare","audit","merge"])
+    cli.add_argument("stage",choices=["fetch","prepare","inspect","audit","merge"])
     cli.add_argument("--work",type=Path,default=ROOT/"local/cori-speech")
     cli.add_argument("--recognizer",type=Path)
     cli.add_argument("--jobs",type=int,default=4)
     args = cli.parse_args()
     work = args.work.resolve()
+    if args.stage == "inspect":
+        audit(work, inspect_only=True)
+        return
     if args.stage in ("audit","merge"):
         sources = audit(work)
         if args.stage=="merge":

@@ -237,3 +237,28 @@ smallest distance allowed a large jump. Compare smoother controls and
 joint timing and sample changes in subsequent experiments. These numbers
 measure a single fitted word using a diagnostic loss. They cannot establish
 text prediction quality or be compared to the frozen sentence medians.
+
+### Inspecting segmentation changes
+
+Run `python tools/corpus.py inspect > local/candidate-inventory.json` to
+measure the rebuilt inventory. Compare the per-book counts, durations,
+missing IDs and unknown phone counts with prior runs. The original
+`protocol/inventory.json` and four excerpt files remain unchanged.
+The new `protocol/isolated-inventory.json` binds each reviewed manifest
+digest to the SHA-256 of the corresponding original protocol. An
+unreviewed or incomplete inventory fails the audit and cannot be merged.
+An isolated build keeps all four manifests under each book's
+`alignment/` directory. Do not regenerate the additional books' test
+selections with the historical reserve script.
+
+Run `python tools/natural_variation.py guide-to-men` to compare Cori's
+natural repetitions of the middle word in identical three-word contexts.
+Pair consecutive occurrences in clip ID order, at most one per clip for
+each trigram. Exclude unknown phones, gaps over 35 ms, and middle words
+shorter than 25 ms. Use the reference word metric and voiced-frame
+pitch estimator. In 439 Guide pairs, the median differences were 5.87 dB,
+200.53 cents (3,356 of 3,623 voiced frames comparable) and 20 ms.
+The 90th percentiles were 8.09 dB, 594.63 cents and 80 ms. These pairs
+are mostly common words. Context outside the trigram, stress, alignment
+and pitch tracking can differ. This is a calibration sample, not a lower
+bound on the error of a text model or a replacement for listening.
