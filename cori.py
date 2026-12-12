@@ -111,6 +111,8 @@ def load_network(state):
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
+    if reading and "questions" in state:
+        net.register_buffer("questions", state["questions"])
     if reading and "air" in state:
         from reading_air import Air
         net.air = Air()
@@ -165,7 +167,11 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
         # Zero is the padding index and can induce voiced tails on sustained pauses.
         neighbors = features[:, :5]
         neighbors[neighbors == 0] = vocab[SILENCE]
-    return torch.from_numpy(expand(features, counts))[None]
+    frames = expand(features, counts)
+    if "questions" in state and "?" in text:
+        from reading_questions import annotate
+        frames = annotate(text, features, counts, frames, vocab[SILENCE])
+    return torch.from_numpy(frames)[None]
 
 
 @torch.inference_mode()

@@ -1,0 +1,14 @@
+{
+  "purpose": "Fresh questions for development listening, including tags and statement controls.",
+  "cases": [
+    ["online", "Are we online?"],
+    ["recording", "Is it recording? Can you hear me now?"],
+    ["upload", "Did you upload the new version?"],
+    ["station", "Will the last train stop at the new station tonight?"],
+    ["tag", "You saved a copy on your phone, didn't you?"],
+    ["declarative", "You're joining the meeting from a train?"],
+    ["delivery", "Where did the driver leave the parcel?"],
+    ["screen", "Is the screen still blank? Try the other cable."],
+    ["reply", "The screen is still blank. Try the other cable."]
+  ]
+}

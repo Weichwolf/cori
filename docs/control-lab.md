@@ -147,6 +147,7 @@ CLI checkpoint and remaining acoustic deficits. See [separate timing and
 unprinted pauses](neural-breaks.md) for the next two comparisons. The current
 default adds [neural pause decoding](neural-air.md), [breathing and restored
 glides](neural-inhale.md) and [independent pitch prediction](neural-melody.md) to Diction.
+The [question contour comparison](neural-questions.md) retains Duet.
 
 ## Earlier screening runs
 

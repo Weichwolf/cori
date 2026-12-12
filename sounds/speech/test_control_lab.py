@@ -139,6 +139,41 @@ class Synthesis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(state(base), [dict(state(sources[0]), vocab={})])
 
+    def test_question_features(self):
+        from reading_questions import features
+        for word in ("won't", "didn't", "can", "is"):
+            self.assertEqual(features([word, "you"]), [1, 0, 0, 1, 0, 0])
+        self.assertEqual(features(["who's", "there"])[:3], [0, 1, 0])
+        self.assertEqual(features(["you"]*13), [0, 0, 1, 0, 0, -1])
+
+    def test_question_endings(self):
+        import torch
+        from control_net import expand
+        from reading_questions import CENTS, FRAMES, adjust, annotate
+
+        phones = np.zeros((6, 10))
+        phones[:, 2] = [2, 1, 2, 2, 2, 2]
+        phones[:, 7] = [1, 0, 1, 1, 1, 1]
+        counts = np.array([20, 5, 10, 5, 5, 3])
+        raw = expand(phones, counts)
+        frames = annotate("Can? Why now? Dr. White.", phones, counts, raw, 1)
+        np.testing.assert_array_equal(frames[:, -2:], raw[:, -2:])
+        x = torch.from_numpy(frames)[None]
+        valid = torch.ones((1, len(raw)), dtype=torch.bool)
+        valid[:, 39] = False
+        pitch = torch.zeros_like(valid, dtype=torch.float32)
+        voice = torch.ones_like(pitch)
+        voice[:, 8] = -1
+        weights = torch.zeros(6, FRAMES)
+        weights[0] = torch.arange(FRAMES)+1
+        weights[1] = -weights[0]
+        y = adjust(x, valid, pitch, voice, weights)[0]/CENTS
+        indices = [0, 2, 3, 19, 20, 24, 25, 38, 39, 40, 47]
+        torch.testing.assert_close(y[indices], torch.tensor(
+            [0, 0, 16, 1, 0, 0, -14, -1, 0, 0, 0], dtype=y.dtype))
+        with self.assertRaises(ValueError):
+            annotate("Can?", phones, counts, raw, 1)
+
     def test_separate_phone_clock(self):
         import torch
         from reading_clock import combine

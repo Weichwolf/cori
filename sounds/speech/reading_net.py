@@ -115,6 +115,9 @@ class Reading(Melody):
                 weights = voice.sigmoid()*valid
                 center = (pitch*weights).sum(1, keepdim=True)/weights.sum(1, keepdim=True).clamp_min(1)
                 pitch = center+self.pitch_gain*(pitch-center)
+        if hasattr(self, "questions") and x.size(-1) > 12+self.features:
+            from reading_questions import adjust
+            pitch = adjust(x, valid, pitch, voice, self.questions)
         prob = voice.sigmoid()
         control = torch.stack((pitch*prob, prob, energy), -1)
         if teacher is not None:
