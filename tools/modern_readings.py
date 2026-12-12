@@ -29,7 +29,7 @@ def novel(cases, corpus):
             raise ValueError(f"Inventory overlap in {key}")
 
 
-def render(engine, folder, target, lexicon, cases):
+def render(engine, folder, target, lexicon, cases, *, pitch_transfer=False):
     raw = (folder/(engine+".pt")).read_bytes()
     state = torch.load(io.BytesIO(raw), weights_only=True, map_location="cpu")
     if engine not in READERS and state["kind"] != engine:
@@ -39,9 +39,17 @@ def render(engine, folder, target, lexicon, cases):
     if "pitch_sources" in state:
         report["pitch_parameters"] = sum(v.numel() for source in state["pitch_sources"]
                                          for v in source["weights"].values())
+    if pitch_transfer:
+        if state["kind"] != "reading":
+            raise ValueError("Pitch transfer requires a neural acoustic model")
+        from tools.reading_trials import transfer
+        report["transfer"] = {}
     target.mkdir(parents=True)
     for key, text in cases:
-        output = predict(text, lexicon, state)
+        trace = {} if pitch_transfer else None
+        output = predict(text, lexicon, state, pitch_trace=trace)
+        if pitch_transfer:
+            report["transfer"][key] = transfer(output[0].numpy(), **trace)
         if engine in NEURAL or engine in READERS:
             audio = output[0].numpy()
         else:
@@ -54,6 +62,9 @@ def render(engine, folder, target, lexicon, cases):
         rate = 22050 if state["kind"] == "reading" else SR
         write_pcm(audio, target/(key+".wav"), rate)
         report["cases"][key] = dict(text=text, seconds=len(audio)/rate)
+    if pitch_transfer:
+        print("predicted/rendered P90-P10, correlation, error cents, shared fraction",
+              np.median(list(report["transfer"].values()), axis=0).round(3))
     (target/"report.json").write_text(json.dumps(report, indent=2))
     print(engine, state["step"], len(cases), "new readings", flush=True)
 
@@ -66,6 +77,7 @@ if __name__ == "__main__":
     cli.add_argument("--models", type=Path)
     cli.add_argument("--prompts", type=Path, default=ROOT/"protocol/modern-english.json")
     cli.add_argument("--corpus", type=Path, default=WORK/"four-books/clips.json")
+    cli.add_argument("--pitch-transfer", action="store_true")
     args = cli.parse_args()
     torch.set_num_threads(1)
     os.environ["PATH"] = str(ROOT/"local/bin")+os.pathsep+os.environ.get("PATH", "")
@@ -77,4 +89,4 @@ if __name__ == "__main__":
     lexicon = read_lexicon(args.dictionary)
     for kind in args.engines:
         models = args.models or WORK/("neural" if kind in NEURAL or kind in READERS else "lab")
-        render(kind, models, args.output/kind, lexicon, cases)
+        render(kind, models, args.output/kind, lexicon, cases, pitch_transfer=args.pitch_transfer)

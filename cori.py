@@ -78,7 +78,7 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
     if forms is not None:
         from collections import ChainMap
         choices.update(forms(tokens, ChainMap(variants or {}, lexicon)))
-    for token in tokens:
+    for index, token in enumerate(tokens):
         if not WORD.fullmatch(token):
             if labels[-1] != SILENCE:
                 pauses[len(labels)] = 38 if set(token) & set(".?!") else 19
@@ -92,6 +92,14 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         word_index += 1
         if clauses and token in DIPHTHONGS and phones == DIPHTHONGS[token][0]:
             phones = DIPHTHONGS[token][1]
+        # The UK dictionary ties two first vowels. Prefer LOT in noun phrases.
+        if (clauses and token == "prospect" and phones == ("p", "ɹ", "ə", "s", "p", "ɛ", "k", "t")
+                and token not in (variants or {})):
+            determiners = {"a", "an", "the", "no", "any", "every", "some", "this", "that"}
+            left = tokens[max(0, index-2):index]
+            if left and (left[-1] in determiners or
+                         (len(left) == 2 and left[0] in determiners and WORD.fullmatch(left[1]))):
+                phones = (*phones[:2], "ɒ", *phones[3:])
         # These UK entries end at the vowel and omit the final nasal.
         if clauses and token in {"travelling", "traveling", "tooting"} and phones[-1:] == ("ɪ",):
             phones = (*phones, "ŋ")
@@ -161,7 +169,8 @@ def load_network(state):
         net.dynamics.load_state_dict(state["dynamics"])
     if reading and "flow" in state:
         from reading_flow import Flow
-        net.flow = Flow(state["flow_width"])
+        net.flow = Flow(state["flow_width"], bool(state.get("flow_pitch")),
+                        state.get("flow_protect", False))
         net.flow.load_state_dict(state["flow"])
         net.flow_scale = state["flow_scale"]
     if reading and "roles" in state:

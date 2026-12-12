@@ -159,7 +159,8 @@ class Reading(Melody):
         if hasattr(self, "dynamics"):
             mel = self.dynamics(mel, x)
         if hasattr(self, "flow"):
-            mel = self.flow.sample(mel, valid, self.flow_scale)
+            mel = self.flow.sample(mel, valid, self.flow_scale,
+                                   prosody=torch.stack((pitch, voice.sigmoid()), -1))
         return mel, duration.float(), pitch, voice, energy
 
 

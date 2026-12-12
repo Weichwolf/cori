@@ -18,7 +18,7 @@ from vocoder import Vocoder, slaney, SIZE, STEP
 
 
 @torch.no_grad()
-def prepare(work, state, stress=None):
+def prepare(work, state, stress=None, *, pitch=False):
     vocab, x, target, train, validation = load(
         work/"control-all", work/"clause-units.json", "cuda", VALID, work/"mel22", stress)
     if state["vocab"] != vocab or state.get("stress") or "accent" in state:
@@ -28,6 +28,9 @@ def prepare(work, state, stress=None):
         state = {k: v for k, v in state.items() if k != "prominence"}
     net = load_network(state).cuda()
     cache = torch.empty_like(target)
+    if pitch:
+        predicted = target.new_empty(len(target), 2)
+        teacher = torch.zeros_like(predicted)
     groups = []
     for batches in (train, validation):
         groups.append({int(k): v for k, v in batches.groups.items()})
@@ -38,18 +41,26 @@ def prepare(work, state, stress=None):
                 valid = clock < length[:, None]
                 ids = (start[:, None]+clock).masked_fill(~valid, 0)
                 rows = x[ids, :-1].float().masked_fill(~valid[..., None], 0)
-                mel = net(rows, valid)[0]
+                mel, _, tone, voice, _ = net(rows, valid)
+                if pitch:
+                    index = ids[valid]
+                    predicted[index] = torch.stack((tone, voice.sigmoid()), -1)[valid].half()
+                    if batches is train:
+                        hz = x[index, -1].float()
+                        teacher[index] = torch.stack((5*(hz.clamp_min(1)/194).log(), hz > 0), -1).half()
                 cache[ids[valid]] = mel[valid].half()
+    if pitch:
+        return cache, target, *groups, predicted, teacher
     if stress is not None:
         return cache, target, *groups, x[:, :-1]
     return cache, target, *groups
 
 
-def aligned_reader():
+def aligned_reader(*, pitch=False):
     """Rebuild the common input from the selected sentence punctuation model."""
     from lexical_stress import load as positions
     state = torch.load(WORK/"punctS/selected/attention.pt", map_location="cpu", weights_only=True)
-    return state, prepare(WORK, state, positions(WORK/"hard20/stress.dict"))
+    return state, prepare(WORK, state, positions(WORK/"hard20/stress.dict"), pitch=pitch)
 
 
 def analyse(audio, window, bands):

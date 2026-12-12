@@ -180,6 +180,7 @@ The [question contour comparison](neural-questions.md) retains Duet.
 See [stressed vowel measurements](neural-accents.md) for accent training and playback.
 The [predicted duration runs](neural-predicted-clock.md) test separate phrase and vowel corrections.
 The [vowel dynamics and flow experiments](neural-dynamics.md) retain [Sentence Mark](neural-punctuation.md).
+The [pitch-conditioned flow trials](neural-pitch-flow.md) test pitch transfer, longer fits and noun pronunciation.
 
 ## Earlier screening runs
 

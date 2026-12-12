@@ -147,6 +147,25 @@ class Synthesis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(state(base), [dict(state(sources[0]), vocab={})])
 
+    def test_prospect_noun(self):
+        from bank import SILENCE
+        from cori import pronounce
+        reduced = ("p", "ɹ", "ə", "s", "p", "ɛ", "k", "t")
+        lex = dict(prospect=reduced, the=("ə",), an=("ə",), exciting=("k",), to=("t",))
+        vocab = {p: i+1 for i, p in enumerate([SILENCE, "ɒ", "a", *dict.fromkeys(reduced)])}
+
+        def vowel(text, **options):
+            rows, _ = pronounce(text, lex, vocab, clauses=True, **options)
+            return rows[-7, 2]
+
+        self.assertEqual(vowel("the prospect"), vocab["ɒ"])
+        self.assertEqual(vowel("an exciting prospect"), vocab["ɒ"])
+        self.assertEqual(vowel("to prospect"), vocab["ə"])
+        self.assertEqual(vowel("the prospect", variants={"prospect": reduced}), vocab["ə"])
+        self.assertEqual(lex["prospect"], reduced)
+        lex["prospect"] = (*reduced[:2], "a", *reduced[3:])
+        self.assertEqual(vowel("the prospect"), vocab["a"])
+
     def test_diphthong_endings(self):
         from bank import SILENCE
         from cori import pronounce, DIPHTHONGS
