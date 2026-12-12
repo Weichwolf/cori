@@ -120,6 +120,10 @@ def audit_bank(directory, data, forbidden):
         tracks = model["breath_group"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
             raise ValueError("Missing or reserved breath group tracks")
+    if "comma_context" in model:
+        tracks = model["comma_context"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved comma context tracks")
     if "boundary_time" in model:
         tracks = model["boundary_time"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:

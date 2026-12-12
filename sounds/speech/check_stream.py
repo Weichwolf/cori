@@ -55,7 +55,8 @@ COMMAS = ("On a cold and windy morning, the first train came into view.",
 
 def blocks(sentence,model):
     reading = model.get("reading_pause",{})
-    ahead = bool(model.get("comma_duration") or "," in reading.get("weights",{}))
+    ahead = model.get("comma_context",{}).get("width") or bool(
+        model.get("comma_duration") or "," in reading.get("weights",{}))
     stream = BytesIO((sentence+"\n").encode())
     for block in read_blocks(stream,model.get("linked_commas",()),model.get("trailing_commas",()),
                              lookahead=ahead,paragraphs=bool(reading.get("paragraph"))):

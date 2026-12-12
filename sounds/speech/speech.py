@@ -495,7 +495,7 @@ class Voice:
                 raise ValueError("Phrase pitch requires a dedicated bank with a supported bend range")
             self.expression = Expression(bank,bank["directory"])
         self.parse_clause = None
-        if any(bank.get("phrase_model",{}).get(k) for k in ("breath_group","breath_choice")):
+        if any(bank.get("phrase_model",{}).get(k) for k in ("breath_group","breath_choice","comma_context")):
             from clause_syntax import parser
             self.parse_clause = parser(bank["directory"]/"english.udpipe")
         self.clause_net = None
@@ -610,6 +610,13 @@ class Voice:
     def plan(self, text, *, observe_word=None, observe_pace=None, observe_target=None,
              continuing=False, next_word=None, observe_clause=None, previous_mark="."):
         inferred = {}
+        comma_model = self.bank.get("phrase_model",{}).get("comma_context")
+        right_context = {}
+        if comma_model:
+            from comma_context import contexts
+            preview = next_word if isinstance(next_word,tuple) else ((next_word,) if next_word else ())
+            next_word = preview[0] if preview else None
+            right_context = contexts(text,self.bank["phrase_model"],preview)
         if self.parse_clause and self.bank["phrase_model"].get("breath_group"):
             from breath_group import plan_breaks
             text,inferred = plan_breaks(text,self.parse_clause,self.bank["phrase_model"]["breath_group"])
@@ -653,6 +660,9 @@ class Voice:
                             pause += reading.get("paragraph",0)
                 if part=="," and word_count in inferred:
                     pause = inferred[word_count]
+                elif part=="," and clause_words and word_count in right_context:
+                    from comma_context import predict as comma_gap
+                    pause = comma_gap(comma_model,*right_context[word_count],self.parse_clause,pause)
                 if pause is not None:
                     extra = max(0,pause/1000-2*CLAUSE_EDGE_SECONDS)
                 else:
@@ -1119,11 +1129,17 @@ def read_blocks(stream,links=(),trailing=(), *, lookahead=False,paragraphs=False
                         break
                 if lookahead and mark.strip()=="," and "\n" not in mark:
                     tail = chunks(pending[candidate.end():].split("\n",1)[0])
-                    token = WORD.search(tail)
-                    if "\n" not in pending[candidate.end():] and (
-                            not token or tail[token.end():] in ("","'")):
-                        break
-                    next_word = token.group() if token else None
+                    if lookahead>1:
+                        from comma_context import preview_words
+                        next_word = preview_words(tail,lookahead,"\n" in pending[candidate.end():])
+                        if next_word is None:
+                            break
+                    else:
+                        token = WORD.search(tail)
+                        if "\n" not in pending[candidate.end():] and (
+                                not token or tail[token.end():] in ("","'")):
+                            break
+                        next_word = token.group() if token else None
                 match = candidate
                 break
             words = list(WORD.finditer(pending))
@@ -1174,7 +1190,8 @@ def stream_midi(voice, directory):
     model = voice.bank.get("phrase_model",{})
     reading = model.get("reading_pause",{})
     paragraph = reading.get("paragraph",0)
-    lookahead = bool(model.get("comma_duration") or "," in reading.get("weights",{}))
+    lookahead = model.get("comma_context",{}).get("width") or bool(
+        model.get("comma_duration") or "," in reading.get("weights",{}))
     previous_mark = "."
     for block in read_blocks(sys.stdin.buffer,links,trailing,lookahead=lookahead,paragraphs=bool(paragraph)):
         if block is None:
