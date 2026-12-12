@@ -193,6 +193,7 @@ The [level trials](neural-levels.md) compare phrase dynamics and waveform feedba
 The [junction trials](neural-junctions.md) add pitch, level and pause activity targets to sentence punctuation.
 The [dialogue trials](neural-dialogue.md) select contextual pauses before reporting clauses.
 The [paragraph timing model](neural-paragraphs.md) uses blank lines and adjacent clause lengths.
+The [phonation trials](neural-phonation.md) compare spectral and waveform changes for whispered speech.
 The [reporting voice model](neural-relative.md) learns how far to lower the voice after direct speech.
 The [quotation boundary trials](neural-transitions.md) repair lost separators and compare pitch and timing changes at switches.
 
