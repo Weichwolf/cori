@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT))
 from cori import load_network
 from clause_batches import load
 from control_net import VALID
+from lexical_stress import load as stress_positions
 
 
 @torch.inference_mode()
@@ -45,9 +46,14 @@ if __name__ == "__main__":
     parser.add_argument("checkpoints", type=Path, nargs="+")
     args = parser.parse_args()
     w = args.work
-    vocab, x, mel, _, validation = load(w/"control-all", w/"clause-units.json", "cuda", VALID, w/"mel22")
-    for path in args.checkpoints:
-        state = torch.load(path, weights_only=True, map_location="cpu")
+    states = [torch.load(path, weights_only=True, map_location="cpu") for path in args.checkpoints]
+    extra = any("accent" in state for state in states)
+    positions = stress_positions(w/"hard20/stress.dict") if extra else None
+    vocab, x, mel, _, validation = load(w/"control-all", w/"clause-units.json", "cuda", VALID,
+                                       w/"mel22", positions)
+    for path, state in zip(args.checkpoints, states):
         if state["vocab"] != vocab or state.get("stress") or state["kind"] != "reading":
             parser.error("Expected a compatible acoustic model without extra stress features")
+        if "questions" in state:
+            cli.error("Use question_trials.py for text-dependent question features")
         print(path, measure(load_network(state).cuda(), x, mel, validation), flush=True)

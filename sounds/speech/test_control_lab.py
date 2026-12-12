@@ -139,6 +139,69 @@ class Synthesis(unittest.TestCase):
             with self.assertRaises(ValueError):
                 combine(state(base), [dict(state(sources[0]), vocab={})])
 
+    def test_accent_mask(self):
+        import torch
+        from reading_accent import Accent
+        from control_clause import WIDTH, STRESS_WIDTH
+        net = Accent().eval()
+        x = torch.randn(1, 38, 12+WIDTH+STRESS_WIDTH)
+        valid = torch.arange(38)[None] < 21
+        pitch, prob, energy = torch.rand(3, 1, 38)
+        torch.testing.assert_close(net(x, valid, pitch, prob, energy), pitch)
+        with torch.no_grad():
+            net.head[-1].weight.normal_(0, .1)
+        y = net(x, valid, pitch, prob, energy)
+        short = net(*(v[:, :21] for v in (x, valid, pitch, prob, energy)))
+        torch.testing.assert_close(y[:, :21], short)
+        torch.testing.assert_close(y[:, 21:], pitch[:, 21:])
+
+    def test_local_accent_preserves_pitch_offset(self):
+        import torch
+        from reading_accent import Accent
+        from control_clause import WIDTH, STRESS_WIDTH
+        net = Accent(local=True).eval()
+        x = torch.randn(2, 22, 12+WIDTH+STRESS_WIDTH)
+        valid = torch.arange(22)[None] < torch.tensor([[11], [22]])
+        pitch, prob, energy = torch.rand(3, 2, 22)
+        with torch.no_grad():
+            net.head[-1].bias.fill_(.5)
+        torch.testing.assert_close(net(x, valid, pitch, prob, energy), pitch)
+
+    def test_accent_playback(self):
+        from tools.accent_playback import scores
+        target = np.array([[1., 3., 2., 0., -1., -2., -3.]])
+        metrics = scores(target+100, target)
+        self.assertEqual(metrics["pitch"], 100)
+        self.assertEqual(metrics["shape"], 0)
+        self.assertEqual(metrics["peak_time_percent"], 0)
+        self.assertEqual(metrics["release"], 0)
+        self.assertEqual(metrics["span"], 6)
+
+    def test_accent_sampling(self):
+        import torch
+        from control_clause import WIDTH, STRESS_WIDTH, word_features
+        from tools.accent_trials import curves, nuclei, objective
+        x = torch.zeros(2, 9, 13+WIDTH+STRESS_WIDTH)
+        x[:, :, -2] = (torch.arange(9)+.5)*2/9-1
+        x[:, :, -3] = np.log(9/7)
+        x[:, :, -1] = 194
+        x[:, :, 10+WIDTH+3] = 1
+        x[0, :, 10+WIDTH+8] = 1
+        x[1, :, 10+WIDTH+6] = .25
+        x[1, :, 10:10+WIDTH] = torch.tensor(word_features(["rain"], "."))
+        self.assertTrue(nuclei(x).all())
+        x[1, 4, -1] = 0
+        valid = torch.ones(2, 9, dtype=torch.bool)
+        b, ix = curves(x, valid)
+        self.assertEqual(b.tolist(), [[0]])
+        self.assertEqual(ix.tolist(), [[0, 1, 3, 4, 5, 7, 8]])
+        for mode in ("plain", "motion", "range", "spread"):
+            y = torch.ones(2, 9, requires_grad=True)
+            loss = objective(y, y.detach(), valid, x, mode)
+            self.assertEqual(loss.item(), 0)
+            loss.backward()
+            self.assertTrue(torch.isfinite(y.grad).all())
+
     def test_question_features(self):
         from reading_questions import features
         for word in ("won't", "didn't", "can", "is"):

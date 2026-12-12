@@ -111,6 +111,10 @@ def load_network(state):
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
+    if reading and "accent" in state:
+        from reading_accent import Accent
+        net.accent = Accent(local=state.get("local_accent", False))
+        net.accent.load_state_dict(state["accent"])
     if reading and "questions" in state:
         net.register_buffer("questions", state["questions"])
     if reading and "air" in state:
@@ -133,7 +137,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
-    positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") else None
+    positions = lexical_stress.load(WORK/"hard20/stress.dict") if state.get("stress") or "accent" in state else None
     breaks = {}
     if "breaks" in state:
         from reading_breaks import predict_breaks
