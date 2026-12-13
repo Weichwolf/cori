@@ -68,7 +68,8 @@ def envelope(text, frames, config, inside=False):
     if "tags" in config:
         segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
     inverted = list(spans(text, inside, inverted=True)) if "inverted" in config else []
-    if not segments and not inverted and not any(k in config for k in ("cadence", "calls", "reset_level", "delivery")):
+    extra = ("cadence", "calls", "reset_level", "delivery", "modes")
+    if not segments and not inverted and not any(k in config for k in extra):
         return None
     values = list(reporting_levels(segments, config)) if segments else []
     if inverted:
@@ -92,6 +93,12 @@ def envelope(text, frames, config, inside=False):
         active = f[:, 2] != config["calls"]["silence"]
         for a, b, level in call_gains(text, inside, config["calls"]):
             db.reshape(-1, STEP)[active & (words >= a) & (words < b)] += level
+    if "modes" in config:
+        from reading_modes import predict
+        words = onset.cumsum()-1
+        active = f[:, 2] != config["modes"]["silence"]
+        for (a, b, _), delta in predict(text, inside, config["modes"]):
+            db.reshape(-1, STEP)[active & (words >= a) & (words < b)] += delta[1].clip(-3., 3.)
     if "delivery" in config:
         from reading_delivery import gains, predict
         rows, values = predict(text, inside, config["delivery"])

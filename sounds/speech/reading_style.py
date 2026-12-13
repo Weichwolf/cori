@@ -70,6 +70,12 @@ class Style(nn.Module):
 
 @torch.inference_mode()
 def predict(text, config, inside=False):
+    if "modes" in config:
+        from reading_modes import predict as modes
+        pairs = modes(text, inside, config["modes"])
+        rows = [r for r, _ in pairs]
+        values = np.array([[p, p, 0., tilt, 0.] for _, (p, _, tilt, _) in pairs])
+        return rows, values.reshape(-1, 5)/UNITS
     if "delivery" in config:
         from reading_delivery import predict as delivery
         rows, values = delivery(text, inside, config["delivery"])

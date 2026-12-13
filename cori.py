@@ -386,6 +386,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_style import predict as predict_style, adjust as adjust_style
         rows, style = predict_style(text, state["style"], inside)
         counts, style_pitch, tilt = adjust_style(features, counts, vocab[SILENCE], rows, style)
+        if "modes" in state["style"]:
+            style_pitch *= state["style"]["modes"].get("pitch_gain", 1.)
     rhythm = state.get("prominence", {}).get("rhythm")
     if "cadence" in state:
         from reading_cadence import adjust as adjust_cadence
