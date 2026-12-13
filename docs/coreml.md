@@ -20,7 +20,7 @@ original NumPy version.
 ```sh
 . local/env.sh
 python -m pip install --target local/coreml-deps 'coremltools==9.0' 'numpy==2.2.6'
-PYTHONPATH="$PWD/local/coreml-deps" python tools/export_coreml.py local/neo
+PYTHONPATH="$PWD/local/coreml-deps" python -m training.export.export_coreml local/neo
 ```
 
 The exporter targets macOS 15 and creates two acoustic packages for
