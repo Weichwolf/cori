@@ -1,0 +1,8 @@
+{
+  "cases": [
+    ["parcel", "I signed for the parcel this morning. Could you leave it by the front door?"],
+    ["button", "She held the button down until the green light stopped blinking."],
+    ["riverside", "I thought you meant the café by the river. The one by the station closes at three."],
+    ["warning", "The ice might look thick enough. Listen carefully, and you'll hear it crack."]
+  ]
+}

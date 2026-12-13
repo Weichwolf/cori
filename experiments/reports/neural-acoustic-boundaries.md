@@ -66,6 +66,8 @@ the error, from 3.933 to 4.500–4.744 dB. The 64 earlier passages repeat
 the harmonicity loss. Join lowers their mean passage word-mel error by
 .017 dB [−.029, −.005] over Pitch. These results give a local research
 candidate with a measured boundary-motion gain and a harmonicity cost.
+The [periodicity follow-up](neural-decoder-periodicity.md) measures how much
+of that cost can be recovered during waveform training.
 
 Joins render on CPU. The explicit WAV command produced 4.82 s of valid
 22.05 kHz mono audio. Four [modern prompts](../protocols/modern-acoustic-boundaries.json)
@@ -98,5 +100,6 @@ python -m experiments.evaluation.acoustic_boundary_score "$r"
 ```
 
 The earlier 64-passage check streams the same five readers with Vocos using
-`tools.cadence_data.sample(False)` and `tools.turn_playback.streamed`. Use
+`experiments.neural.cadence_data.sample(False)` and
+`experiments.neural.turn_playback.streamed`. Use
 `experiments/evaluation/rhythm_metrics.py` and `experiments/evaluation/repeat_harmonics.py` on those renders.
