@@ -235,8 +235,12 @@ def load_network(state):
                                 state.get("prominence", {}).get("mode") != "pitch" or
                                 state.get("cadence", {}).get("scale", [0])[0]):
         raise ValueError("Parallel clauses require a fixed subsequent phone clock")
+    rhythm = state.get("prominence", {}).get("rhythm")
+    if rhythm and ("cadence" not in state or state["cadence"]["scale"][0] or
+                   "coordination" in state["cadence"] or state["prominence"]["mode"] != "both"):
+        raise ValueError("Joint rhythm requires pitch-only cadence after retiming")
     if "cadence" in state and ("nucleus" in state or
-                               state.get("prominence", {}).get("mode") != "pitch"):
+                               (not rhythm and state.get("prominence", {}).get("mode") != "pitch")):
         raise ValueError("Cadence requires pitch-only prominence and a fixed subsequent phone clock")
     if "style" in state:
         if state.get("prominence", {}).get("mode") != "pitch" or "nucleus" in state:
@@ -353,8 +357,10 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_style import predict as predict_style, adjust as adjust_style
         rows, style = predict_style(text, state["style"], inside)
         counts, style_pitch, tilt = adjust_style(features, counts, vocab[SILENCE], rows, style)
+    rhythm = state.get("prominence", {}).get("rhythm")
     if "cadence" in state:
         from reading_cadence import adjust as adjust_cadence
+    if "cadence" in state and not rhythm:
         counts, cadence_pitch = adjust_cadence(text, features, counts, vocab[SILENCE], state["cadence"])
     if "nucleus" in state:
         from reading_nucleus import predict as predict_nucleus
@@ -364,7 +370,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         base = None
         if state["prominence"].get("conditioned"):
             from reading_prominence import base_features
-            if state["prominence"]["mode"] != "pitch":
+            if not rhythm and state["prominence"]["mode"] != "pitch":
                 raise ValueError("Pitch conditioning requires a fixed phone clock")
             words = np.repeat(np.cumsum(features[:, 7].astype(int))-1, counts)
             base = base_features(net, expand(features, counts), words, vocab[SILENCE])
@@ -373,6 +379,9 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
     if "nucleus" in state:
         shift = shift+local_pitch
     if "cadence" in state:
+        if rhythm:
+            # Map cadence onto the final word lengths, preserving all pauses.
+            counts, cadence_pitch = adjust_cadence(text, features, counts, vocab[SILENCE], state["cadence"])
         shift = shift+cadence_pitch
     if "expression" in state and ("?" in text or "!" in text):
         from reading_expression import shift as expression_shift

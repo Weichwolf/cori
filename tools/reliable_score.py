@@ -31,7 +31,7 @@ def movement(values, valid, group):
     return {"step": steps, "clause": np.concatenate(centred, 1) if centred else steps[:, :0]}
 
 
-def compare(root, names, *, remainder=False):
+def compare(root, names, *, remainder=False, retimed=False):
     panel = sample(False, remainder)
     for key in panel:
         for name in names:
@@ -51,9 +51,13 @@ def compare(root, names, *, remainder=False):
         clock = None
         for name in names:
             frames = np.load(root/name/(key+".npy"))
-            if clock is not None and not np.array_equal(clock, frames[:, :8]):
+            phone_clock = frames[:, :8]
+            if retimed:
+                starts = frames[:, -1] < -1+2/(7*np.exp(frames[:, -2]))
+                phone_clock = phone_clock[starts]
+            if clock is not None and not np.array_equal(clock, phone_clock):
                 raise ValueError("Clock changed")
-            clock = frames[:, :8]
+            clock = phone_clock
             values.append(measurements(root/name/(key+".wav"), word_clock(frames),
                                        frames[:, 2] != silence, STEP/RATE))
         x = np.stack(values)
@@ -99,5 +103,6 @@ if __name__ == "__main__":
     cli.add_argument("root", type=Path)
     cli.add_argument("models", nargs="+")
     cli.add_argument("--remainder", action="store_true")
+    cli.add_argument("--retimed", action="store_true", help="Require matching phones while allowing new lengths")
     args = cli.parse_args()
-    compare(args.root, args.models, remainder=args.remainder)
+    compare(args.root, args.models, remainder=args.remainder, retimed=args.retimed)

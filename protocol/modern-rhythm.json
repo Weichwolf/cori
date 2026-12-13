@@ -1,0 +1,17 @@
+{
+  "purpose": "New English prose with shifts in speed and emphasis within sentences.",
+  "cases": [
+    ["a", "She reached for the brake, missed it, and landed in a hedge."],
+    ["b", "“If you wanted the blue one,” said Ruth, “why on earth did you order the red one?”"],
+    ["c", "For nearly an hour, while we waited for the engineer, the alarm went on and on."],
+    ["d", "“Turn it off, turn it off, turn it off!”"],
+    ["e", "I had expected a text, perhaps even a call, but certainly no visitors."],
+    ["f", "Very slowly, so as not to wake the baby, he peeled the label off the box."],
+    ["g", "“All that way for a charger?” She began to laugh."],
+    ["h", "From the end of the platform the train looked quite small, almost like a toy."],
+    ["i", "“Nobody,” he said at last, “has ever asked me that before.”"],
+    ["j", "A click, a flash of light, and suddenly we could see the whole valley."],
+    ["k", "As soon as the meeting ended, she shut the laptop and ran."],
+    ["l", "“Try it now,” I said. “No, wait a minute, I've forgotten the cable.”"]
+  ]
+}

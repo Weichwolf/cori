@@ -202,6 +202,10 @@ class SentencePitch(nn.Module):
 
 
 def sentence_model(config):
+    if config.get("rhythm"):
+        from reading_rhythm import Rhythm
+        return Rhythm(config["width"], config["depth"], config["components"],
+                      separate=config["separate"], playback=True)
     if "components" in config:
         from reading_mixture import Trajectories
         return Trajectories(config["width"], config["depth"], config["components"], config["choice"])
