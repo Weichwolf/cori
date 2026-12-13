@@ -70,7 +70,7 @@ button {
 }
 
 button:focus-visible { outline: 3px solid #7b4ec0; outline-offset: 4px; }
-button:disabled { opacity: .62; cursor: wait; }
+button:disabled { opacity: .55; cursor: default; }
 
 .play {
     display: flex;
@@ -99,14 +99,59 @@ button:disabled { opacity: .62; cursor: wait; }
     clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%, 0 0, 66% 0, 100% 0, 100% 100%, 66% 100%, 66% 0);
 }
 
-.vote-row {
+.scale {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) 2.75rem;
-    gap: .35rem;
-    margin-top: .65rem;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: .25rem;
+    min-width: 0;
+    margin: .8rem 0 0;
+    padding: 0;
+    border: 0;
+}
+
+.scale legend {
+    margin-bottom: .35rem;
+    padding: 0;
+    color: #635b74;
+    font-size: .85rem;
+}
+
+.scale label { position: relative; }
+
+.scale input {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+.scale span {
+    display: grid;
+    min-height: 2.75rem;
+    place-items: center;
+    border-radius: .55rem;
+    background: #eee7f9;
+    color: #3d256a;
+    font-weight: 650;
+}
+
+.scale input:hover + span { background: #e5d7f8; }
+.scale input:checked + span { background: #4d2f79; color: #fff; }
+.scale input:focus-visible + span { outline: 2px solid #7b4ec0; outline-offset: 1px; }
+
+.sample .secondary { margin-top: .25rem; }
+
+@media (max-width: 29rem) {
+    .pair { grid-template-columns: 1fr; }
 }
 
 .vote {
+    grid-column: 1 / -1;
+    margin-bottom: .25rem;
     min-height: 3rem;
     background: #4d2f79;
     color: #fff;
@@ -115,24 +160,17 @@ button:disabled { opacity: .62; cursor: wait; }
 
 .vote:hover { background: #3e2167; }
 
-.very-good {
-    min-height: 3rem;
-    background: #eee7f9;
-    font-size: 1.15rem;
-}
-
-.very-good:hover { background: #e5d7f8; }
-
 .alternatives {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: center;
-    gap: .25rem .6rem;
-    margin-top: 1rem;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    justify-items: center;
+    gap: .25rem;
+    width: min(100%, 21rem);
+    margin: 1rem auto 0;
 }
 
 .secondary {
-    width: max-content;
+    width: auto;
     min-height: 2.75rem;
     padding: 0 1rem;
     background: transparent;

@@ -1,8 +1,10 @@
 # Blind listening page
 
-The page presents A and B with a choice of either clip, a strong preference
-for either clip, a tie, or rejection of both clips. Ordinary votes and
-strong preferences have separate model totals.
+The page lets the listener rate A and B independently with `++`, `+`, `=`,
+`-`, or `--`. Saving both ratings advances the queue. The higher rating
+counts as a preference and equal ratings count as a tie. The quick choices
+for either clip, a tie, and rejecting both are also available.
+Results include each model's rating distribution and the earlier thumbs-up votes.
 It keeps the model mapping and the votes in a local SQLite file.
 Each pair has a fixed randomized order, and refreshing or reopening
 the page resumes the queue. The page shows the total and remaining counts.

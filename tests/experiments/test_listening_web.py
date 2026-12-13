@@ -5,13 +5,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from threading import Thread
 import unittest
+from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
 import numpy as np
 from scipy.io import wavfile
 
 from experiments.evaluation.listening_web.__main__ import (
-    TRIAL_SCHEMA, VOTE_SCHEMA, connect, enqueue, handler, scores, setup,
+    RATINGS, TRIAL_SCHEMA, VOTE_SCHEMA, connect, enqueue, handler, scores, setup,
 )
 
 
@@ -64,11 +65,53 @@ class ListeningWeb(unittest.TestCase):
                     self.assertEqual(scores(db), [
                         {"panel": "test", "wins": {"v1": 0, "v2": 0},
                          "very_good": {"v1": int(a_model == "v1"), "v2": int(a_model == "v2")},
-                         "ties": 0, "both_bad": 0, "pending": 0},
+                         "ties": 0, "both_bad": 0, "pending": 0,
+                         "ratings": {model: dict.fromkeys(RATINGS.values(), 0) for model in ("v1", "v2")}},
                     ])
                 finally:
                     server.shutdown()
                     thread.join()
+
+    def test_paired_ratings_preserve_both_values_and_map_to_the_blind_order(self):
+        with TemporaryDirectory() as tmp:
+            db = Path(tmp)/"trials.sqlite"
+            setup(db)
+            with connect(db) as conn:
+                conn.execute("INSERT INTO trial VALUES (1, 'first', 'f', 'panel', 'one', 'v2', 'v1', X'00', X'01')")
+                conn.execute("INSERT INTO trial VALUES (2, 'second', 'g', 'panel', 'two', 'v1', 'v2', X'00', X'01')")
+
+            with ThreadingHTTPServer(("127.0.0.1", 0), handler(db)) as server:
+                thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .01})
+                thread.start()
+                try:
+                    def vote(trial, **ballot):
+                        request = Request(f"http://127.0.0.1:{server.server_port}/api/vote",
+                                          data=json.dumps({"id": trial, **ballot}).encode(),
+                                          headers={"Content-Type": "application/json"})
+                        with urlopen(request, timeout=5) as response:
+                            return json.load(response)
+
+                    for invalid in ({"a": 2}, {"a": False, "b": 0}, {"a": 3, "b": 0}, {"a": 0, "b": 0.0}):
+                        with self.subTest(invalid=invalid), self.assertRaises(HTTPError) as rejected:
+                            vote("first", ratings=invalid)
+                        self.assertEqual(rejected.exception.code, 400)
+                        rejected.exception.close()
+                    self.assertEqual(vote("first", ratings={"a": -2, "b": 2}),
+                                     {"id": "second", "total": 2, "remaining": 1})
+                    self.assertEqual(vote("first", ratings={"a": 2, "b": -2})["remaining"], 1)
+                    self.assertEqual(vote("second", ratings={"a": 0, "b": 0}),
+                                     {"id": None, "total": 2, "remaining": 0})
+                finally:
+                    server.shutdown()
+                    thread.join()
+
+            result, = scores(db)
+            self.assertEqual(result["wins"], {"v1": 1, "v2": 0})
+            self.assertEqual(result["ties"], 1)
+            self.assertEqual(result["ratings"], {
+                "v1": {"++": 1, "+": 0, "=": 1, "-": 0, "--": 0},
+                "v2": {"++": 0, "+": 0, "=": 1, "-": 0, "--": 1},
+            })
 
     def test_legacy_vote_migrates_once_with_same_choice_and_timestamp(self):
         with TemporaryDirectory() as tmp:
@@ -84,13 +127,14 @@ class ListeningWeb(unittest.TestCase):
             setup(db_path)
             setup(db_path)
             with connect(db_path) as db:
-                self.assertEqual(db.execute("SELECT * FROM vote ORDER BY submitted").fetchall(),
+                self.assertEqual(db.execute("SELECT trial_id, choice, submitted FROM vote ORDER BY submitted").fetchall(),
                                  [("old", "tie", "2000-01-01 00:00:00"),
                                   ("second", "both_bad", "2000-01-01 00:00:01")])
-                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (3,))
             self.assertEqual(scores(db_path), [
                 {"panel": "panel", "wins": {"v1": 0, "v2": 0},
-                 "very_good": {"v1": 0, "v2": 0}, "ties": 1, "both_bad": 1, "pending": 0},
+                 "very_good": {"v1": 0, "v2": 0}, "ties": 1, "both_bad": 1, "pending": 0,
+                 "ratings": {model: dict.fromkeys(RATINGS.values(), 0) for model in ("v1", "v2")}},
             ])
 
 

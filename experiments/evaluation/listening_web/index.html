@@ -13,32 +13,43 @@
             <h1>Cori <span>Hörtest</span></h1>
             <p id="progress" role="status" aria-atomic="true"></p>
         </header>
-        <section id="trial" hidden aria-label="Hörvergleich">
+        <form id="trial" hidden aria-label="Hörvergleich">
             <div class="pair">
                 <article class="sample">
                     <button class="play" type="button" data-play="a" aria-label="A abspielen" aria-pressed="false">
                         <span class="icon" aria-hidden="true"></span><span class="letter">A</span>
                     </button>
-                    <div class="vote-row">
-                        <button class="vote" type="button" data-choice="a">A wählen</button>
-                        <button class="very-good" type="button" data-choice="a_good" aria-label="A gefällt mir sehr gut" title="A gefällt mir sehr gut">👍</button>
-                    </div>
+                    <fieldset class="scale">
+                        <legend>A bewerten</legend>
+                        <label title="Sehr gut"><input type="radio" name="a" value="2" aria-label="Sehr gut" required><span>++</span></label>
+                        <label title="Gut"><input type="radio" name="a" value="1" aria-label="Gut"><span>+</span></label>
+                        <label title="Neutral"><input type="radio" name="a" value="0" aria-label="Neutral"><span>=</span></label>
+                        <label title="Schlecht"><input type="radio" name="a" value="-1" aria-label="Schlecht"><span>-</span></label>
+                        <label title="Sehr schlecht"><input type="radio" name="a" value="-2" aria-label="Sehr schlecht"><span>--</span></label>
+                    </fieldset>
+                    <button class="secondary" type="button" data-choice="a">A wählen</button>
                 </article>
                 <article class="sample">
                     <button class="play" type="button" data-play="b" aria-label="B abspielen" aria-pressed="false">
                         <span class="icon" aria-hidden="true"></span><span class="letter">B</span>
                     </button>
-                    <div class="vote-row">
-                        <button class="vote" type="button" data-choice="b">B wählen</button>
-                        <button class="very-good" type="button" data-choice="b_good" aria-label="B gefällt mir sehr gut" title="B gefällt mir sehr gut">👍</button>
-                    </div>
+                    <fieldset class="scale">
+                        <legend>B bewerten</legend>
+                        <label title="Sehr gut"><input type="radio" name="b" value="2" aria-label="Sehr gut" required><span>++</span></label>
+                        <label title="Gut"><input type="radio" name="b" value="1" aria-label="Gut"><span>+</span></label>
+                        <label title="Neutral"><input type="radio" name="b" value="0" aria-label="Neutral"><span>=</span></label>
+                        <label title="Schlecht"><input type="radio" name="b" value="-1" aria-label="Schlecht"><span>-</span></label>
+                        <label title="Sehr schlecht"><input type="radio" name="b" value="-2" aria-label="Sehr schlecht"><span>--</span></label>
+                    </fieldset>
+                    <button class="secondary" type="button" data-choice="b">B wählen</button>
                 </article>
             </div>
             <div class="alternatives">
+                <button id="save" class="vote" type="submit" disabled>Bewertungen speichern</button>
                 <button class="secondary" type="button" data-choice="tie">Unentschieden</button>
                 <button class="secondary" type="button" data-choice="both_bad"><span aria-hidden="true">👎</span> Beide schlecht</button>
             </div>
-        </section>
+        </form>
         <p id="status" role="status"></p>
     </main>
 </body>

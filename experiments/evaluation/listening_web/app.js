@@ -5,6 +5,8 @@ const status = document.querySelector("#status");
 const progress = document.querySelector("#progress");
 const playButtons = [...document.querySelectorAll("[data-play]")];
 const voteButtons = [...document.querySelectorAll("[data-choice]")];
+const scales = [...trial.querySelectorAll(".scale")];
+const save = document.querySelector("#save");
 const audio = new Audio();
 audio.preload = "none";
 let currentTrial = null;
@@ -30,6 +32,7 @@ function show(next) {
     audio.removeAttribute("src");
     audio.load();
     syncPlayer();
+    trial.reset();
     currentTrial = next.id;
     trial.hidden = !currentTrial;
     if (Number.isInteger(next.total) && Number.isInteger(next.remaining)) {
@@ -37,6 +40,13 @@ function show(next) {
         progress.textContent = next.total + " " + noun + " · " + next.remaining + " offen";
     }
     status.textContent = currentTrial ? "" : "Danke. Du bist auf dem neuesten Stand.";
+}
+
+function updateVoteControls() {
+    voteButtons.forEach(button => { button.disabled = busy; });
+    scales.forEach(scale => { scale.disabled = busy; });
+    const ratings = new FormData(trial);
+    save.disabled = busy || !ratings.has("a") || !ratings.has("b");
 }
 
 async function read(response) {
@@ -73,27 +83,36 @@ async function play(clip) {
     }
 }
 
-async function vote(choice) {
+async function vote(ballot) {
     if (!currentTrial || busy) return;
     busy = true;
-    voteButtons.forEach(button => { button.disabled = true; });
+    updateVoteControls();
     try {
         const response = await fetch("/api/vote", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ id: currentTrial, choice }),
+            body: JSON.stringify({ id: currentTrial, ...ballot }),
         });
         show(await read(response));
+        if (currentTrial) playButtons[0].focus();
     } catch {
         status.textContent = "Deine Wahl konnte nicht gespeichert werden. Bitte versuche es erneut.";
     } finally {
-        voteButtons.forEach(button => { button.disabled = false; });
         busy = false;
+        updateVoteControls();
     }
 }
 
 playButtons.forEach(button => button.addEventListener("click", () => play(button.dataset.play)));
-voteButtons.forEach(button => button.addEventListener("click", () => vote(button.dataset.choice)));
+voteButtons.forEach(button => button.addEventListener("click", () => vote({ choice: button.dataset.choice })));
+trial.addEventListener("change", updateVoteControls);
+trial.addEventListener("submit", event => {
+    event.preventDefault();
+    const ratings = new FormData(trial);
+    if (ratings.has("a") && ratings.has("b")) {
+        vote({ ratings: { a: Number(ratings.get("a")), b: Number(ratings.get("b")) } });
+    }
+});
 document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
 window.addEventListener("focus", refresh);
 setInterval(refresh, 15000);
