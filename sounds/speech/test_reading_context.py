@@ -30,6 +30,18 @@ class TestContext(unittest.TestCase):
         self.assertEqual(choose(["she", "wound"], 1, past), "verb")
         self.assertEqual(choose(["close", "by"], 0, past), "other")
 
+    def test_read_after_just(self):
+        from reading_context import choose
+        past = [0, 0, 0, 0, 1]
+        bare = [0, 0, 1, 0, 0]
+        for prefix in ("", "please", "please , he said ,", "we should", "you'll", "try to"):
+            words = (prefix+" just read this").split()
+            self.assertEqual(choose(words, len(words)-2, past), "bare")
+        for prefix in ("i have", "she had", "they've"):
+            words = (prefix+" just read it").split()
+            self.assertEqual(choose(words, len(words)-2, bare), "past")
+        self.assertEqual(choose("she just read it".split(), 2, past), "past")
+
     def test_occurrences(self):
         from reading_context import Context, Roles
         from cori import pronounce

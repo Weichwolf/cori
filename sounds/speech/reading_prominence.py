@@ -126,7 +126,9 @@ def predict(text, phones, counts, silence, config, *, inside=False, base=None, h
     if config.get("conditioned"):
         rows = condition(rows, base)
     sentence = "depth" in config
-    lengths = sentence_lengths(parts) if sentence else [len(words) for words, _, _ in parts]
+    lengths = [len(words) for words, _, _ in parts]
+    if sentence and "codes" not in config:
+        lengths = sentence_lengths(parts)
     padded = nn.utils.rnn.pad_sequence(rows.split(lengths), batch_first=True)
     valid = torch.arange(padded.shape[1]) < torch.tensor(lengths)[:, None]
     scores = []
@@ -208,6 +210,9 @@ class SentencePitch(nn.Module):
 
 
 def sentence_model(config):
+    if "codes" in config:
+        from reading_codes import Codes
+        return Codes(config["width"], config["depth"], config["codes"], config["residual"], config["choice"])
     if config.get("rhythm"):
         from reading_rhythm import Rhythm
         return Rhythm(config["width"], config["depth"], config["components"],

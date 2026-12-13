@@ -63,6 +63,14 @@ def choose(words, i, probs):
     after = words[i+1] if i+1 < len(words) else ""
     modal = before in MODALS or before.endswith("'ll")
     if word == "read":
+        # An intervening adverb may separate the auxiliary from the verb.
+        # In particular, dialogue tags can interrupt a polite imperative.
+        if before == "just":
+            lead = words[i-2] if i >= 2 else ""
+            if not lead or (lead == "," and "please" in words[:i-2]):
+                return "bare"
+            before = lead
+            modal = before in MODALS or before.endswith("'ll")
         if before in ("have", "has", "had", "i've", "we've", "they've", "you've",
                       "haven't", "hasn't", "hadn't", "already"):
             return "past"

@@ -65,7 +65,8 @@ def prepare(folder, path):
         words.append(torch.arange(len(rows))+len(clause_ids)-len(rows))
         values.append(rows if split(name) != 2 else torch.cat((rows[:, :5], torch.zeros_like(rows[:, 5:])), 1))
     pad = torch.nn.utils.rnn.pad_sequence
-    data = dict(rows=torch.cat(values), parts=parts, groups=pad(passages, True, -1),
+    data = dict(names=[name for name, _, _ in items], rows=torch.cat(values),
+                parts=parts, groups=pad(passages, True, -1),
                 words=pad(words, True, -1), clauses=torch.tensor(clause_ids),
                 split=torch.tensor([split(n) for n, _, _ in items]),
                 pairs=[torch.tensor(p) for p in panels])
