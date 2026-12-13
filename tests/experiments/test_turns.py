@@ -86,6 +86,32 @@ class TurnTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "Missing frozen reading"):
                 collect(Path(folder), ["inverted"])
 
+    def test_waveform_pause_edit_preserves_speech_and_changes_only_gap_length(self):
+        from experiments.neural.turn_playback import retime_pauses
+        from inference.models.vocoder import STEP
+
+        source = np.zeros((9, 12))
+        source[:, 2] = [1, 1, 2, 2, 1, 3, 4, 1, 1]
+        source[[2, 5, 6], 7] = 1
+        source[[2, 5, 6], -1] = -.9
+        schedule = source[[2, 3, 4, 4, 4, 5, 1, 6, 7]].copy()
+        schedule[schedule[:, 2] != 1, 0] = 5
+        audio = np.arange(len(source)*STEP, dtype=np.int16)
+        gain = audio.astype(np.float32)/1000
+        edited, envelope, control = retime_pauses(audio, gain, source, schedule, 1)
+        original_speech = source[:, 2] != 1
+        edited_speech = schedule[:, 2] != 1
+        self.assertEqual(len(edited), len(schedule)*STEP)
+        np.testing.assert_array_equal(edited.reshape(-1, STEP)[edited_speech],
+                                      audio.reshape(-1, STEP)[original_speech])
+        np.testing.assert_array_equal(envelope.reshape(-1, STEP)[edited_speech],
+                                      gain.reshape(-1, STEP)[original_speech])
+        np.testing.assert_array_equal(control[edited_speech], source[original_speech])
+        np.testing.assert_array_equal(edited[6*STEP:7*STEP], 0)
+        schedule[5, 2] = 5
+        with self.assertRaisesRegex(ValueError, "same speech phone and word clock"):
+            retime_pauses(audio, gain, source, schedule, 1)
+
     def test_blend_and_tail_use_same_total(self):
         from inference.models.reading_turns import adjust
         from inference.models.vocoder import RATE, STEP

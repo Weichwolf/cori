@@ -98,6 +98,9 @@ level-matched pairs. Reference-first excerpts target the improved pause
 on `614-008`, the remaining error on `614-005`, and the reporting tag on
 `515-010`. Direct listening audio was unavailable to the reviewer. Keep
 the mixed fits as timing candidates for the next listening comparison.
+The [waveform pause study](neural-waveform-pauses.md) applies the same gap
+schedule to the rendered parent and measures what changes when it keeps
+the spoken samples intact.
 
 ## Reproduction
 
