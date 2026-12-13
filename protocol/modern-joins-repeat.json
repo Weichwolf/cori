@@ -1,0 +1,17 @@
+{
+  "purpose": "Additional streamed commas in natural dialogue, narration and asides.",
+  "cases": [
+    ["a", "The keys, as it turned out, were in the lock."],
+    ["b", "“Yes, darling, I know.” She hung up."],
+    ["c", "The dog, tired of waiting, went back to bed."],
+    ["d", "On a wet night in November, the last train left the station."],
+    ["e", "“If you can hear me, raise your hand.”"],
+    ["f", "We needed milk, eggs, bread and a packet of tea."],
+    ["g", "It was, I admit, a rather expensive mistake."],
+    ["h", "“Look,” she said, “the lights are coming back on.”"],
+    ["i", "By noon, however, the queue stretched round the corner."],
+    ["j", "He was still smiling, even as the doors closed."],
+    ["k", "“Oh, good, you're here.” The relief was obvious."],
+    ["l", "The instructions were clear, simple, and entirely wrong."]
+  ]
+}

@@ -18,6 +18,7 @@ The [rhythm study](neural-rhythm.md) tests joint pitch and duration and calibrat
 The [passage history study](neural-history.md) measures how changing earlier clauses affects the same words.
 The [discrete contour study](neural-codes.md) separates acoustic reconstruction from text prediction.
 The [pitch motion study](neural-shape.md) tests clause register, pitch peaks and movement on a fixed clock.
+The [comma timing study](neural-joins.md) evaluates the speech and silence on both sides of a printed comma.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

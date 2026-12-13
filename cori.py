@@ -349,6 +349,10 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
     if "pace" in state:
         from reading_pace import adjust as adjust_pace
         counts = adjust_pace(text, features, counts, vocab[SILENCE], state["pace"])
+    if "joins" in state and "," in text:
+        from reading_joins import adjust as adjust_joins
+        internal = [i for i in pauses if i not in (0, len(counts)-1)]
+        counts = adjust_joins(text, features, counts, vocab[SILENCE], internal, state["joins"])
     parallel_pitch = None
     if "parallel" in state:
         from reading_parallel import adjust as parallel_adjust
