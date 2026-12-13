@@ -234,7 +234,7 @@ def load_network(state):
     if reading and "acoustic" in state:
         from reading_codec import Acoustic
         params = state["acoustic"]
-        net.acoustic = Acoustic(state["width"], params["mode"], params["width"])
+        net.acoustic = Acoustic(state["width"], params["mode"], params["width"], limit=params.get("limit"))
         net.acoustic.load_state_dict(params["weights"])
         net.acoustic_shape = params.get("shape")
         if params.get("releases"):
