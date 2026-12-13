@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="de">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Cori · Hörtest</title>
+    <link rel="stylesheet" href="/app.css">
+    <script src="/app.js" defer></script>
+</head>
+<body>
+    <main>
+        <h1>Cori <span>Hörtest</span></h1>
+        <section id="trial" hidden aria-label="Hörvergleich">
+            <div class="pair">
+                <article class="sample">
+                    <button class="play" type="button" data-play="a" aria-label="A abspielen" aria-pressed="false">
+                        <span class="icon" aria-hidden="true"></span><span class="letter">A</span>
+                    </button>
+                    <button class="vote" type="button" data-choice="a">A wählen</button>
+                </article>
+                <article class="sample">
+                    <button class="play" type="button" data-play="b" aria-label="B abspielen" aria-pressed="false">
+                        <span class="icon" aria-hidden="true"></span><span class="letter">B</span>
+                    </button>
+                    <button class="vote" type="button" data-choice="b">B wählen</button>
+                </article>
+            </div>
+            <button class="tie" type="button" data-choice="tie">Unentschieden</button>
+        </section>
+        <p id="status" role="status"></p>
+    </main>
+</body>
+</html>
