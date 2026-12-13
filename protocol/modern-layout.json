@@ -1,0 +1,17 @@
+{
+  "purpose": "Short unpunctuated titles and paragraph breaks in fresh English.",
+  "cases": [
+    ["station", "The Last Train\n\n\nWe reached the station just after midnight."],
+    ["water", "A Glass of Water\n\n\nMy sister was waiting by the window."],
+    ["green", "The Green Door\n\n\nThere was no number on the house."],
+    ["storm", "After the Storm\n\n\nThe garden was full of broken branches."],
+    ["friday", "Friday\n\n\nNobody came to work that morning."],
+    ["meeting", "Our First Meeting\n\n\nI remember the smell of fresh bread."],
+    ["note", "A short note\n\nYour keys are on the table."],
+    ["library", "At the library\n\nShe was looking for a book about birds."],
+    ["answer", "His answer\n\n“I won't be back before six.”"],
+    ["street", "Down the street\n\nA group of children were playing outside."],
+    ["first", "First things first\n\nWe had to find a place to stay."],
+    ["news", "The news from home\n\nMy father had sold the car."]
+  ]
+}

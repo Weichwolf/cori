@@ -29,7 +29,7 @@ def neighbors(gaps, valid):
     return torch.stack([windows[..., :4].any(-1), windows[..., 5:].any(-1)], -1).float()
 
 
-def loss(z, y, valid, auxiliary):
+def loss(z, y, valid, auxiliary, emphasis=0.):
     gap = y[..., 0]
     hz = y[..., 1:3]
     targets = (gap[..., None] >= y.new_tensor(LEVELS)).float()
@@ -38,14 +38,17 @@ def loss(z, y, valid, auxiliary):
     pitch = (hz.clamp_min(1)/194).log()*5
     errors += .05*((z[..., 7:9]-pitch).abs()*(hz > 0)).mean(-1)
     if auxiliary:
-        errors += .25*bce(z[..., 9:], neighbors(gap, valid), reduction="none").mean(-1)
+        errors += .25*bce(z[..., 9:11], neighbors(gap, valid), reduction="none").mean(-1)
+    if emphasis:
+        pace = F.smooth_l1_loss(z[..., 11:15], y[..., 3:7], beta=.3, reduction="none")
+        errors += emphasis*pace.mean(-1)
     return (errors*valid).sum()/valid.sum().clamp_min(1)
 
 
-def fit(data, seed, width, depth, auxiliary, epochs):
+def fit(data, seed, width, depth, auxiliary, epochs, emphasis=0.):
     x, y, groups, held = data
     torch.manual_seed(seed)
-    net = Breath(x.size(1), width, depth).cuda()
+    net = Breath(x.size(1), width, depth, 4 if emphasis else 0).cuda()
     opt = torch.optim.AdamW(net.parameters(), lr=.002, fused=True)
     start, end = [torch.cuda.Event(enable_timing=True) for _ in range(2)]
     torch.cuda.reset_peak_memory_stats()
@@ -65,7 +68,7 @@ def fit(data, seed, width, depth, auxiliary, epochs):
             batch = blocks[k]
             valid = batch >= 0
             z = net(x[batch], valid)
-            value = loss(z, y[batch].masked_fill(~valid[..., None], 0), valid, auxiliary)
+            value = loss(z, y[batch].masked_fill(~valid[..., None], 0), valid, auxiliary, emphasis)
             opt.zero_grad(set_to_none=True)
             value.backward()
             torch.nn.utils.clip_grad_norm_(net.parameters(), 1.)

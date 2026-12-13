@@ -66,7 +66,8 @@ def benchmark(cases):
         inside = False
         previous = None
         for sentence in sentences(io.BytesIO(text.encode()), tag_gaps=state.get("tag_gaps", False),
-                                  paragraphs="paragraphs" in state):
+                                  paragraphs="paragraphs" in state,
+                                  layout="layout" in state.get("paragraphs", {})):
             start = time.perf_counter()
             x = frame_inputs(net, sentence, lex, state, streaming=True, inside=inside, previous=previous)
             if "paragraphs" in state:

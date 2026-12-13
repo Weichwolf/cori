@@ -166,7 +166,10 @@ def predict(text, bundle):
         previous, offset = mark, offset+len(words)
     if not rows:
         return {}
-    if "semantic" in bundle:
+    if bundle.get("sentence_context"):
+        from reading_phrasing import score
+        scores = score(text, rows, bundle)
+    elif "semantic" in bundle:
         from reading_semantics import score
         scores = score(rows, bundle)
     else:

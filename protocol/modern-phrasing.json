@@ -1,0 +1,21 @@
+{
+  "purpose": "Unpunctuated stretches inside longer contemporary sentences with changing context.",
+  "cases": [
+    ["bike", "At the far end of the street where the old cinema used to stand there is a little shop that sells second hand bicycles."],
+    ["office", "I was halfway through the long list of messages that had arrived while I was away when the lights in the office went out."],
+    ["clouds", "After the last of the heavy clouds had moved away towards the sea we could see the mountains quite clearly from the kitchen window."],
+    ["walk", "I was tired, but the thought of spending another hour on a crowded train at the end of a long day was enough to make me walk."],
+    ["music", "The first time I heard the children from the village school sing together in the old town hall I thought of my father."],
+    ["bus", "Nobody who had been standing outside the station in the rain for nearly an hour was in the mood for another joke about the bus."],
+    ["driver", "When the driver finally managed to turn the car round in the narrow lane behind the church we were already late for the wedding."],
+    ["coat", "There was a little girl in a bright yellow coat standing on the other side of the road with a dog almost as big as she was."],
+    ["call", "The noise of the traffic outside the hotel was so loud that the man on the other end of the call could barely hear a word I said."],
+    ["snow", "By the time I reached the house at the top of the hill the snow had covered every trace of the path we had taken that morning."],
+    ["table", "It was only when I tried to lift the small wooden box at the back of the cupboard that I noticed the letter on the table."],
+    ["door", "She looked up, and for the first time since the stranger had appeared at the door of the empty cottage I could see that she was afraid."],
+    ["key", "I knew that somewhere among the old receipts and train tickets at the bottom of my bag there had to be a key."],
+    ["tickets", "Anyone who bought a ticket for the evening performance before the change of date was announced can still ask for their money back."],
+    ["garden", "There is a narrow strip of garden between the back of the house and the wall that separates us from the railway line."],
+    ["night", "It was a warm night. From the open window of the bedroom at the front of the house I could hear the sound of people singing in the street."]
+  ]
+}

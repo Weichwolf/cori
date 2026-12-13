@@ -11,12 +11,12 @@ from reading_boundaries import LEVELS, duration
 class Breath(nn.Module):
     """Share evidence between nearby candidate positions without crossing padding."""
 
-    def __init__(self, size, width, depth):
+    def __init__(self, size, width, depth, extra=0):
         super().__init__()
         self.front = nn.Sequential(nn.Linear(size, width), nn.SiLU(), nn.Dropout(.25))
         self.blocks = nn.ModuleList(nn.Conv1d(width, width, 3, padding=d, dilation=d)
                                     for d in (1, 2, 4)[:depth])
-        self.head = nn.Sequential(nn.Linear(width, 32), nn.SiLU(), nn.Linear(32, len(LEVELS)+4))
+        self.head = nn.Sequential(nn.Linear(width, 32), nn.SiLU(), nn.Linear(32, len(LEVELS)+4+extra))
 
     def forward(self, x, valid):
         mask = valid.unsqueeze(-1)
@@ -33,7 +33,7 @@ def probabilities(x, lengths, bundle):
     valid = torch.arange(padded.size(1)) < torch.tensor(lengths)[:, None]
     scores = []
     for weights in bundle["states"]:
-        net = Breath(x.size(1), bundle["width"], bundle["depth"])
+        net = Breath(x.size(1), bundle["width"], bundle["depth"], bundle.get("extra", 0))
         net.load_state_dict(weights)
         scores.append(net.eval()(padded, valid)[valid][:, :len(LEVELS)].sigmoid())
     return torch.stack(scores).mean(0)

@@ -63,6 +63,9 @@ def lead(previous, text, config, minimum):
         return minimum
     before, tail = previous
     left, mark = list(clauses(before, complete=True))[-1]
+    if not mark and "layout" in config:
+        ms = config["layout"][3 if text.startswith("\n\n\n") else 2]
+        return max(minimum, round(ms*RATE/(1000*STEP))-tail)
     if mark not in (".", "?", "!"):
         return minimum
     right, end = next(clauses(text, complete=True))
@@ -73,3 +76,26 @@ def lead(previous, text, config, minimum):
 def previous_chunk(text, frames):
     import math
     return text, round(7*math.exp(float(frames[0, -1, -2])))
+
+
+def unmarked(text, config):
+    """Return the word index and learned duration of unpunctuated blank lines."""
+    from control_clause import clauses
+    parts = re.split(r"(\n(?:[ \t\r]*\n)+)", text)
+    result = {}
+    offset = 0
+    for index in range(1, len(parts), 2):
+        section = list(clauses(parts[index-1], complete=True))
+        offset += sum(len(words) for words, _ in section)
+        if section and not section[-1][1] and WORD.search(chunks(parts[index+1])):
+            result[offset] = config[min(3, parts[index].count("\n"))]
+    return result
+
+
+def merge_layout(text, config, breaks):
+    """Keep at least three words between a predicted breath and a forced gap."""
+    forced = unmarked(text, config)
+    for index in forced:
+        for nearby in range(index-2, index+3):
+            breaks.pop(nearby, None)
+    breaks.update({index: ms/1000 for index, ms in forced.items()})

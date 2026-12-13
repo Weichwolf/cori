@@ -239,6 +239,9 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
     elif "breaks" in state:
         from reading_breaks import predict_breaks
         breaks = predict_breaks(text, state["breaks"], state.get("break_threshold", .6))
+    if "layout" in state.get("paragraphs", {}) and "\n" in text:
+        from reading_paragraphs import merge_layout
+        merge_layout(text, state["paragraphs"]["layout"], breaks)
     features, pauses = pronounce(text, lexicon, vocab, clauses, positions,
                                  state.get("pronunciations"), breaks, getattr(net, "roles", None),
                                  getattr(net, "forms", None))
@@ -341,7 +344,8 @@ def stream_audio(source, lexicon, state):
     decoder = vocoder(device, state)
     inside = False
     previous = None
-    for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state):
+    for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state,
+                              layout="layout" in state.get("paragraphs", {})):
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside, previous=previous)
             if "paragraphs" in state:

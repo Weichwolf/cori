@@ -34,7 +34,9 @@ printf 'The sea was quiet.\n\nWhere was everyone?\n' | python cori.py neural --s
 ```
 
 A blank line after a sentence requests a [learned paragraph pause](docs/neural-paragraphs.md)
-in both full and streamed readings. Streaming reads UTF-8 sentences from stdin. Omit `-o` for terminal playback
+in both full and streamed readings. After an [unpunctuated heading](docs/neural-phrasing.md),
+one blank line requests 0.90 seconds and two or more request 2.37 seconds.
+Streaming reads UTF-8 sentences from stdin. Omit `-o` for terminal playback
 or pipe stdout as mono 22050 Hz signed little-endian PCM16.
 See [streaming and sentence training](docs/neural-stream.md) for latency,
 input boundaries and listening results.
