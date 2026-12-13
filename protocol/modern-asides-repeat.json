@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent streamed examples of dialogue tags, lists and parenthetical phrases.",
+  "cases": [
+    ["a", "The flight was, we discovered, delayed until Friday."],
+    ["b", "“Please, Dad, don't put that online.”"],
+    ["c", "The little green light, for some reason, kept flashing."],
+    ["d", "He brought towels, blankets, pillows, and a torch."],
+    ["e", "“That,” the driver said, “is the end of the line.”"],
+    ["f", "The view, I must admit, was worth the climb."],
+    ["g", "Yes, well, perhaps, but who paid for it?"],
+    ["h", "It was, after all, her first day at school."],
+    ["i", "The first customer, a young man, wanted his money back."],
+    ["j", "“Now, listen, I can explain.”"],
+    ["k", "The phone, fortunately, was still in the taxi."],
+    ["l", "The box contained a map, a ticket, a receipt, and a small blue envelope."]
+  ]
+}

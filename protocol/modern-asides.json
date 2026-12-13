@@ -1,0 +1,17 @@
+{
+  "purpose": "Contemporary sentences with short asides and lists between two or more commas.",
+  "cases": [
+    ["a", "The train was, in fact, already at the platform."],
+    ["b", "“Yes, of course, I'll send you the link.”"],
+    ["c", "The delivery driver, to my surprise, knew my name."],
+    ["d", "“No, no, no, that's the wrong cable!”"],
+    ["e", "She sent the pictures, all of them, to the family group."],
+    ["f", "The cinema, sadly, had closed for good."],
+    ["g", "He ordered coffee, toast, eggs, and a second cup of coffee."],
+    ["h", "“This,” she whispered, “is where they keep the cameras.”"],
+    ["i", "My bicycle, or rather, what was left of it, lay outside."],
+    ["j", "It was, I think, the last time I saw her smile."],
+    ["k", "The road, though narrow, was perfectly safe."],
+    ["l", "Well, yes, actually, I do have a spare key."]
+  ]
+}

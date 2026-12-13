@@ -353,6 +353,10 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_joins import adjust as adjust_joins
         internal = [i for i in pauses if i not in (0, len(counts)-1)]
         counts = adjust_joins(text, features, counts, vocab[SILENCE], internal, state["joins"])
+    if "asides" in state and text.count(",") >= 2:
+        from reading_asides import adjust as adjust_asides
+        internal = [i for i in pauses if i not in (0, len(counts)-1)]
+        counts = adjust_asides(text, features, counts, vocab[SILENCE], internal, state["asides"])
     parallel_pitch = None
     if "parallel" in state:
         from reading_parallel import adjust as parallel_adjust
