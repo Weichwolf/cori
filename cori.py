@@ -5,6 +5,7 @@
 import argparse
 from functools import lru_cache
 from importlib.util import find_spec
+import io
 import os
 from pathlib import Path
 import re
@@ -566,7 +567,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", nargs="?", metavar="ENGINE",
                         help="Optional engine (default: neural). Use --list for available engines.")
-    parser.add_argument("text", nargs="?", metavar="TEXT", help="English text to speak")
+    parser.add_argument("text", nargs="?", metavar="TEXT", help="English text to play as it is generated")
     parser.add_argument("--stream", action="store_true",
                         help="Read UTF-8 stdin, play on a terminal, pipe 22050 Hz mono s16le or save WAV with -o")
     parser.add_argument("--vocoder", choices=("hifi", "vocos"),
@@ -604,11 +605,19 @@ def parse_args(argv=None):
     return parser, args
 
 
+def write_reading(args, lexicon, state, *, coreml=None):
+    from reading_stream import write
+
+    source = sys.stdin.buffer if args.stream else io.BytesIO(args.text.encode())
+    # Different convolution shapes can otherwise switch TF32 kernels at seams.
+    with torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
+        write(stream_audio(source, lexicon, state, coreml=coreml), args.output,
+              playback=not args.stream)
+
+
 def play_bundle(args, folder):
-    import io
     from reading_bundle import Bundle
     from reading_graphs import installed
-    from reading_stream import write
 
     bundle = Bundle(folder)
     if args.verify_bundle:
@@ -623,14 +632,10 @@ def play_bundle(args, folder):
     dictionary = (bundle.assets/"pronunciation.dict" if args.dictionary == WORK/"hard20/pronunciation.dict"
                   else args.dictionary)
     lexicon = read_lexicon(dictionary)
-    source = sys.stdin.buffer if args.stream else io.BytesIO(args.text.encode())
-    output = args.output if args.stream or args.output else WORK/"neural.wav"
-    with installed(coreml, bundle.assets), torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
-        write(stream_audio(source, lexicon, state, coreml=coreml), output)
-    if not args.stream:
-        print(output, flush=True)
-        if not args.output:
-            play_file(output)
+    with installed(coreml, bundle.assets):
+        write_reading(args, lexicon, state, coreml=coreml)
+    if not args.stream and args.output is not None and args.output != Path("-"):
+        print(args.output, flush=True)
 
 
 def play_file(path):
@@ -690,11 +695,8 @@ def main():
                 raise ValueError("--coreml requires a neural reading checkpoint and HiFi-GAN")
             coreml = CoreMLReader(args.coreml, model, lambda: vocoder("cpu", state))
         lexicon = read_lexicon(args.dictionary)
-        if args.stream:
-            from reading_stream import write
-            # Different convolution shapes can otherwise switch TF32 kernels at seams.
-            with torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
-                write(stream_audio(sys.stdin.buffer, lexicon, state, coreml=coreml), args.output)
+        if args.stream or (state["kind"] == "reading" and args.output in (None, Path("-"))):
+            write_reading(args, lexicon, state, coreml=coreml)
             return
         controls = predict(args.text, lexicon, state, coreml=coreml)
     except (ValueError, OSError) as e:
