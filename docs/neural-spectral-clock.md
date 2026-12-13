@@ -47,6 +47,71 @@ same models on the 109 later four-book development excerpts. Use
 [fresh modern prompts](../protocol/modern-spectral-clock.json) for
 standalone rendering without a distance score.
 
+## Results
+
+The fitting mask retained 279,814 frames across 512 passages and the
+inner mask retained 71,012 across 128 passages. Fitting took 1.5–2.9 s
+per arm and seed on the RTX 3060, with peak allocations of 1.08–1.24 GiB.
+Times exclude cache preparation. The parent inner errors were 0.7460
+on the nominal frames and 0.3287 on the level-normalized envelopes.
+Both diagnostics improved at the selected checkpoints.
+
+| Arm | Seed 841 selected step | Nominal error | Envelope error | Seed 842 selected step | Nominal error | Envelope error |
+|---|---:|---:|---:|---:|---:|---:|
+| Point | 240 | .7304 | .3262 | 80 | .7329 | .3268 |
+| Shape | 240 | .7352 | .3259 | 240 | .7376 | .3263 |
+| Wave | 240 | .7372 | .3264 | 240 | .7383 | .3265 |
+
+Thirteen new paragraphs passed scoring, with 880 words and 5,279 common
+voiced samples. Two text anchors had low coverage and one endpoint could
+not be found. Both sections were downloaded after the frozen render
+manifest was written.
+
+| Reader | Scarlet median mel, dB | Scarlet median F0, cents | Scarlet median word level error, dB | Four-book median mel, dB | Four-book median F0, cents |
+|---|---:|---:|---:|---:|---:|
+| Parent | 5.783 | 128.30 | 1.907 | 5.336 | 119.44 |
+| Point 841 | 5.811 | 126.73 | 1.880 | 5.355 | 118.08 |
+| Shape 841 | 5.786 | 126.73 | 1.850 | 5.319 | 119.44 |
+| Wave 841 | 5.789 | 128.30 | 1.868 | 5.319 | 119.44 |
+| Point 842 | 5.799 | 124.60 | 1.894 | 5.355 | 118.08 |
+| Shape 842 | 5.773 | 126.73 | 1.863 | 5.324 | 119.44 |
+| Wave 842 | 5.781 | 126.95 | 1.889 | 5.327 | 119.44 |
+| Intervals pitch | 5.790 | 116.76 | 1.938 | 5.339 | 116.23 |
+| Combined | 5.789 | 116.76 | 1.851 | 5.318 | 116.23 |
+
+Point increased the mean passage distance by 0.040 and 0.042 dB
+over the parent. Shape changes were −0.002 and −0.003 dB.
+Wave changes were +0.010 and −0.003 dB. The descriptive paired
+passage bootstrap intervals for Shape and Wave span zero in both
+seeds. The combined reader has the same median pitch error as
+Intervals and lower relative level error.
+
+On the 109 earlier passages and 2,905 words, Shape reduced mean
+passage mel distance by 0.032 and 0.021 dB across the two seeds.
+Wave reduced it by 0.022 and 0.023 dB. Relative to Intervals pitch
+alone, Combined reduced the earlier-panel mean by 0.031 dB
+[−0.036, −0.025]. On the new panel that change was 0.007 dB in the
+same direction [−0.017, +0.003]. These passage intervals are descriptive
+and use comparisons within recordings. The acoustic controls were
+identical within each fixed-pitch group, and median duration error
+remained 24.44 ms on Scarlet and 22.20 ms on the earlier panel.
+The tests leave a spectral gap of more than 0.7 dB to the 5 dB goal
+on this independent sample. Retain Combined as a listening candidate.
+
+On 6,996 common earlier-panel word phase samples with strong original
+harmonics, median absolute harmonicity error was 3.519 dB for Parent,
+3.549 for Intervals and 3.774 for Combined. All acoustic arms increased
+this error. The small spectral gains do not establish a timbre or
+naturalness advantage.
+
+The largest Shape 842 spectral improvement and regression are 611-007
+and 622-008. Local files contain level-matched original-first trios
+with anonymous renderer order. This session could verify the WAV files
+and did not have access to their audible contents. The standalone CPU
+Wave 841 command produced 7.60 s of 22,050 Hz mono audio on a new prompt.
+The Combined CLI produced the first CPU PCM after 4.03 s while stdin
+was still open. That two-sentence stream contained 5.76 s of audio.
+
 ## Reproduction
 
 ```sh
