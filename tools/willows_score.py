@@ -23,6 +23,7 @@ from tools.willows_panel import panel, paragraphs
 from tools.turn_score import spans
 from tools.oracle_score import measure
 from tools.listening_pairs import normalize
+from tools.repeat_harmonics import harmonicity
 from build_bank import read_tier
 from control_clause import clauses
 from fetch_corpus import valid
@@ -148,7 +149,7 @@ def accent_direction(text, pitch, shared):
     return dict(pairs=int(count), correct=correct.tolist())
 
 
-def score(root, data, models, clips, grids, output, *, accents=False):
+def score(root, data, models, clips, grids, output, *, accents=False, harmonics=False):
     results = []
     ranges_path = clips.parent.parent/"reference-ranges.json"
     ranges = json.loads(ranges_path.read_bytes()) if ranges_path.exists() else {}
@@ -177,10 +178,14 @@ def score(root, data, models, clips, grids, output, *, accents=False):
             print(key, "reference word too short on the evaluation clock", flush=True)
             continue
         values = [reference]
+        if harmonics:
+            hnr_values = [harmonicity((words, active, signal, ASR_RATE, hop/ASR_RATE), len(times))]
         for model in models:
             w, active, _, rate, step = spans(root/model, key, 1)
             audio = .1*normalize(root/model/(key+".wav"))
             values.append(measure(audio, w, active, rate, round(step*rate), len(times)))
+            if harmonics:
+                hnr_values.append(harmonicity((w, active, audio, rate, step), len(times)))
         mel, pitch, duration, level = map(np.stack, zip(*values))
         shared = np.isfinite(pitch).all(0)
         span = None
@@ -194,6 +199,11 @@ def score(root, data, models, clips, grids, output, *, accents=False):
                             voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist(), pitch_span=span))
         if accents:
             results[-1]["accent_direction"] = accent_direction(text, pitch, shared)
+        if harmonics:
+            hn = np.stack(hnr_values)
+            strong = hn[0] >= 10
+            shared_hn = strong & np.isfinite(hn).all(0)
+            results[-1].update(strong_harmonics=int(strong.sum()), harmonicity=hn[:, shared_hn].tolist())
         # Keep the original first and randomize the model order at a common active RMS.
         order = np.random.default_rng(int(key.replace("-", ""))).permutation(models)
         start = max(0, round((times[0][0]-.08)*RATE))
@@ -219,6 +229,12 @@ def score(root, data, models, clips, grids, output, *, accents=False):
         count = sum(r["accent_direction"]["pairs"] for r in results)
         correct = np.sum([r["accent_direction"]["correct"] for r in results], axis=0)
         print("Accent direction", count, (correct/max(count, 1)).round(4))
+    if harmonics:
+        h = np.concatenate([r["harmonicity"] for r in results], axis=1)
+        print("Strong reference HNR samples", sum(r["strong_harmonics"] for r in results), "shared", h.shape[1])
+        if h.shape[1]:
+            print("Median HNR incl reference", np.median(h, axis=1).round(3))
+            print("Median absolute HNR error", np.median(abs(h[1:]-h[:1]), axis=1).round(3))
 
 
 if __name__ == "__main__":
@@ -230,6 +246,8 @@ if __name__ == "__main__":
     cli.add_argument("--protocol", type=Path, help="Use the same protocol as the frozen render")
     cli.add_argument("--accents", action="store_true",
                      help="Also compare within-clause pitch direction between words")
+    cli.add_argument("--harmonics", action="store_true",
+                     help="Compare harmonicity at shared phase points in strongly voiced reference words")
     reference = cli.add_mutually_exclusive_group(required=True)
     reference.add_argument("--whisper-model", type=Path)
     reference.add_argument("--aligned-reference", type=Path,
@@ -244,4 +262,4 @@ if __name__ == "__main__":
         grids = args.aligned_reference/"grids/cori"
     else:
         clips, grids = references(args.source, data, args.output, args.whisper_model, args.edition)
-    score(args.frozen, data, models, clips, grids, args.output, accents=args.accents)
+    score(args.frozen, data, models, clips, grids, args.output, accents=args.accents, harmonics=args.harmonics)

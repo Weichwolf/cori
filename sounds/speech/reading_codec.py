@@ -18,9 +18,10 @@ def lookup(ids, centres):
 
 
 class Acoustic(nn.Module):
-    def __init__(self, size, mode, width=128):
+    def __init__(self, size, mode, width=128, *, limit=None):
         super().__init__()
         self.mode = mode
+        self.limit = limit
         self.register_buffer("basis", torch.zeros(16, 80))
         self.register_buffer("centres", torch.zeros(4, 64, 4))
         self.project = nn.Linear(size, width)
@@ -51,6 +52,8 @@ class Acoustic(nn.Module):
 
     def forward(self, hidden, mel, valid):
         correction = self.decode(self.predict(hidden, valid))
+        if self.limit is not None:
+            correction = self.limit*(correction/self.limit).tanh()
         return mel+correction*valid.unsqueeze(-1)
 
 

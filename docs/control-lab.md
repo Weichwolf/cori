@@ -12,6 +12,8 @@ See the [dialogue experiments](neural-narration.md) for the latest context and l
 The [corpus pitch study](neural-corpus-pitch.md) compares adaptation and range calibration on two reserved audiobook sections.
 The [word pitch label study](neural-word-labels.md) compares ordinary and checked vowel pitch on the same words.
 The [book sampling study](neural-book-balance.md) tests word pitch transfer on a separate audiobook.
+The [spectral clock study](neural-spectral-clock.md) compares locally matched spectral envelopes and training through Vocos.
+The [Vocos projection study](neural-vocos-harmonics.md) compares waveform training with and without harmonic supervision.
 The [repeated clause study](neural-parallel.md) also checks sensitivity to pitch tracking settings.
 The [confidence experiment](neural-reliability.md) compares training losses on the full sentence inventory.
 The [pitch response experiment](neural-response.md) measures transfer through the acoustic model and vocoder.
