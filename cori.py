@@ -254,7 +254,7 @@ def load_network(state):
 
 
 def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None,
-                 previous_inside=False):
+                 previous_inside=False, reset_history=None):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
@@ -374,6 +374,12 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
     if "questions" in state and "?" in text:
         from reading_questions import annotate
         frames = annotate(text, features, counts, frames, vocab[SILENCE])
+    if "resets" in state:
+        from reading_resets import adjust as adjust_resets
+        if ("prominence" not in state or "style" in state or "questions" in state
+                or not state.get("relative", {}).get("reset_level")):
+            raise ValueError("Sentence resets require the prominence clock and reset level envelope")
+        frames = adjust_resets(net, frames, vocab[SILENCE], text, inside, state["resets"], reset_history)
     return torch.from_numpy(frames)[None]
 
 
@@ -409,12 +415,13 @@ def stream_audio(source, lexicon, state, *, trace=None):
     inside = False
     previous = None
     previous_inside = False
+    reset_history = {}
     for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state,
                               layout="layout" in state.get("paragraphs", {}),
                               inverted="inverted" in state.get("relative", {})):
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside,
-                             previous=previous, previous_inside=previous_inside)
+                             previous=previous, previous_inside=previous_inside, reset_history=reset_history)
             previous_inside = inside
             if "paragraphs" in state or "turns" in state:
                 from reading_paragraphs import previous_chunk

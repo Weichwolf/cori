@@ -12,6 +12,7 @@ The [hierarchy experiment](neural-hierarchy.md) tests clause register and feedba
 The [coordination study](neural-coordination.md) compares joint and independent timing, pitch and level prediction.
 The [phrase pace study](neural-phrase-pace.md) measures rounded durations across the larger inventory.
 The [sentence pause study](neural-turns.md) measures dialogue and narration gaps in full and streamed playback.
+The [sentence onset study](neural-sentence-resets.md) compares joint timing, pitch and intensity in complete and streamed readings.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

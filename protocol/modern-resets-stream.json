@@ -1,0 +1,17 @@
+{
+  "purpose": "Unseen streamed dialogue and narrative transitions.",
+  "cases": [
+    ["a", "“Did it work?” “Almost.” The router flashed again."],
+    ["b", "We missed the last train. How far was it on foot?"],
+    ["c", "“Don't move!” A cyclist shot across the pavement."],
+    ["d", "Her watch lit up. Someone had found the dog."],
+    ["e", "“Another password?” she asked. “Really?”"],
+    ["f", "He closed the laptop.\n\nAt dawn the storm had passed."],
+    ["g", "“Are we recording?” “We are.” “Right.”"],
+    ["h", "“I saw the post.” There was a long silence."],
+    ["i", "The battery was flat. So how had the alarm gone off?"],
+    ["j", "“Look up,” he whispered. The satellite drifted out of sight."],
+    ["k", "“What now?” She put the phone away. “We walk.”"],
+    ["l", "The museum was closed.\n\nTwo days later, a video appeared online."]
+  ]
+}

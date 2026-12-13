@@ -68,7 +68,7 @@ def envelope(text, frames, config, inside=False):
     if "tags" in config:
         segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
     inverted = list(spans(text, inside, inverted=True)) if "inverted" in config else []
-    if not segments and not inverted and "cadence" not in config and "calls" not in config:
+    if not segments and not inverted and not any(k in config for k in ("cadence", "calls", "reset_level")):
         return None
     values = list(reporting_levels(segments, config)) if segments else []
     if inverted:
@@ -92,6 +92,8 @@ def envelope(text, frames, config, inside=False):
         active = f[:, 2] != config["calls"]["silence"]
         for a, b, level in call_gains(text, inside, config["calls"]):
             db.reshape(-1, STEP)[active & (words >= a) & (words < b)] += level
+    if config.get("reset_level"):
+        db += np.repeat(f[:, -4], STEP)
     return smooth_gain(db, frames.device)
 
 

@@ -29,7 +29,7 @@ def novel(cases, corpus):
             raise ValueError(f"Inventory overlap in {key}")
 
 
-def render(engine, folder, target, lexicon, cases, *, pitch_transfer=False):
+def render(engine, folder, target, lexicon, cases, *, pitch_transfer=False, stream=False):
     raw = (folder/(engine+".pt")).read_bytes()
     state = torch.load(io.BytesIO(raw), weights_only=True, map_location="cpu")
     if engine not in READERS and state["kind"] != engine:
@@ -39,6 +39,13 @@ def render(engine, folder, target, lexicon, cases, *, pitch_transfer=False):
     if "pitch_sources" in state:
         report["pitch_parameters"] = sum(v.numel() for source in state["pitch_sources"]
                                          for v in source["weights"].values())
+    if stream:
+        if pitch_transfer or state["kind"] != "reading":
+            raise ValueError("Streaming requires a reader without pitch tracing")
+        from cori import stream_audio
+        from reading_stream import write
+        import wave
+        report["stream"] = True
     if pitch_transfer:
         if state["kind"] != "reading":
             raise ValueError("Pitch transfer requires a neural acoustic model")
@@ -46,6 +53,14 @@ def render(engine, folder, target, lexicon, cases, *, pitch_transfer=False):
         report["transfer"] = {}
     target.mkdir(parents=True)
     for key, text in cases:
+        if stream:
+            path = target/(key+".wav")
+            write(stream_audio(io.BytesIO(text.encode()), lexicon, state), path)
+            with wave.open(str(path)) as f:
+                if not any(f.readframes(f.getnframes())):
+                    raise ValueError("Empty streamed waveform")
+                report["cases"][key] = dict(text=text, seconds=f.getnframes()/f.getframerate())
+            continue
         trace = {} if pitch_transfer else None
         output = predict(text, lexicon, state, pitch_trace=trace)
         if pitch_transfer:
@@ -77,6 +92,7 @@ if __name__ == "__main__":
     cli.add_argument("--models", type=Path)
     cli.add_argument("--prompts", type=Path, default=ROOT/"protocol/modern-english.json")
     cli.add_argument("--corpus", type=Path, default=WORK/"four-books/clips.json")
+    cli.add_argument("--stream", action="store_true")
     cli.add_argument("--pitch-transfer", action="store_true")
     args = cli.parse_args()
     torch.set_num_threads(1)
@@ -89,4 +105,5 @@ if __name__ == "__main__":
     lexicon = read_lexicon(args.dictionary)
     for kind in args.engines:
         models = args.models or WORK/("neural" if kind in NEURAL or kind in READERS else "lab")
-        render(kind, models, args.output/kind, lexicon, cases, pitch_transfer=args.pitch_transfer)
+        render(kind, models, args.output/kind, lexicon, cases, pitch_transfer=args.pitch_transfer,
+               stream=args.stream)
