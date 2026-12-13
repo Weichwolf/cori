@@ -131,15 +131,14 @@ def predict(text, phones, counts, silence, config, *, inside=False, base=None, h
         lengths = sentence_lengths(parts)
     padded = nn.utils.rnn.pad_sequence(rows.split(lengths), batch_first=True)
     valid = torch.arange(padded.shape[1]) < torch.tensor(lengths)[:, None]
-    scores = []
-    for weights in config["states"]:
+    from reading_graphs import ensemble
+
+    def factory():
         if sentence:
-            net = sentence_model(config)
-        else:
-            net = Prominence(config["semantic"], config["neighbors"], config.get("width", 64))
-        net.load_state_dict(weights)
-        scores.append(net.eval()(padded, valid)[valid])
-    result = torch.stack(scores).mean(0)
+            return sentence_model(config)
+        return Prominence(config["semantic"], config["neighbors"], config.get("width", 64))
+
+    result = ensemble("prominence", factory, config["states"], padded, valid)[valid]
     mode = config["mode"]
     if "dialogue" in config:
         from reading_dialogue import adjust

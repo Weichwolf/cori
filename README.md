@@ -36,7 +36,8 @@ printf 'The sea was quiet.\n\nWhere was everyone?\n' | python cori.py --stream -
 ```
 
 The default engine is `neural` for playback, WAV files and streaming.
-The [Core ML guide](docs/coreml.md) covers Linux export and playback through the same CLI on macOS.
+The [complete Core ML release guide](docs/coreml-complete.md) covers offline
+playback through the same CLI on macOS, Linux CUDA and CPU.
 The explicit form `python cori.py neural "The sea was quiet."` still works.
 A single positional argument is the text, even if it matches an engine name.
 

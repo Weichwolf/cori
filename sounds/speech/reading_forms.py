@@ -30,9 +30,13 @@ def model(size, classes):
 
 class Forms:
     def __init__(self, state):
+        from reading_graphs import exported
         self.vocab = state["phones"]
         self.models = {}
         for word, weights in state["weights"].items():
+            if exported() and weights:
+                self.models[word] = None
+                continue
             self.models[word] = []
             for params in weights:
                 net = model(7+2*len(self.vocab), len(FORMS[word]))
@@ -53,9 +57,11 @@ class Forms:
                     continue
                 x = features(words, i, lex, self.vocab)
                 nets = self.models[word]
-                if nets:
+                if nets is None or nets:
+                    from reading_graphs import Ensemble, run
                     inputs = torch.tensor(x)
-                    index = int(sum(net(inputs).softmax(-1) for net in nets).argmax())
+                    scores = run("form_"+word, lambda: Ensemble(nets, "softmax"), inputs)
+                    index = int(scores.argmax())
                 else:
                     index = int(x[0])
                 choices[offset+i] = FORMS[word][index]

@@ -6,6 +6,7 @@ from torch import nn
 import torch.nn.functional as F
 
 from reading_boundaries import LEVELS, duration
+from reading_graphs import ensemble
 
 
 class Breath(nn.Module):
@@ -31,12 +32,12 @@ def probabilities(x, lengths, bundle):
     from torch.nn.utils.rnn import pad_sequence
     padded = pad_sequence(x.split(lengths), batch_first=True)
     valid = torch.arange(padded.size(1)) < torch.tensor(lengths)[:, None]
-    scores = []
-    for weights in bundle["states"]:
-        net = Breath(x.size(1), bundle["width"], bundle["depth"], bundle.get("extra", 0))
-        net.load_state_dict(weights)
-        scores.append(net.eval()(padded, valid)[valid][:, :len(LEVELS)].sigmoid())
-    return torch.stack(scores).mean(0)
+    class Probabilities(Breath):
+        def forward(self, values, mask):
+            return super().forward(values, mask)[..., :len(LEVELS)].sigmoid()
+
+    factory = lambda: Probabilities(x.size(1), bundle["width"], bundle["depth"], bundle.get("extra", 0))
+    return ensemble("boundaries", factory, bundle["states"], padded, valid)[valid]
 
 
 def select(scores, threshold=.5, spacing=5):

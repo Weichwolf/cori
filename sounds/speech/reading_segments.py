@@ -24,7 +24,7 @@ class Segments(nn.Module):
 
     def forward(self, x, valid, vectors, words):
         phones = self.embedding(x[..., :5].long()).flatten(-2)
-        fields = [phones, x[..., 5:10+WIDTH+STRESS_WIDTH*self.stress], (x[..., -1:].clamp_min(1)/7).log()]
+        fields = [phones, x[..., 5:10+WIDTH+STRESS_WIDTH*self.stress], (x[..., -1:].clamp_min(1.)/7).log()]
         if self.context is not None:
             fields.append(self.context(vectors*.25)[words])
         h = self.front(torch.cat(fields, -1))
@@ -60,12 +60,17 @@ def adjust(text, features, counts, silence, models, strength=1.):
     if any(m["params"]["semantic"] for m in models):
         device = "cuda" if torch.cuda.is_available() else "cpu"
         context = vectors(parts, device, all_words=True).cpu()
-    changes = []
-    for m in models:
-        net = Segments(**m["params"])
-        net.load_state_dict(m["weights"])
-        changes.append(net.eval()(x, valid, context, index)[valid])
-    delta = torch.stack(changes).mean(0)*strength
+    from reading_graphs import Ensemble, run
+
+    def build():
+        nets = []
+        for m in models:
+            net = Segments(**m["params"])
+            net.load_state_dict(m["weights"])
+            nets.append(net.eval())
+        return Ensemble(nets)
+
+    delta = run("segments", build, x, valid, context, index)[valid]*strength
     result = counts.copy()
     result[speech] = (rows[:, -1]*delta.clamp(-.5, .5).exp()).round().clamp(2, 30).long().numpy()
     return result

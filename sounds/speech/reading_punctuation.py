@@ -40,12 +40,13 @@ def window(pair, vocab):
 
 @torch.no_grad()
 def encode_pairs(pairs, device):
-    from reading_semantics import encoder, encode
-    vocab, weights = encoder(device)
+    from reading_graphs import asset
+    from reading_semantics import ROOT, embeddings, vocabulary
+    vocab = vocabulary(asset("bert/vocab.txt", ROOT/"vocab.txt"))
     rows, columns = zip(*(window(pair, vocab) for pair in pairs))
     width = max(map(len, rows))
     ids = torch.tensor([r+[0]*(width-len(r)) for r in rows], device=device)
-    h = encode(ids, weights, 8)
+    h = embeddings(ids)
     i = torch.arange(len(rows), device=device)
     j = torch.tensor(columns, device=device)
     return torch.cat([h[i, j], h[i, j-1], h[i, j+1]], 1)
@@ -72,12 +73,9 @@ def durations(text, config, marks):
              else list(zip(parts, parts[1:])))
     device = "cuda" if torch.cuda.is_available() else "cpu"
     x = features([r[2] for r in rows], pairs, device)[:, :config["size"]].cpu()
-    estimates = []
-    for weights in config["states"]:
-        net = network(config["size"], config["width"])
-        net.load_state_dict(weights)
-        estimates.append(net.eval()(x).softmax(-1))
-    prediction = median(torch.stack(estimates).mean(0))
+    from reading_graphs import ensemble
+    prediction = median(ensemble("punctuation", lambda: network(config["size"], config["width"]),
+                                 config["states"], x, activation="softmax"))
     if "prior" in config:
         from reading_gaps import network as baseline
         prior = baseline(len(rows[0][2]))

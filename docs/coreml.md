@@ -1,5 +1,9 @@
 # Core ML playback on macOS
 
+For text-to-waveform playback from a single archive, use the
+[complete offline release](coreml-complete.md). This page describes
+the original acoustic and waveform preview.
+
 Export the current HiFi-GAN neural reader from Linux or macOS. Run the
 packages with the existing Python CLI on a MacBook Neo. The text frontend,
 lexicon, timing and breath mix still use the existing Python implementation.
