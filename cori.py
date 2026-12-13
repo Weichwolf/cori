@@ -198,6 +198,13 @@ def load_network(state):
     net.load_state_dict(state["net"])
     if reading and state.get("hold_top_bin"):
         net.hold_top_bin = True
+    if reading and "upper" in state:
+        from reading_upper import Upper
+        if not net.pitch_bins:
+            raise ValueError("Upper register requires pitch bands")
+        net.hold_top_bin = True
+        net.upper = Upper(**state["upper"]["args"])
+        net.upper.load_state_dict(state["upper"]["weights"])
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
@@ -436,6 +443,11 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
                 or not state.get("relative", {}).get("reset_level")):
             raise ValueError("Sentence resets require the prominence clock and reset level envelope")
         frames = adjust_resets(net, frames, vocab[SILENCE], text, inside, state["resets"], reset_history)
+    if "projection" in state:
+        from reading_upper import project
+        if "prominence" not in state:
+            raise ValueError("Projection requires a prominence channel")
+        frames = project(net, frames, text, inside, state["projection"])
     if "inflection" in state:
         from reading_inflection import adjust as inflect
         if "prominence" not in state:

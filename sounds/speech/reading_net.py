@@ -186,6 +186,8 @@ class Reading(Melody):
             # Ramp up between approx. 1 and 2 kHz on the Slaney mel scale.
             ramp = ((torch.arange(80, device=x.device)-26)/18).clamp(0, 1)
             mel = mel+x[..., -4:-3]*ramp*(math.log(10)/20)
+        if hasattr(self, "upper"):
+            mel = self.upper(mel, pitch, voice)
         return mel, duration.float(), pitch, voice, energy
 
 
