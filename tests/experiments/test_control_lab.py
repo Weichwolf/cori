@@ -4,7 +4,6 @@ import unittest
 
 import numpy as np
 
-from experiments.archive.comma_context import contexts, preview_words, quantiles
 from training.corpus.control_data import check
 from training.corpus.corpus_split import EXCLUDED
 
@@ -46,50 +45,9 @@ class LabData(unittest.TestCase):
         np.testing.assert_array_equal(np.flatnonzero(x[:, 8]), [4])
         self.assertFalse(x[[0, -1]].any())
 
-    def test_preview(self):
-        self.assertIsNone(preview_words("one two three four can'", 5, False))
-        self.assertEqual(preview_words("one two three four can't ", 5, False)[-1], "can't")
-        self.assertEqual(preview_words("ah! more", 5, False), ("ah", "!"))
-        self.assertEqual(preview_words("so", 5, True), ("so",))
-
-    def test_mark(self):
-        model = {"comma_context": {"marked": True}}
-        text = "he said,"
-        self.assertEqual(contexts(text, model, ("ah", "!")), contexts(text+" ah!", model))
-
-    def test_median(self):
-        prob = np.zeros(17)
-        prob[4] = 1.
-        self.assertAlmostEqual(quantiles(prob), 200.)
-        with self.assertRaises(ValueError):
-            quantiles(prob, .95)
-
 
 @unittest.skipUnless(find_spec("torch"), "Optional PyTorch control lab")
 class Synthesis(unittest.TestCase):
-    def test_replay_and_gradients(self):
-        import torch
-        from experiments.archive.control_net import Controller
-        from inference.playback.wav import HOP
-        from experiments.archive.control_synth import KINDS, PERIOD, TABLES, Synth
-        with torch.random.fork_rng(devices=[]):
-            torch.manual_seed(42)
-            for kind in KINDS:
-                net = Controller(3, kind)
-                signals, _, _, _ = net(torch.zeros(2, 12, 12))
-                tables = None
-                if kind == "wavetable":
-                    tables = torch.randn(TABLES, PERIOD, requires_grad=True)
-                synth = Synth(kind, "cpu", tables)
-                result = synth(signals)
-                self.assertEqual(result.shape, (2, 12*HOP))
-                self.assertTrue(torch.equal(result, synth(signals.detach())))
-                result.square().mean().backward()
-                grad = net.head.weight.grad
-                self.assertTrue(grad.isfinite().all() and grad.abs().sum() > 0)
-                if tables is not None:
-                    self.assertGreater(tables.grad.abs().sum(), 0)
-
     def test_reader(self):
         import torch
         from inference.models.reading_net import Reading
@@ -465,26 +423,6 @@ class Synthesis(unittest.TestCase):
         self.assertEqual(movement(x+3, x, voiced), 0)
         self.assertGreater(movement(x*2, x, voiced), 0)
         self.assertEqual(movement(x*2, x, voiced*0), 0)
-
-    def test_wave_head(self):
-        import torch
-        from experiments.archive.control_net import Controller
-        for kind in ("conv", "frames"):
-            net = Controller(2, kind, pitch_head=True).eval()
-            audio = net(torch.zeros(1, 12, 12))[0]
-            self.assertEqual(audio.shape, (1, 1920))
-            self.assertTrue(torch.equal(audio, net(torch.zeros(1, 12, 12))[0]))
-            audio.square().mean().backward()
-            self.assertGreater(net.wave.output.weight.grad.abs().sum(), 0)
-
-    def test_padding(self):
-        import torch
-        from experiments.archive.control_net import Distance
-        valid = torch.arange(32)[None] < 16
-        target = torch.zeros(1, 32*160)
-        signal = target.clone()
-        signal[:, 16*160:] = 1.
-        self.assertEqual(Distance("cpu")(signal, target, valid).item(), 0.)
 
     def test_clock(self):
         from inference.models.control_frames import context, expand

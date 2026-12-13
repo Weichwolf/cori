@@ -8,8 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 import wave
 
-from training.corpus.corpus import BOOKS, NAMES, ROOT, check_split, partition_clips
-from experiments.archive.book_cases import select_blind
+from training.corpus.corpus import BOOKS, NAMES, ROOT, check_inventory_lock, check_split, partition_clips
 from training.corpus.corpus_split import TRACK_OFFSETS, source_role
 from training.corpus.merge_inventory import check_inventory_track
 
@@ -72,28 +71,24 @@ class FrozenSplits(unittest.TestCase):
     def test_reviewed_protocol_hashes(self):
         reports = json.loads((ROOT / "experiments/protocols/isolated-inventory.json").read_bytes())
         self.assertEqual(set(reports), set(NAMES))
+        current = {}
         for book, report in reports.items():
             with self.subTest(book=book):
                 path = ROOT / "experiments/protocols" / f"{book}.json"
-                self.assertEqual(sha256(path.read_bytes()).hexdigest(), report["protocol_sha256"])
-                modified = json.dumps(json.loads(path.read_bytes())["blind_excerpts"]).encode()
-                with self.assertRaisesRegex(ValueError, "manifest"):
-                    select_blind(path, modified)
+                current[book] = dict(report, protocol_sha256=sha256(path.read_bytes()).hexdigest())
+        check_inventory_lock(current, reports)
+        for book in current:
+            for field in ("protocol_sha256", "manifest_sha256"):
+                with self.subTest(changed=book, field=field):
+                    changed = current.copy()
+                    changed[book] = dict(current[book], **{field: "changed"})
+                    with self.assertRaisesRegex(ValueError, book):
+                        check_inventory_lock(changed, reports)
 
     def test_foreign_chapter_rejected_before_alignment(self):
         row = {"track": 201, "role": "inventory", "id": "201-0000"}
         with self.assertRaisesRegex(ValueError, "does not belong"):
             partition_clips("guide-to-men", [row])
-
-    def test_bank_source_tracks(self):
-        from experiments.archive.build_bank import recording_sources
-
-        self.assertEqual(recording_sources([101, 108]), [
-            "https://archive.org/details/guidetomen_1002_librivox"])
-        self.assertEqual(len(recording_sources([301, 1, 201, 101, 302])), 4)
-        for tracks in ([], [6], [1, 109], [200], [350]):
-            with self.assertRaises(ValueError):
-                recording_sources(tracks)
 
     def test_reference_cut_detects_shift_and_wrong_rate(self):
         from training.corpus.verify_cuts import compare_pcm

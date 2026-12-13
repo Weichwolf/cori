@@ -159,6 +159,13 @@ def inspect_book(work, book, expected):
     return report, corpus, grids
 
 
+def check_inventory_lock(reports, approved):
+    changed = sorted(book for book in reports.keys() | approved.keys()
+                     if reports.get(book) != approved.get(book))
+    if changed:
+        raise ValueError(f"Inventory drift for {changed}. Inspect sources before training.")
+
+
 def audit(work, inspect_only=False):
     historical = json.loads((ROOT / "experiments/protocols/inventory.json").read_bytes())
     reports = {}
@@ -179,10 +186,7 @@ def audit(work, inspect_only=False):
     lock = ROOT / "experiments/protocols/isolated-inventory.json"
     if not lock.is_file():
         raise ValueError("Missing reviewed inventory. Run inspect and compare with the historical protocol.")
-    approved = json.loads(lock.read_bytes())
-    if reports != approved:
-        changed = [book for book in reports if reports[book] != approved.get(book)]
-        raise ValueError(f"Inventory drift for {changed}. Inspect sources before training.")
+    check_inventory_lock(reports, json.loads(lock.read_bytes()))
     return sources
 
 

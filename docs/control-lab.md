@@ -2,6 +2,8 @@
 
 The immediate goal is natural British English narration in one voice.
 [Issue 6](https://github.com/Weichwolf/cori/issues/6) tracks direct neural TTS.
+The retired experimental code, fixtures and results are available in the
+[historical tree](https://github.com/Weichwolf/cori/tree/d39d0e8/experiments/archive).
 
 A later German voice candidate is [Ramona Deininger-Schnabel](https://librivox.org/reader/6507),
 LibriVox reader 6507. Her solo German recording of [Sterben](https://librivox.org/sterben-by-arthur-schnitzler/)

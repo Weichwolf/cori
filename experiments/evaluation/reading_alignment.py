@@ -15,7 +15,7 @@ from scipy.signal import resample_poly
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from experiments.archive.bank import RATE
+from training.corpus.alignment_io import RATE
 from training.corpus.realign_book import realign
 
 

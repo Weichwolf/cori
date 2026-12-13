@@ -13,8 +13,7 @@ import numpy as np
 from scipy.io import wavfile
 from scipy.signal import correlate, resample_poly, stft
 
-from experiments.archive.bank import RATE
-from training.corpus.alignment_io import read_tier
+from training.corpus.alignment_io import RATE, read_tier
 
 ANALYSIS_RATE = 16000
 FRAME = 400
