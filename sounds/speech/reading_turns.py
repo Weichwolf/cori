@@ -72,32 +72,51 @@ def predict(rows, config):
     return torch.stack(results).mean(0).clamp(.12, 2.2).tolist()
 
 
-def adjust(text, inside, internal, counts, config, previous=None):
-    """For a released chunk, credit the audio already emitted at its end."""
+def boundary(left, right, inside):
+    """Find the sentence seam where two streamed chunks meet."""
+    parts = list(clauses(left, complete=True))
+    if parts and parts[-1][1] in MARKS:
+        index = len(parts)-1
+        return next((r for r in seams(left+" "+right, inside) if r[0] == index), None)
+    return None
+
+
+def enabled(row, config):
+    if row is None:
+        return False
+    if config.get("dialogue"):
+        cues = row[1]
+        return not cues[3] and (cues[4] or cues[5] or any(cues[1:3]))
+    return not config.get("selective") or eligible(row)
+
+
+def adjust(text, inside, internal, counts, config, previous=None, following=""):
+    """Allocate a sentence gap before and after a streamed seam."""
     from vocoder import RATE, STEP
-    rows = list(seams(text, inside))
-    leading = None
-    if previous:
-        before, tail, was_inside = previous
-        parts = list(clauses(before, complete=True))
-        if parts and parts[-1][1] in MARKS:
-            index = len(parts)-1
-            leading = next((r for r in seams(before+" "+text, was_inside) if r[0] == index), None)
-        if leading:
-            rows.append(leading)
-    if config.get("selective"):
-        rows = [r for r in rows if eligible(r)]
-        if leading and not eligible(leading):
-            leading = None
-    values = predict(rows, config)
+    rows = [row for row in seams(text, inside) if enabled(row, config)]
+    leading = boundary(previous[0], text, previous[2]) if previous else None
     weight = config.get("weight", 1.)
+    # A mixed gap depends on the original tail and lead. A shortened tail
+    # would change that baseline, so only preallocate full predictions.
+    trailing = boundary(text, following, inside) if following and weight == 1 else None
+    if not enabled(leading, config):
+        leading = None
+    if not enabled(trailing, config):
+        trailing = None
+    candidates = rows + ([leading] if leading else []) + ([trailing] if trailing else [])
+    values = iter(predict(candidates, config))
 
     def mix(baseline, seconds):
         return round((1-weight)*baseline+weight*seconds*RATE/STEP)
 
-    if leading:
-        counts[0] = max(counts[0], mix(counts[0]+tail, values[-1])-tail)
-        rows, values = rows[:-1], values[:-1]
-    for (index, _, _), seconds in zip(rows, values, strict=True):
+    for index, _, _ in rows:
         phone = internal[index]
-        counts[phone] = mix(counts[phone], seconds)
+        counts[phone] = mix(counts[phone], next(values))
+    if leading:
+        tail = previous[1]
+        counts[0] = max(counts[0], mix(counts[0]+tail, next(values))-tail)
+    if trailing:
+        # Leave room for the next chunk's leading silence. Keep the usual tail
+        # whenever it already fits within half of the predicted gap.
+        half = round(next(values)*RATE/(2*STEP))
+        counts[-1] = min(counts[-1], max(1, half))

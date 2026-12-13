@@ -15,6 +15,7 @@ from speech import TITLE_BEFORE_PERIOD
 from vocoder import RATE, STEP
 
 BOUNDARY = re.compile(r"""[.!?]+["'’”)]*(?=\s)|\n""")
+TERMINAL = re.compile(r"""[.!?]+["'’”)]*$""")
 BLOCK = 48
 CONTEXT = 20
 # Middle half of non-paragraph gaps in the training chapters, in milliseconds.
@@ -59,7 +60,9 @@ def cut(text, limit, *, tag_gaps=False, inverted=False):
     return stop if stop < len(text) or text.endswith("\n") else None
 
 
-def sentences(stream, limit=48, *, tag_gaps=False, paragraphs=False, layout=False, inverted=False):
+def sentence_windows(stream, limit=48, *, tag_gaps=False, paragraphs=False, layout=False,
+                     inverted=False, peek=False):
+    """Yield a sentence and an optional successor already available in the input buffer."""
     if limit < 1:
         raise ValueError("Invalid word limit")
     decode = codecs.getincrementaldecoder("utf-8")()
@@ -72,17 +75,35 @@ def sentences(stream, limit=48, *, tag_gaps=False, paragraphs=False, layout=Fals
         while (end := cut(pending, limit, tag_gaps=tag_gaps, inverted=inverted)) is not None:
             raw_piece, pending = pending[:end], pending[end:]
             piece = raw_piece.strip()
-            if WORD.search(chunks(piece)):
-                yield ("\n"*newlines if paragraphs and newlines >= 2 else "")+piece
+            spoken = bool(WORD.search(chunks(piece)))
+            sentence = ("\n"*newlines if paragraphs and newlines >= 2 else "")+piece
+            if spoken:
                 newlines = 0
             newlines = min(3 if layout else 2, newlines+raw_piece.count("\n"))
             pending = pending.lstrip(" \t\r")
+            if spoken:
+                following = ""
+                if peek and pending and not (paragraphs and newlines >= 2) and not pending.startswith("\n"):
+                    next_end = cut(pending, limit, tag_gaps=tag_gaps, inverted=inverted)
+                    terminal = TERMINAL.search(pending)
+                    complete = terminal and not TITLE_BEFORE_PERIOD.search(pending[:terminal.start()])
+                    if next_end is not None or complete or not raw:
+                        next_piece = pending[:next_end].strip()
+                        if WORD.search(chunks(next_piece)):
+                            following = next_piece
+                yield sentence, following
         if not raw:
             if WORD.search(chunks(pending)):
-                yield ("\n"*newlines if paragraphs and newlines >= 2 else "")+pending.strip()
+                yield ("\n"*newlines if paragraphs and newlines >= 2 else "")+pending.strip(), ""
             return
         if len(pending) > 16384:
             raise ValueError("Input token too long")
+
+
+def sentences(stream, limit=48, *, tag_gaps=False, paragraphs=False, layout=False, inverted=False):
+    for sentence, _ in sentence_windows(stream, limit, tag_gaps=tag_gaps, paragraphs=paragraphs,
+                                       layout=layout, inverted=inverted):
+        yield sentence
 
 
 def blocks(mel, decoder, size=BLOCK, layer=None, gain=None):

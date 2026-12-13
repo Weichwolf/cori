@@ -158,6 +158,62 @@ intensity resets between successive speech spans alongside duration and
 audible quiet. Test a joint predictor against the pause-only models on
 held-out clips, including short replies and unquoted sentences.
 
+## Buffered context in streaming
+
+Reuse the saved Context weights. Dialogue uses them at non-paragraph
+sentence seams with quoted speech on either side or with a preceding
+question or exclamation. Buffered applies the same predictions. When
+the successor is already in the input buffer, it emits at most half of
+the predicted gap before the following chunk, which accounts for the
+audio already emitted. The tail can be shorter than the original
+punctuation-specific minimum. The input release policy and paragraph
+handling are shared. If a partial successor is still arriving, the tail
+can use the ordinary punctuation rule, so packetization can affect the
+result. An open-pipe probe returned PCM with the successor still unsent.
+
+Freeze three sets of streamed controls and WAVs before measuring the
+70 development passages used earlier in this study. Exactly 29 of the
+99 seams meet the new selection rule. Alignments describe phone gaps
+and the quiet measurement describes the waveform.
+
+| Reader | All aligned MAE, ms | Selected aligned MAE, ms | Quiet MAE at 30 dB, ms |
+|---|---:|---:|---:|
+| Inverted | 268.07 | 252.35 | 273.54 |
+| Dialogue | 232.75 | 131.80 | 237.98 |
+| Buffered | 231.54 | 127.67 | 237.58 |
+
+Buffered changes five aligned gaps relative to Dialogue and improves
+four. The 95% paired passage bootstrap interval on all gaps is −3.07 to
+−0.04 ms. In 326-0006-11 the gap changes from 778 to 685 ms, against 680 ms
+in the recording. In 326-0004-9 it moves from 778 to 662 ms, against
+720 ms. All 33 paragraph gaps keep the same aligned duration. The worst
+error is still an inferred blank line within a quote in 211-0028-5.
+The boundary after “God knows” was assigned 1,138 ms despite zero aligned
+gap and 160 ms measured quiet in the recording.
+
+Eight fresh dialogue prompts render through the same CLI path. Buffered
+shortens the stream by up to 511 ms relative to Dialogue on these prompts.
+The candidate produced a nonempty WAV through the CPU streaming interface. This evaluation could read PCM and timing data. Audio was
+unavailable for direct listening in the tool output, so there are no
+listener preferences for this trial. Buffered remains experimental.
+
+```sh
+. local/env.sh
+p=local/buffered-replay
+w=local/cori-speech
+python tools/buffered_trials.py "$p" local/turns/context
+for model in inverted dialogue buffered; do
+  python tools/modern_readings.py "$p/new/$model" attention --stream \
+    --models "$p/models/$model" --prompts protocol/modern-buffered.json \
+    --corpus "$w/dash-joins/four-books/clips.json"
+done
+python tools/listening_pairs.py "$p/new/dialogue/attention" "$p/new/buffered/attention" \
+  "$p/pairs" --seed 61282304
+printf '%s\n' '“Are you still there?” “Yes.” She turned her head.' | \
+  CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=4 ./cori.py attention --stream \
+  --models "$p/models/buffered" -o "$p/cpu.wav"
+```
+
 ## Rebuild
 
 Follow the [lab setup](control-lab.md) through Inverted and use a fresh

@@ -1,0 +1,13 @@
+{
+  "purpose": "Test the pacing of calls, quick replies and returns to narration in streamed prose.",
+  "cases": [
+    ["radio", "“Is anyone still on the radio?” “I'm here.” The signal came through again."],
+    ["smith", "“You have the wrong number.” “Is that Mrs Smith?” The caller sounded lost."],
+    ["door", "“Wait!” She reached the door just in time. “Your bag is still in the car.”"],
+    ["soup", "“It's ready.” “Already?” I put the bowls on the table."],
+    ["shelf", "“It's on the top shelf,” she said. I looked again. “There it is.”"],
+    ["stairs", "“Move!” The lift doors opened. “Take the stairs.” He was already running."],
+    ["phone", "“Now?” “Now.” My phone began to ring."],
+    ["clock", "The clock struck nine. “I should have called,” he said. “I've been waiting all evening.”"]
+  ]
+}

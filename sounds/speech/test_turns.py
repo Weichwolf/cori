@@ -57,6 +57,27 @@ class TurnTests(unittest.TestCase):
         self.assertEqual(len(mock.call_args.args[0]), 1)
         self.assertEqual(counts[0], 6)
 
+    def test_known_successor_uses_both_ends_of_gap(self):
+        from reading_turns import adjust
+
+        left = np.array([6, 11, 80])
+        right = np.array([6, 12, 30])
+        config = dict(dialogue=True)
+        with patch("reading_turns.predict", return_value=[.35]):
+            adjust('“Wait!”', False, [], left, config, following='He ran.')
+            adjust('He ran.', False, [], right, config, previous=('“Wait!”', left[-1], False))
+        self.assertEqual(left[-1], 15)
+        self.assertEqual(left[-1]+right[0], 30)
+
+    def test_dialogue_scope_protects_paragraph_breaks(self):
+        from reading_turns import adjust
+
+        counts = np.array([6, 11, 80])
+        with patch("reading_turns.predict", return_value=[]) as mock:
+            adjust('“Wait!”', False, [], counts, dict(dialogue=True), following='\n\nHe ran.')
+        self.assertEqual(mock.call_args.args[0], [])
+        self.assertEqual(counts[-1], 80)
+
     def test_frozen_panel_required(self):
         from pathlib import Path
         import tempfile

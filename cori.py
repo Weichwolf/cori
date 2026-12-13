@@ -302,7 +302,7 @@ def load_network(state):
 
 
 def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None,
-                 previous_inside=False, reset_history=None, clause_history=None):
+                 previous_inside=False, reset_history=None, clause_history=None, following=""):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
@@ -366,7 +366,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_turns import adjust as adjust_turns
         prior = (*previous, previous_inside) if streaming and previous else None
         adjust_turns(text, inside, [i for i in pauses if i not in (0, len(counts)-1)],
-                     counts, state["turns"], prior)
+                     counts, state["turns"], prior, following)
     if streaming or state.get("silence_edges"):
         # The acoustic model needs silence as the neighbour beyond a recording edge.
         # Zero is the padding index and can induce voiced tails on sustained pauses.
@@ -479,7 +479,7 @@ def predict(text, lexicon, state, *, pitch_trace=None):
 
 
 def stream_audio(source, lexicon, state, *, trace=None):
-    from reading_stream import sentences, pcm
+    from reading_stream import sentence_windows, pcm
     if state["kind"] != "reading":
         raise ValueError("Streaming requires a neural acoustic checkpoint")
     device = "cuda" if torch.cuda.is_available() else "cpu"
@@ -490,13 +490,15 @@ def stream_audio(source, lexicon, state, *, trace=None):
     previous_inside = False
     reset_history = {}
     clause_history = {}
-    for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state,
-                              layout="layout" in state.get("paragraphs", {}),
-                              inverted="inverted" in state.get("relative", {})):
+    for sentence, following in sentence_windows(
+            source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state,
+            layout="layout" in state.get("paragraphs", {}),
+            inverted="inverted" in state.get("relative", {}),
+            peek=state.get("turns", {}).get("buffered", False)):
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside,
                              previous=previous, previous_inside=previous_inside, reset_history=reset_history,
-                             clause_history=clause_history)
+                             clause_history=clause_history, following=following)
             previous_inside = inside
             if "paragraphs" in state or "turns" in state:
                 from reading_paragraphs import previous_chunk

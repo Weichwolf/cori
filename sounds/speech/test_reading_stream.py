@@ -45,6 +45,34 @@ class Streaming(unittest.TestCase):
                 return b"Read this now. "
         self.assertEqual(next(sentences(OpenPipe())), "Read this now.")
 
+    def test_buffered_context_does_not_wait_or_cross_paragraphs(self):
+        from reading_stream import sentence_windows
+
+        class OpenPipe:
+            def __init__(self, first):
+                self.first = first
+
+            def read(self, n):
+                if hasattr(self, "read_once"):
+                    raise AssertionError("Waited for new input")
+                self.read_once = True
+                return self.first
+
+        cases = [
+            (b"Ready? Yes. ", ("Ready?", "Yes.")),
+            (b"Ready? Yes.", ("Ready?", "Yes.")),
+            (b"Ready? Dr.", ("Ready?", "")),
+            (b"Ready? Par", ("Ready?", "")),
+            (b"Ready?\n\nYes. ", ("Ready?", "")),
+            (b"Ready? ", ("Ready?", "")),
+        ]
+        for text, expected in cases:
+            with self.subTest(text=text):
+                windows = sentence_windows(OpenPipe(text), paragraphs=True, peek=True)
+                self.assertEqual(next(windows), expected)
+        actual = list(sentence_windows(BytesIO(b"Ready?\n\nYes. "), paragraphs=True, peek=True))
+        self.assertEqual(actual, [("Ready?", ""), ("\n\nYes.", "")])
+
     def test_silence(self):
         from reading_stream import trailing_frames
         self.assertGreater(trailing_frames('Yes.', 1, 6), trailing_frames('Yes!', 1, 6))
