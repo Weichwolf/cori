@@ -204,6 +204,11 @@ def load_network(state):
         from reading_vowel import PlainStop
         net.plain_stop = PlainStop(vocab)
         net.plain_stop.load_state_dict(state["plain_stop"])
+    if reading and "acoustic" in state:
+        from reading_codec import Acoustic
+        params = state["acoustic"]
+        net.acoustic = Acoustic(state["width"], params["mode"], params["width"])
+        net.acoustic.load_state_dict(params["weights"])
     if reading and "detail" in state:
         from reading_detail import Detail
         net.detail = Detail(state["detail_width"])

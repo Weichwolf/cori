@@ -158,6 +158,8 @@ class Reading(Melody):
         for block in self.back:
             h = block(h, mask)
         mel = self.mel(h).float()*2-6
+        if hasattr(self, "acoustic"):
+            mel = self.acoustic(self.mel[0](h), mel, valid)
         if hasattr(self, "detail"):
             mel = self.detail(mel, valid)
         if hasattr(self, "colour"):
