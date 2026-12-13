@@ -8,6 +8,7 @@ import json
 from math import isfinite
 from pathlib import Path
 import re
+import shutil
 import wave
 
 import numpy as np
@@ -26,6 +27,12 @@ from training.corpus.realign_book import realign
 
 def digest(path):
     return sha256(path.read_bytes()).hexdigest()
+
+
+def write_manifest(output, data, models):
+    files = ["text.json", *(f"{name}/{key}.wav" for name in models for key in data)]
+    manifest = {"models": models, "files": {file: digest(output/file) for file in files}}
+    (output/"frozen.json").write_text(json.dumps(manifest, indent=2)+"\n")
 
 
 def piper_audio(model, texts, output, length_scale=None):
@@ -62,13 +69,33 @@ def freeze(output, data, baseline, candidates, lengths=None):
         for key, text in texts.items():
             audio = stream_audio(io.BytesIO(text.encode()), lexicon, state)
             write(audio, baseline_folder/(key+".wav"))
-    manifest = {"models": {"cori": dict(weights=digest(baseline), vocoder="vocos")}}
+    models = {"cori": dict(weights=digest(baseline), vocoder="vocos")}
     lengths = lengths or {}
     for name, model in candidates.items():
-        manifest["models"][name] = piper_audio(model, texts, output/name, lengths.get(name))
-    files = ["text.json", *(f"{name}/{key}.wav" for name in manifest["models"] for key in data)]
-    manifest["files"] = {file: digest(output/file) for file in files}
-    (output/"frozen.json").write_text(json.dumps(manifest, indent=2)+"\n")
+        models[name] = piper_audio(model, texts, output/name, lengths.get(name))
+    write_manifest(output, data, models)
+
+
+def extend_frozen(output, data, previous, keep, candidates):
+    """Carry verified text-only readings into a comparison with new models."""
+    manifest = verify_frozen(previous, data)
+    if (len(set(keep)) != len(keep) or not set(keep) <= manifest["models"].keys()
+            or set(keep) & candidates.keys()):
+        raise ValueError("Expected distinct prior and new model labels")
+    output.mkdir(parents=True)
+    paths = ["text.json", *(f"{name}/{key}.wav" for name in keep for key in data)]
+    for name in keep:
+        (output/name).mkdir()
+    for path in paths:
+        target = output/path
+        shutil.copyfile(previous/path, target)
+        if digest(target) != manifest["files"][path]:
+            raise ValueError(f"Frozen file changed while copying: {path}")
+    models = {name: manifest["models"][name] for name in keep}
+    texts = {key: row[2] for key, row in data.items()}
+    for name, model in candidates.items():
+        models[name] = piper_audio(model, texts, output/name)
+    write_manifest(output, data, models)
 
 
 def pcm(path):
@@ -83,7 +110,7 @@ def write_alignment_wave(path, signal):
     wavfile.write(path, 2*RATE, np.rint(upsampled).clip(-32768, 32767).astype(np.int16))
 
 
-def alignment_input(output, frozen, reference, data):
+def verify_frozen(frozen, data):
     manifest = json.loads((frozen/"frozen.json").read_bytes())
     names = list(manifest["models"])
     expected_files = {"text.json", *(f"{name}/{key}.wav" for name in names for key in data)}
@@ -92,7 +119,11 @@ def alignment_input(output, frozen, reference, data):
         raise ValueError("Frozen render is incomplete or changed")
     if json.loads((frozen/"text.json").read_bytes()) != {key: list(row) for key, row in data.items()}:
         raise ValueError("Frozen text differs from the development panel")
+    return manifest
 
+
+def alignment_input(output, frozen, reference, data):
+    names = verify_frozen(frozen, data)["models"]
     ranges = json.loads((reference/"reference-ranges.json").read_bytes())
     clips, labels = output/"clips", output/"synth/cori"
     clips.mkdir(parents=True)
