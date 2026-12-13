@@ -4,6 +4,7 @@ from io import BytesIO
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 import wave
 
 import numpy as np
@@ -77,6 +78,60 @@ class Streaming(unittest.TestCase):
         from inference.playback.reading_stream import trailing_frames
         self.assertGreater(trailing_frames('Yes.', 1, 6), trailing_frames('Yes!', 1, 6))
         self.assertLess(trailing_frames('Why?”', 200, 6), 80)
+
+    def test_waveform_pauses_edit_dialogue_and_streamed_seams(self):
+        import torch
+        from inference.models.vocoder import RATE, STEP
+        from inference.playback.reading_pauses import WaveformPauses
+
+        clock = (np.array([6, 2, 12, 3, 36]), [2])
+        second = (np.array([6, 3, 18]), [])
+        final = (np.array([6, 3, 17]), [])
+        traces = []
+        player = WaveformPauses({"within_paragraph": True}, lambda x, gain: traces.append((x, gain)))
+
+        def piece(clock, phones, base):
+            count = sum(clock[0])
+            x = torch.zeros((1, count, 12))
+            x[0, :, 2] = torch.tensor(np.repeat(phones, clock[0]))
+            pcm = np.arange(base, base+count*STEP, dtype="<i2")
+            gain = torch.arange(base, base+count*STEP, dtype=torch.float32)
+            return x, gain, pcm
+
+        left = piece(clock, [1, 2, 1, 3, 1], 0)
+        middle = piece(second, [1, 4, 1], 1000)
+        right = piece(final, [1, 5, 1], 2000)
+
+        def stream(pcm):
+            for i in range(0, len(pcm), 1199):
+                yield pcm[i:i+1199].tobytes()
+
+        with patch("inference.models.reading_turns.predict", side_effect=[[.2], [.3], [], []]):
+            result = player.play('“Is it ready?” she asked.', clock, *left[:2], stream(left[2]))
+            start = next(result)
+            self.assertEqual(start, left[2][:1199].tobytes())
+            following = player.play("We waited.", second, *middle[:2], stream(middle[2]))
+            paragraph = player.play("\n\nEnough.", final, *right[:2], stream(right[2]))
+            pcm = np.frombuffer(b"".join((start, *result, *following, *paragraph, *player.finish())), "<i2")
+
+        x = torch.cat([row[0] for row in traces], dim=1)[0]
+        gain = torch.cat([row[1] for row in traces])
+        speech = x[:, 2] != 1
+        controls = torch.cat([piece[0] for piece in (left, middle, right)], dim=1)[0]
+        original = controls[:, 2] != 1
+        self.assertEqual(len(pcm), len(x)*STEP)
+        self.assertEqual(len(gain), len(pcm))
+        self.assertEqual(torch.nonzero(speech).flatten().tolist(), [
+            6, 7, *range(8+round(.2*RATE/STEP), 11+round(.2*RATE/STEP)),
+            *range(11+round(.2*RATE/STEP)+round(.3*RATE/STEP), 14+round(.2*RATE/STEP)+round(.3*RATE/STEP)),
+            *range(len(x)-20, len(x)-17),
+        ])
+        torch.testing.assert_close(x[speech], controls[original], rtol=0, atol=0)
+        expected = np.concatenate((left[2], middle[2], right[2])).reshape(-1, STEP)[original.numpy()]
+        np.testing.assert_array_equal(pcm.reshape(-1, STEP)[speech.numpy()], expected)
+        np.testing.assert_array_equal(gain.reshape(-1, STEP)[speech], torch.cat([
+            piece[1] for piece in (left, middle, right)]).reshape(-1, STEP)[original])
+        np.testing.assert_array_equal(pcm[-(18+sum(final[0]))*STEP:], np.r_[middle[2][-18*STEP:], right[2]])
 
     def test_pause_decoder(self):
         import torch

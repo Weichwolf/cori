@@ -338,7 +338,7 @@ class PhoneClock(torch.nn.Module):
 
 
 def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None,
-                 previous_inside=False, reset_history=None, clause_history=None, following=""):
+                 previous_inside=False, reset_history=None, clause_history=None, following="", pause_clock=None):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import inference.frontend.lexical_stress as lexical_stress
@@ -502,6 +502,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         if "prominence" not in state or "questions" in state:
             raise ValueError("Word accents require the standard prominence channel")
         frames = accent_words(net, frames, text, vocab[SILENCE], state["word_accents"])
+    if pause_clock is not None:
+        pause_clock.extend((counts, [i for i in pauses if i not in (0, len(counts)-1)]))
     return torch.from_numpy(frames)[None]
 
 
@@ -535,6 +537,12 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
     from inference.playback.reading_stream import sentence_windows, pcm
     if state["kind"] != "reading":
         raise ValueError("Streaming requires a neural acoustic checkpoint")
+    wave_pauses = None
+    if "waveform_turns" in state:
+        from inference.playback.reading_pauses import WaveformPauses
+        if "turns" in state:
+            raise ValueError("Use one sentence pause model per checkpoint")
+        wave_pauses = WaveformPauses(state["waveform_turns"], trace)
     device = "cuda" if coreml is None and torch.cuda.is_available() else "cpu"
     net = (coreml.frontend() if coreml is not None and hasattr(coreml, "frontend")
            else load_network(state).to(device))
@@ -549,10 +557,11 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
             layout="layout" in state.get("paragraphs", {}),
             inverted="inverted" in state.get("relative", {}),
             peek=state.get("turns", {}).get("buffered", False)):
+        clock = [] if wave_pauses is not None else None
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside,
                              previous=previous, previous_inside=previous_inside, reset_history=reset_history,
-                             clause_history=clause_history, following=following)
+                             clause_history=clause_history, following=following, pause_clock=clock)
             previous_inside = inside
             if "paragraphs" in state or "turns" in state:
                 from inference.models.reading_paragraphs import previous_chunk
@@ -562,7 +571,7 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
             if "relative" in state:
                 from inference.models.reading_relative import envelope
                 gain = envelope(sentence, x, state["relative"], inside)
-            if trace is not None:
+            if trace is not None and wave_pauses is None:
                 trace(x, gain)
             if ("turns" in state or "relative" in state or state.get("tag_gaps") or
                     "dialogue" in state.get("prominence", {})):
@@ -571,7 +580,13 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
             mel = coreml.acoustics(net, x, valid) if coreml is not None else net(x, valid)[0]
         from inference.models.reading_air import texture
-        yield from pcm(mel, decoder, texture(net, sentence, x, mel), gain=gain)
+        audio = pcm(mel, decoder, texture(net, sentence, x, mel), gain=gain)
+        if wave_pauses is None:
+            yield from audio
+        else:
+            yield from wave_pauses.play(sentence, clock, x, gain, audio)
+    if wave_pauses is not None:
+        yield from wave_pauses.finish()
 
 
 def parse_args(argv=None):
@@ -703,8 +718,11 @@ def main():
                 raise ValueError("--coreml requires a neural reading checkpoint and HiFi-GAN")
             coreml = CoreMLReader(args.coreml, model, lambda: vocoder("cpu", state))
         lexicon = read_lexicon(args.dictionary)
-        if args.stream or (state["kind"] == "reading" and args.output in (None, Path("-"))):
+        if args.stream or (state["kind"] == "reading" and
+                           (args.output in (None, Path("-")) or "waveform_turns" in state)):
             write_reading(args, lexicon, state, coreml=coreml)
+            if not args.stream and args.output not in (None, Path("-")):
+                print(args.output, flush=True)
             return
         controls = predict(args.text, lexicon, state, coreml=coreml)
     except (ValueError, OSError) as e:

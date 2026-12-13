@@ -5,6 +5,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import call, patch
+import wave
 
 from inference.cli import main, parse_args, play_bundle
 
@@ -41,6 +42,20 @@ class CoriCliTest(unittest.TestCase):
     def test_wav(self):
         _, args = parse_args(["Hello.", "-o", "sample.wav"])
         self.assertEqual((args.engine, args.output), ("neural", Path("sample.wav")))
+
+    @patch('inference.cli.read_lexicon')
+    @patch('inference.cli.torch.load', return_value={"kind": "reading", "waveform_turns": {}})
+    def test_waveform_pause_checkpoint_saves_the_stream_to_wav(self, _load, _lexicon):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "neural.pt").touch()
+            output = Path(folder, "sample.wav")
+            argv = ["cori.py", "--models", folder, "Hello.", "-o", str(output)]
+            pcm = b"\x01\x00\x02\x00"
+            with patch("sys.argv", argv), patch.dict("os.environ"), redirect_stdout(StringIO()), \
+                    patch('inference.cli.stream_audio', return_value=iter([pcm])):
+                main()
+            with wave.open(str(output)) as saved:
+                self.assertEqual(saved.readframes(saved.getnframes()), pcm)
 
     def test_explicit(self):
         for engine in ("neural", "frames", "attention"):

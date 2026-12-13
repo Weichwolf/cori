@@ -15,32 +15,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from experiments.neural.turn_data import panel
 from experiments.neural.transition_playback import freeze, WORK, word_clock
 from inference.cli import read_lexicon, stream_audio
+from inference.playback.reading_pauses import resize_pause
 from inference.playback.reading_stream import write
 from inference.models.vocoder import RATE, STEP
-
-
-def resize_pause(signal, size):
-    """Edit the centre of a PCM gap with up to 10 ms of raised-cosine fade."""
-    original = len(signal)
-    if original == size:
-        return signal
-    if not original or not size:
-        return np.zeros(size, dtype=signal.dtype)
-    width = min(round(.010*RATE), min(original, size)//2)
-    fade = .5-.5*np.cos(np.linspace(0, np.pi, width))
-    if size > original:
-        left = original//2
-        result = np.zeros(size, dtype=signal.dtype)
-        right = left+size-original
-        result[:left], result[right:] = signal[:left], signal[left:]
-        if width:
-            result[left-width:left] = np.rint(signal[left-width:left]*(1-fade))
-            result[right:right+width] = np.rint(signal[left:left+width]*fade)
-        return result
-    left = (size-width)//2
-    right = original-(size-left)
-    overlap = np.rint(signal[left:left+width]*(1-fade)+signal[right:right+width]*fade)
-    return np.concatenate((signal[:left], overlap.astype(signal.dtype), signal[right+width:]))
 
 
 def retime_pauses(pcm, gain, frames, schedule, silence):
