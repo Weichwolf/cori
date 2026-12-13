@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Extract a balanced Piper corpus from Cori's verified clause alignments."""
+
+import argparse
+from collections import defaultdict
+from hashlib import sha256
+import json
+from pathlib import Path
+
+import numpy as np
+from scipy.io import wavfile
+from scipy.signal import resample_poly
+
+from inference.models.vocoder import RATE
+from training.corpus.alignment_io import RATE as ORIGINAL, load_pcm
+from training.corpus.control_data import check
+from training.corpus.splits import VALID
+
+
+def utterances(spans):
+    """Group adjacent complete clauses without crossing holes in the alignment."""
+    group = []
+    for span in spans:
+        if group and (span[0] != group[-1][1] or span[2] != group[-1][3]):
+            group = []
+        group.append(span)
+        if span[5] in (".", "?", "!", ";", ":"):
+            yield group
+            group = []
+
+
+def candidates(source, inventory, expected):
+    clips = {row["id"]: row for row in json.loads((inventory/"clips.json").read_bytes())}
+    units = json.loads((source/"clause-units.json").read_bytes())
+    for name, spans in units.items():
+        row = clips[name]
+        check(row)
+        track = row["track"]
+        book = track//100
+        if book not in expected:
+            raise ValueError(f"Unexpected track in {source}: {track}")
+        if track in VALID:
+            continue
+        for parts in utterances(spans):
+            start = parts[0][0]
+            end = parts[-1][1]
+            if not 200 <= end-start <= 850:
+                continue
+            key = f"{name}-{start:04}"
+            text = " ".join(" ".join(words)+mark for _, _, _, _, words, mark, _ in parts)
+            yield book, key, row, start, end, text
+
+
+def prepare(root, output, per_book, seed):
+    catalog = root/"catalog-92/sources"
+    original = root/"dash-joins"
+    secret = catalog/"secret-agent-v2/inventory"
+    seacole = catalog/"seacole/inventory"
+    inventory = [(original, original/"four-books", range(4)), (secret, secret, (5,)),
+                 (seacole, seacole, (7,))]
+    by_book = defaultdict(list)
+    for source, data, books in inventory:
+        for book, key, row, start, end, text in candidates(source, data, books):
+            priority = sha256(f"{seed}:{key}".encode()).digest()
+            by_book[book].append((priority, key, row, start, end, text, data/"decoded"))
+        if any(len(by_book[book]) < per_book for book in books):
+            raise ValueError(f"Insufficient aligned inventory in {source}")
+
+    audio_dir = output/"audio"
+    audio_dir.mkdir(parents=True)
+    cache = {}
+    manifest = []
+    with (output/"train.csv").open("x", encoding="utf-8", newline="\n") as table:
+        for book in sorted(by_book):
+            for _, key, row, start, end, text, folder in sorted(by_book[book])[:per_book]:
+                track = row["track"]
+                pcm = load_pcm(folder, track, cache)
+                offset = round(row["offset_seconds"]*ORIGINAL)
+                a, b = offset+441*start, offset+441*end
+                if not 0 <= a < b <= len(pcm):
+                    raise ValueError(f"Aligned span outside the decoded track: {key}")
+                chunk = resample_poly(pcm[a:b].astype(np.float32), 1, 2)
+                sample = np.rint(chunk).clip(-32768, 32767).astype(np.int16)
+                path = audio_dir/(key+".wav")
+                wavfile.write(path, RATE, sample)
+                table.write(f"{path.name}|{text}\n")
+                manifest.append(dict(id=key, track=track, clip=row["id"], first_sample=a, last_sample=b,
+                                     samples=len(sample), sha256=sha256(path.read_bytes()).hexdigest(),
+                                     text=text))
+
+    report = dict(seed=seed, per_book=per_book, sample_rate=RATE, train=manifest)
+    (output/"inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
+    print(len(manifest), "utterances", round(sum(x["samples"] for x in manifest)/RATE/3600, 3), "hours")
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("source", type=Path)
+    cli.add_argument("output", type=Path)
+    cli.add_argument("--per-book", type=int, default=128)
+    cli.add_argument("--seed", type=int, default=418)
+    args = cli.parse_args()
+    if args.per_book < 1:
+        cli.error("Expected a positive number of utterances per book")
+    prepare(args.source, args.output, args.per_book, args.seed)

@@ -63,6 +63,16 @@ class FrozenSplits(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "frozen passage"):
             check_split("guide-to-men", self.rows, self.protocol, self.aligned)
 
+    def test_vits_cuts_join_adjacent_clauses_without_crossing_alignment_holes(self):
+        from training.corpus.vits_data import utterances
+
+        prefix = [0, 80, 0, 8, ["she", "left"], ",", ""]
+        broken = [100, 190, 9, 16, ["he", "waited"], ".", ","]
+        parts = [[190, 270, 16, 23, ["after", "a", "while"], ",", "."],
+                 [270, 410, 23, 31, ["she", "returned"], "!", ","]]
+        trailing = [410, 450, 31, 34, ["later"], ",", "!"]
+        self.assertEqual(list(utterances([prefix, broken, *parts, trailing])), [[broken], parts])
+
     def test_changed_transcript(self):
         self.rows[0]["text"] += " extra"
         with self.assertRaisesRegex(ValueError, "frozen passage"):
