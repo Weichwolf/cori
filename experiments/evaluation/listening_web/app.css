@@ -1,0 +1,110 @@
+:root {
+    color-scheme: light;
+    font-family: system-ui, sans-serif;
+    color: #221b34;
+    background: #f5f3f9;
+    font-synthesis: none;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+
+main {
+    width: min(100% - 2.5rem, 40rem);
+    margin: min(13vh, 7rem) auto 3rem;
+}
+
+h1 {
+    margin: 0 0 1.8rem;
+    font-size: clamp(1.65rem, 4vw, 2rem);
+    font-weight: 760;
+    letter-spacing: -.045em;
+}
+
+h1 span {
+    margin-left: .5em;
+    color: #635b74;
+    font-size: .57em;
+    font-weight: 550;
+    letter-spacing: 0;
+}
+
+.pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: clamp(.7rem, 3vw, 1.3rem);
+}
+
+.sample {
+    overflow: hidden;
+    padding: clamp(.6rem, 2.5vw, 1rem);
+    border: 1px solid #dfd9eb;
+    border-radius: 1.15rem;
+    background: #fffdff;
+    box-shadow: 0 5px 16px #30204b0a;
+}
+
+button {
+    width: 100%;
+    border: 0;
+    border-radius: .7rem;
+    font: inherit;
+    cursor: pointer;
+    touch-action: manipulation;
+}
+
+button:focus-visible { outline: 3px solid #7b4ec0; outline-offset: 4px; }
+button:disabled { opacity: .62; cursor: wait; }
+
+.play {
+    display: flex;
+    height: clamp(7.5rem, 21vw, 12rem);
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: .7rem;
+    color: #3d256a;
+    background: #eee7f9;
+}
+
+.play:hover, .play[aria-pressed="true"] { background: #e5d7f8; }
+
+.letter { font-size: clamp(1.55rem, 5vw, 2.5rem); font-weight: 700; }
+
+.icon {
+    width: .88rem;
+    height: 1.05rem;
+    background: currentColor;
+    clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.play[aria-pressed="true"] .icon {
+    width: .9rem;
+    clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%, 0 0, 66% 0, 100% 0, 100% 100%, 66% 100%, 66% 0);
+}
+
+.vote {
+    min-height: 3rem;
+    margin-top: .65rem;
+    background: #4d2f79;
+    color: #fff;
+    font-weight: 650;
+}
+
+.vote:hover { background: #3e2167; }
+
+.tie {
+    display: block;
+    width: max-content;
+    min-height: 2.75rem;
+    margin: 1rem auto 0;
+    padding: 0 1rem;
+    background: transparent;
+    color: #4d3866;
+    text-decoration: underline;
+    text-underline-offset: .24em;
+}
+
+.tie:hover { background: #eae3f2; }
+
+#status { color: #635b74; }

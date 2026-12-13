@@ -14,11 +14,16 @@ from scipy.io import wavfile
 
 def normalize(path):
     rate, data = wavfile.read(path)
-    if rate != 22050 or data.dtype != np.int16 or data.ndim != 1 or not data.any():
-        raise ValueError(f"Expected nonempty mono 22050 Hz PCM16 in {path}")
+    return normalize_pcm(data, rate, path)
+
+
+def normalize_pcm(data, rate, path):
+    if rate not in (22050, 44100) or data.dtype != np.int16 or data.ndim != 1 or not data.any():
+        raise ValueError(f"Expected nonempty mono PCM16 at 22.05 or 44.1 kHz in {path}")
     signal = data.astype(float)
     # Keep windows within 30 dB of the strongest 20 ms window.
-    power = np.pad(signal, (0, -len(signal)%441)).reshape(-1, 441)
+    window = rate//50
+    power = np.pad(signal, (0, -len(signal)%window)).reshape(-1, window)
     power = np.mean(power**2, axis=1)
     return signal/np.sqrt(power[power >= power.max()/1000].mean())
 
