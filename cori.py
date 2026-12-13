@@ -5,6 +5,7 @@
 import argparse
 from functools import lru_cache
 from importlib.util import find_spec
+import io
 import os
 from pathlib import Path
 import re
@@ -549,7 +550,7 @@ def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", nargs="?", metavar="ENGINE",
                         help="Optional engine (default: neural). Use --list for available engines.")
-    parser.add_argument("text", nargs="?", metavar="TEXT", help="English text to speak")
+    parser.add_argument("text", nargs="?", metavar="TEXT", help="English text to play as it is generated")
     parser.add_argument("--stream", action="store_true",
                         help="Read UTF-8 stdin, play on a terminal, pipe 22050 Hz mono s16le or save WAV with -o")
     parser.add_argument("--vocoder", choices=("hifi", "vocos"),
@@ -580,6 +581,16 @@ def parse_args(argv=None):
         if args.coreml and (args.engine not in READERS or args.vocoder == "vocos"):
             parser.error("--coreml requires a neural reading checkpoint and HiFi-GAN")
     return parser, args
+
+
+def write_reading(args, lexicon, state, *, coreml=None):
+    from reading_stream import write
+
+    source = sys.stdin.buffer if args.stream else io.BytesIO(args.text.encode())
+    # Different convolution shapes can otherwise switch TF32 kernels at seams.
+    with torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
+        write(stream_audio(source, lexicon, state, coreml=coreml), args.output,
+              playback=not args.stream)
 
 
 def main():
@@ -617,11 +628,8 @@ def main():
                 raise ValueError("--coreml requires a neural reading checkpoint and HiFi-GAN")
             coreml = CoreMLReader(args.coreml, model, lambda: vocoder("cpu", state))
         lexicon = read_lexicon(args.dictionary)
-        if args.stream:
-            from reading_stream import write
-            # Different convolution shapes can otherwise switch TF32 kernels at seams.
-            with torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
-                write(stream_audio(sys.stdin.buffer, lexicon, state, coreml=coreml), args.output)
+        if args.stream or (state["kind"] == "reading" and args.output in (None, Path("-"))):
+            write_reading(args, lexicon, state, coreml=coreml)
             return
         controls = predict(args.text, lexicon, state, coreml=coreml)
     except (ValueError, OSError) as e:
