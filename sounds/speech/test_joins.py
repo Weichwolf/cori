@@ -59,3 +59,56 @@ class JoinTests(unittest.TestCase):
         from reading_joins import adjust
         counts = np.array([3, 4, 5])
         self.assertIs(adjust("Wait.", None, counts, 0, [], {}), counts)
+
+    def test_link_routes_both_word_budgets_and_removes_gap(self):
+        import torch
+        from reading_joins import HOP, connected
+        clock = torch.tensor([[10., 4., 10.], [10., 25., 10.]])*HOP
+        raw = torch.zeros(2, 9)
+        raw[:, 2:4] = torch.tensor([-1., 1.])
+        raw[:, 5] = 5
+        phones = torch.ones(2, 2)
+        flags = torch.tensor([False, False])
+        args = raw, clock, phones, flags
+        result = connected(*args, "guarded")
+        torch.testing.assert_close(result[0], torch.tensor([7., 0., 14.])*HOP)
+        torch.testing.assert_close(result[1], clock[1])
+        torch.testing.assert_close(connected(*args, "continuous"), clock)
+        torch.testing.assert_close(connected(*args, "binary")[1], result[0])
+
+    def test_teacher_changes_only_fitting_and_shares_neighbours(self):
+        import torch
+        from reading_joins import HOP, connected
+        clock = torch.full((2, 3), 10.)*HOP
+        raw = torch.zeros(2, 9)
+        raw[:, 5] = -5
+        raw[:, 3] = 1.
+        raw.requires_grad_()
+        args = raw, clock, torch.ones(2, 2), torch.tensor([False, True]), "acoustic"
+        truth = torch.tensor([True, False])
+        result = connected(*args, teacher=truth)
+        self.assertEqual(result[0, 2], result[1, 0])
+        self.assertEqual(result[0, 1], 0)
+        result.sum().backward()
+        self.assertGreater(raw.grad[0, 3], 0)
+        self.assertEqual(raw.grad[0, 1], 0)
+        torch.testing.assert_close(connected(*args), clock)
+
+    def test_auxiliary_outputs_do_not_change_playback(self):
+        import torch
+        from reading_joins import connected
+        raw = torch.randn(4, 9)
+        args = torch.full((4, 3), 120.), torch.ones(4, 2), torch.zeros(4, dtype=torch.bool), "acoustic"
+        expected = connected(raw, *args)
+        raw[:, 6:] = float("nan")
+        torch.testing.assert_close(connected(raw, *args), expected)
+
+    def test_meat_differs_from_me_and_respects_overrides(self):
+        from cori import pronounce
+        lex = {"me": ("m", "iː"), "meat": ("m", "iː"), "meet": ("m", "iː", "t")}
+        vocab = {"#": 1, "m": 2, "iː": 3, "t": 4}
+        x, _ = pronounce("Me meat meet", lex, vocab, clauses=True)
+        self.assertEqual(x[:, 2].tolist(), [1, 2, 3, 2, 3, 4, 2, 3, 4, 1])
+        for kwargs in (dict(variants=lex), dict(roles=None, forms=lambda *_: {0: lex["meat"]})):
+            x, _ = pronounce("Meat", lex, vocab, clauses=True, **kwargs)
+            self.assertEqual(x[:, 2].tolist(), [1, 2, 3, 1])

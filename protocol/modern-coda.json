@@ -1,0 +1,11 @@
+{
+  "purpose": "Check word-final consonants in new speech with closely related controls.",
+  "cases": [
+    ["a", "She asked for meat."],
+    ["b", "She asked for me."],
+    ["c", "I'll meet you by the station."],
+    ["d", "We ordered meat and vegetables."],
+    ["e", "The meat was still in the fridge."],
+    ["f", "Is that really meat?"]
+  ]
+}

@@ -123,6 +123,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             onset.append(0)
         phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
         word_index += 1
+        # The UK dictionary ties two readings of "meat", listing "me" first.
+        if (clauses and token == "meat" and phones == ("m", "iː") and "t" in vocab
+                and token not in (variants or {}) and word_index-1 not in choices):
+            phones = (*phones, "t")
         if clauses and token in LEXICON_REPAIRS and phones == LEXICON_REPAIRS[token][0]:
             phones = LEXICON_REPAIRS[token][1]
         if (clauses and token in GLIDES and "j" in vocab and phones == GLIDES[token]
