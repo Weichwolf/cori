@@ -101,6 +101,10 @@ Spectral and 3.529/3.516 dB for Harmonic. The small harmonicity gain
 on this older panel fails to replicate on the new chapters. Keep the
 adapted projection as a research comparison.
 
+The [reader-conditioned follow-up](neural-vocos-reader-conditioning.md)
+uses predicted acoustic features in the vocoder fit and finds a
+consistent text-only harmonicity gain with a small spectral cost.
+
 Render four [new prompts](../protocols/modern-vocos-harmonics.json)
 through each reader. For reference-first level-matched comparisons use
 621-008 and 609-009, the smallest and largest spectral regressions for

@@ -18,6 +18,9 @@ from experiments.neural.inflection_ceiling import track
 from experiments.neural.retime_freeze import panel, split, WORK
 from experiments.neural.vocoder_reconstruction import load
 from experiments.neural.vocoder_resolution import hnr
+from inference.cli import load_network
+from inference.frontend.clauses import word_features
+from inference.models.control_frames import context as phone_context, expand
 from inference.models.vocoder import RATE, SIZE, STEP, slaney
 from inference.models.vocos_decoder import VocosDecoder, move_centres
 
@@ -46,22 +49,55 @@ def average(x, mask):
 
 
 @torch.no_grad()
-def prepare(model, window, bank, hz, edges):
+def aligned_mel(reader, vocab, name, parts, mel):
+    """Predict mel from aligned phones and measured controls on the original sample clock."""
+    start, first, last = parts[0][0], parts[0][2], parts[-1][3]
+    frames = (start+np.arange(len(mel))*STEP*100/RATE).astype(int)
+    with np.load(WORK/"dash-joins/control-all"/(name+".npz")) as ref:
+        labels, onsets = ref["labels"], ref["onset"]
+        phones = phone_context(labels, onsets, vocab)
+        features = []
+        for _, _, i, j, words, mark, prev in parts:
+            ids = onsets[i:j].cumsum()-1
+            if ids[0] != 0 or ids[-1]+1 != len(words):
+                raise ValueError(f"Mismatched aligned words in {name}")
+            features.append(np.column_stack((phones[i:j], word_features(words, mark, prev)[ids])))
+        frame_phones = ref["idx"][frames]-first
+        if frame_phones[0] < 0 or frame_phones[-1] >= last-first:
+            raise ValueError(f"Acoustic frames outside the aligned passage in {name}")
+        counts = np.bincount(frame_phones, minlength=last-first)
+        pitch = torch.from_numpy(ref["f0"][frames]).to(mel.device)
+    x = torch.from_numpy(expand(np.concatenate(features), counts)).to(mel.device)[None]
+    if x.shape[1] != len(mel):
+        raise ValueError(f"Mismatched acoustic clock in {name}")
+    voiced = pitch > 0
+    tone = (pitch.clamp_min(1)/194).log()*5*voiced
+    power = (mel.logsumexp(-1)-1)/2
+    teacher = torch.stack((tone, voiced, power), -1)[None]
+    valid = torch.ones(x.shape[:2], dtype=torch.bool, device=x.device)
+    return reader(x, valid, teacher, force_teacher=True)[0]
+
+
+@torch.no_grad()
+def prepare(model, window, bank, hz, edges, reader=None, vocab=None):
     base = []
     groups = [[], []]
     for key, name, part, _, _ in panel():
         frames = (part[-1][1]-part[0][0])*RATE/(100*STEP)
         if 90 <= frames <= 650:
             base.append((key, name, part))
-    for (key, name, _), (loaded, wave, m) in zip(base, load(base), strict=True):
+    for (key, name, parts), (loaded, wave, m) in zip(base, load(base), strict=True):
         if loaded != key:
             raise ValueError("Mismatched inventory order")
         targets = amplitude(wave[None], window)[0]
         logmel = (targets @ bank).clamp_min(1e-5).log()
         x = move_centres(m[None])
-        # Include a mildly smoothed input to account for oversmoothing by the text model.
-        smooth = F.avg_pool1d(x.transpose(1, 2), 3, stride=1, padding=1, count_include_pad=False)
-        hidden = torch.cat([model.backbone(x.transpose(1, 2)), model.backbone(smooth)])
+        recorded = x.transpose(1, 2)
+        if reader is None:
+            alternate = F.avg_pool1d(recorded, 3, stride=1, padding=1, count_include_pad=False)
+        else:
+            alternate = move_centres(aligned_mel(reader, vocab, name, parts, m)).transpose(1, 2)
+        hidden = torch.cat([model.backbone(recorded), model.backbone(alternate)])
         timepoints = (np.arange(len(m))+.5)*STEP/RATE
         y = wave.cpu().numpy()
         f0 = track(y, RATE, timepoints, 485)
@@ -108,6 +144,12 @@ def errors(head, pack, context):
     return torch.stack((mel, spectrum, periodic, level.abs().mean()))
 
 
+@torch.no_grad()
+def validate(head, groups, context):
+    return torch.stack([torch.stack([errors(head, p, context) for p in group]).mean(0)
+                        for group in groups])
+
+
 def run(args):
     decoder = VocosDecoder("cuda").network.requires_grad_(False)
     window = torch.hann_window(SIZE, device="cuda")
@@ -115,22 +157,31 @@ def run(args):
     hz = torch.fft.rfftfreq(SIZE, 1/RATE, device="cuda")
     edges = np.searchsorted(hz.cpu().numpy(), BANDS).tolist()
     context = (window, bank, edges)
-    train, inner = prepare(decoder, window, bank, hz, edges)
-    report = {"passages": [len(train), len(inner)],
-              "seconds": [sum(len(row[1]) for row in s)*STEP/RATE for s in (train, inner)], "curves": {}}
-    print({k: v for k, v in report.items() if k != "curves"}, flush=True)
-    dev = [batch(inner[j:j+4], 0) for j in range(0, len(inner), 4)]
-    tune = decoder.out
-    original = {k: v.detach().clone() for k, v in tune.state_dict().items()}
-    with torch.no_grad():
-        report["base"] = torch.stack([errors(tune, p, context) for p in dev]).mean(0).tolist()
-    print("base", report["base"], "trainable", sum(p.numel() for p in tune.parameters()), flush=True)
     parent = torch.load(args.parent, map_location="cpu", weights_only=True)
     if parent.get("generator") or parent.get("vocos_projection"):
         raise ValueError("Expected an unadapted waveform decoder in the parent checkpoint")
+    reader = None
+    if args.reader_inputs:
+        reader = load_network(parent).cuda().eval()
+        # The aligned phone features have no text-inferred prominence channel.
+        if hasattr(reader, "prominence"):
+            del reader.prominence
+    train, inner = prepare(decoder, window, bank, hz, edges, reader, parent["vocab"])
+    del reader
+    variants = ("recorded", "reader") if args.reader_inputs else ("recorded",)
+    report = {"validation_inputs": variants, "passages": [len(train), len(inner)],
+              "seconds": [sum(len(row[1]) for row in s)*STEP/RATE for s in (train, inner)], "curves": {}}
+    print({k: v for k, v in report.items() if k != "curves"}, flush=True)
+    dev = [[batch(inner[j:j+4], i) for j in range(0, len(inner), 4)]
+           for i in range(len(variants))]
+    tune = decoder.out
+    original = {k: v.detach().clone() for k, v in tune.state_dict().items()}
+    report["base"] = validate(tune, dev, context).squeeze(0).tolist()
+    print("base", report["base"], "trainable", sum(p.numel() for p in tune.parameters()), flush=True)
     args.output.mkdir()
     tune.requires_grad_(True)
-    for mode, weight in (("spectral", 0.), ("harmonic", .35)):
+    runs = (("recorded", .35), ("reader", .35)) if args.reader_inputs else (("spectral", 0.), ("harmonic", .35))
+    for mode, weight in runs:
         for seed in args.seeds:
             torch.manual_seed(seed)
             rng = np.random.default_rng(seed)
@@ -144,19 +195,22 @@ def run(args):
             start = time.monotonic()
             for step in range(1, args.steps+1):
                 rows = [train[j] for j in rng.integers(len(train), size=3)]
-                mel, spectrum, periodic, level = errors(tune, batch(rows, int(step%3 == 0)), context)
+                if args.reader_inputs:
+                    variant = int(mode == "reader" and step%3 != 0)
+                else:
+                    variant = int(step%3 == 0)
+                mel, spectrum, periodic, level = errors(tune, batch(rows, variant), context)
                 loss = mel+.35*spectrum+weight*periodic+.15*level
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(tune.parameters(), 1.)
                 opt.step()
-                if step in (25, 100, 200, args.steps):
-                    with torch.no_grad():
-                        val = torch.stack([errors(tune, p, context) for p in dev]).mean(0)
-                    metric = float(val @ val.new_tensor([1., .35, .20, .15]))
+                if step in (25, 100, 200, 400, 800, args.steps):
+                    val = validate(tune, dev, context)
+                    metric = float(val.mean(0) @ val.new_tensor([1., .35, .20, .15]))
                     if not np.isfinite(metric):
                         raise ValueError("Nonfinite selection score")
-                    curve[step] = val.tolist()
+                    curve[step] = val.squeeze(0).tolist()
                     print(name, step, curve[step], flush=True)
                     if metric < best:
                         best = metric
@@ -176,6 +230,8 @@ if __name__ == "__main__":
     parser.add_argument("--parent", type=Path, default=WORK/"inverted/attention.pt")
     parser.add_argument("--steps", type=int, default=300)
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
+    parser.add_argument("--reader-inputs", action="store_true",
+                        help="Compare recorded conditioning with a mix of recorded and model-predicted mels")
     args = parser.parse_args()
     if args.steps < 1:
         parser.error("Steps must be positive")
