@@ -1,0 +1,21 @@
+{
+  "purpose": "Register changes and continuity in fresh dialogue, plus neutral controls.",
+  "cases": [
+    ["keys", "“They're in the drawer,” she said, “next to the spare keys.”"],
+    ["room", "“Who else was in the room?” I asked."],
+    ["gone", "“He's gone,” she whispered. “He left before I woke up.”"],
+    ["train", "“We've missed the last train,” said the man, looking at his watch."],
+    ["turn", "“Turn the music down!” he shouted from the kitchen."],
+    ["street", "“This is the street,” I said. “I remember that red door.”"],
+    ["alone", "“Are you going alone?” she asked. “I can come with you.”"],
+    ["coffee", "“Just a coffee,” replied the driver."],
+    ["time", "“I had no idea,” he said, “that it would take so long.”"],
+    ["light", "“Leave the light on,” said Mary, “until I get home.”"],
+    ["news", "“Did you hear the news?” asked the girl."],
+    ["here", "“But I was here,” she said. “I was here all the time.”"],
+    ["lost", "I still had his number on my phone. I couldn't bring myself to delete it."],
+    ["rain", "By the time the rain stopped, the last few people had left the square."],
+    ["road", "There was a sharp bend in the road just beyond the old school."],
+    ["pause", "I thought, for a moment, that I could hear somebody singing."]
+  ]
+}

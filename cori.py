@@ -39,7 +39,18 @@ DIPHTHONGS = {
     "cafes": (("k", "ɑ", "f", "ɛ", "s"), ("k", "a", "f", "ej", "z")),
     "ballet": (("b", "a", "l", "i"), ("b", "a", "l", "ej")),
 }
+# The alignment lexicon favours dental stops here. Its normalizer merges
+# them into /t/, including the whole thank/tank contrast.
+DENTALS = {
+    word: (("t", *rest), ("θ", *rest)) for word, rest in {
+        "thank": ("a", "ŋ", "k"), "thanks": ("a", "ŋ", "k", "s"),
+        "themes": ("iː", "m", "z"), "thieves": ("iː", "v", "z"),
+        "theory": ("ɪ", "ɹ", "i"), "theories": ("ɪ", "ɹ", "i", "z"),
+        "theorem": ("ɪ", "ɹ", "ə", "m"), "theorists": ("ɪ", "ɹ", "ɪ", "s", "t", "s"),
+    }.items()
+}
 LEXICON_REPAIRS = {
+    **DENTALS,
     **DIPHTHONGS,
     "reuben": (("ɹ", "iː", "j", "ʉː", "b", "ɛ", "n"), ("ɹ", "ʉː", "b", "ə", "n")),
 }
@@ -205,6 +216,10 @@ def load_network(state):
     if "cadence" in state and ("nucleus" in state or
                                state.get("prominence", {}).get("mode") != "pitch"):
         raise ValueError("Cadence requires pitch-only prominence and a fixed subsequent phone clock")
+    if "style" in state:
+        if state.get("prominence", {}).get("mode") != "pitch" or "nucleus" in state:
+            raise ValueError("Style requires a fixed subsequent timing model")
+        net.style_tilt = True
     if reading and "prominence" in state:
         net.prominence = True
     if reading and "accent" in state:
@@ -299,6 +314,10 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_segments import adjust
         counts = adjust(text, features, counts, vocab[SILENCE], state["segments"],
                         state.get("segment_strength", 1.))
+    if "style" in state:
+        from reading_style import predict as predict_style, adjust as adjust_style
+        rows, style = predict_style(text, state["style"], inside)
+        counts, style_pitch, tilt = adjust_style(features, counts, vocab[SILENCE], rows, style)
     if "cadence" in state:
         from reading_cadence import adjust as adjust_cadence
         counts, cadence_pitch = adjust_cadence(text, features, counts, vocab[SILENCE], state["cadence"])
@@ -317,6 +336,9 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_expression import shift as expression_shift
         shift = shift+expression_shift(text, features, counts, vocab[SILENCE], state["expression"], inside)
     frames = expand(features, counts)
+    if "style" in state:
+        frames = np.column_stack([frames[:, :-2], tilt, frames[:, -2:]])
+        shift = shift+style_pitch
     if "prominence" in state:
         frames = np.column_stack([frames[:, :-2], shift.astype(np.float32), frames[:, -2:]])
     if "questions" in state and "?" in text:

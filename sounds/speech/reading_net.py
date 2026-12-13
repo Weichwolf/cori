@@ -2,6 +2,7 @@
 """Single-reader duration, pitch, energy and mel prediction from complete clauses."""
 
 import argparse
+import math
 from pathlib import Path
 import time
 
@@ -163,6 +164,10 @@ class Reading(Melody):
         if hasattr(self, "flow"):
             mel = self.flow.sample(mel, valid, self.flow_scale,
                                    prosody=torch.stack((pitch, voice.sigmoid()), -1))
+        if hasattr(self, "style_tilt"):
+            # Ramp up between approx. 1 and 2 kHz on the Slaney mel scale.
+            ramp = ((torch.arange(80, device=x.device)-26)/18).clamp(0, 1)
+            mel = mel+x[..., -4:-3]*ramp*(math.log(10)/20)
         return mel, duration.float(), pitch, voice, energy
 
 

@@ -200,6 +200,7 @@ The [paragraph timing model](neural-paragraphs.md) uses blank lines and adjacent
 See [sentence phrasing and headings](neural-phrasing.md) for the 16 GPU fits and the selected blank-line timing.
 The [cadence experiment](neural-cadence.md) adjusts pitch and level just before a predicted pause.
 The [expression trials](neural-reactions.md) compare sentence pitch curves and select quieter verb-first reporting phrases.
+The [style trials](neural-style.md) compare learned style codes with direct prediction and repair dental fricatives.
 The [phonation trials](neural-phonation.md) compare spectral and waveform changes for whispered speech.
 The [source balance trials](neural-source.md) measure harmonic energy and identify a pronunciation error in Reuben.
 The [reporting voice model](neural-relative.md) learns how far to lower the voice after direct speech.

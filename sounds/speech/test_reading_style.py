@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Check sentence scope, training isolation and dental contrasts."""
+
+from importlib.util import find_spec
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import unittest
+
+import numpy as np
+
+
+@unittest.skipUnless(find_spec("torch"), "Optional neural reader")
+class StyleTests(unittest.TestCase):
+    def test_scope(self):
+        from reading_style import regions
+        rows, _ = regions('“If you can, stay,” she said, “until tomorrow.” We left.')
+        self.assertEqual([(a, b) for a, b, _ in rows], [(0, 4), (4, 6), (6, 8), (8, 10)])
+        self.assertTrue(rows[1][2][9])
+        self.assertTrue(regions('Go!” said the driver.', True)[0][1][2][10])
+
+    def test_autoencoder_is_training_only(self):
+        import torch
+        from reading_style import Style, CUES
+        model = Style(8, False, 2).eval()
+        x = torch.zeros(3, CUES)
+        baseline = model(x)
+        self.assertEqual(model.reconstruct(torch.ones(3, 5)).shape, (3, 5))
+        del model.encoder
+        torch.testing.assert_close(baseline, model(x))
+
+    def test_pitch_only(self):
+        from reading_style import adjust
+        phones = np.zeros((6, 8))
+        phones[:, 2] = [1, 2, 1, 3, 4, 1]
+        phones[[1, 3, 4], 7] = 1
+        counts = np.array([6, 12, 30, 8, 10, 15])
+        new, pitch, tilt = adjust(phones, counts, 1, [(1, 3, [])], np.array([[-1., -1., 0., 0., 0.]]))
+        np.testing.assert_array_equal(counts, new)
+        self.assertFalse(tilt.any())
+        self.assertFalse(pitch[:40].any())
+        self.assertAlmostEqual(pitch[52], -150*5*np.log(2)/1200, places=5)
+
+    def test_dentals(self):
+        from cori import DENTALS, pronounce, read_lexicon
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp)/"lexicon"
+            path.write_text("thank 0.99 t̪ a ŋ k\ntank 0.99 tʰ a ŋ k\n")
+            lexicon = read_lexicon(path)
+        self.assertEqual(lexicon["tank"], lexicon["thank"])
+        vocab = {"#": 1, "t": 2, "θ": 3, "a": 4, "ŋ": 5, "k": 6}
+        x, _ = pronounce("Thank tank", lexicon, vocab, clauses=True)
+        self.assertEqual(x[1, 2], 3)
+        self.assertEqual(x[5, 2], 2)
+        for word, (before, after) in DENTALS.items():
+            self.assertEqual(after, ("θ", *before[1:]))
+            self.assertEqual(before[0], "t")
+        x, _ = pronounce("Thank", {"thank": ("t", "a")}, vocab, clauses=True)
+        self.assertEqual(x[1, 2], 2)

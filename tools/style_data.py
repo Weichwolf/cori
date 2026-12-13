@@ -1,0 +1,28 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Freeze text-only dialogue and narration for sentence style experiments."""
+
+import argparse
+from pathlib import Path
+import sys
+
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.relative_levels import records, WORK
+from tools.transition_playback import freeze
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("folder", type=Path)
+    cli.add_argument("--models", type=Path, nargs="+")
+    args = cli.parse_args()
+    torch.set_num_threads(1)
+    data = records(WORK/"dash-joins", bool(args.models))
+    print("passages", len(data), flush=True)
+    args.folder.mkdir()
+    for model in args.models or [WORK/"inverted"]:
+        state = torch.load(model/"attention.pt", weights_only=True, map_location="cpu")
+        freeze(state, data, args.folder/model.name)
+        print("frozen", model, flush=True)
