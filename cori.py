@@ -518,10 +518,11 @@ def stream_audio(source, lexicon, state, *, trace=None):
         yield from pcm(mel, decoder, texture(net, sentence, x, mel), gain=gain)
 
 
-def main():
+def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("engine", choices=CHOICES, nargs="?")
-    parser.add_argument("text", nargs="?")
+    parser.add_argument("engine", nargs="?", metavar="ENGINE",
+                        help="Optional engine (default: neural). Use --list for available engines.")
+    parser.add_argument("text", nargs="?", metavar="TEXT", help="English text to speak")
     parser.add_argument("--stream", action="store_true",
                         help="Read UTF-8 stdin, play on a terminal, pipe 22050 Hz mono s16le or save WAV with -o")
     parser.add_argument("--list", action="store_true")
@@ -529,7 +530,26 @@ def main():
     parser.add_argument("--models", type=Path, help="Override the local model folder")
     parser.add_argument("--dictionary", type=Path, default=WORK/"hard20/pronunciation.dict")
     parser.add_argument("-o", "--output", type=Path, help="Save WAV without starting a player")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
+    if not args.stream and args.text is None:
+        args.text, args.engine = args.engine, None
+    if args.engine is None:
+        args.engine = "neural"
+    if args.engine not in CHOICES:
+        parser.error(f"Unknown engine {args.engine!r}. Use --list for available engines.")
+    if not args.list:
+        if args.stream and (args.text is not None or args.controls or args.engine not in READERS):
+            parser.error("Use cori.py --stream with text on stdin")
+        if not (args.text or args.stream):
+            parser.error('Use cori.py [ENGINE] "English text" or cori.py --list')
+        if args.controls and (args.engine in NEURAL or args.engine in READERS):
+            parser.error("Direct neural engines generate audio and have no standalone controls")
+    return parser, args
+
+
+def main():
+    parser, args = parse_args()
+
     def checkpoint(kind):
         folder = args.models or WORK/("neural" if kind in NEURAL or kind in READERS else "lab")
         return folder/(kind+".pt")
@@ -537,12 +557,6 @@ def main():
         for kind in CHOICES:
             print(kind, "ready" if checkpoint(kind).is_file() else "untrained")
         return
-    if args.stream and (args.text is not None or args.controls or args.engine not in READERS):
-        parser.error("Use cori.py neural --stream with text on stdin")
-    if not args.engine or not (args.text or args.stream):
-        parser.error('Use cori.py ENGINE "English text" or cori.py --list')
-    if args.controls and (args.engine in NEURAL or args.engine in READERS):
-        parser.error("Direct neural engines generate audio and have no standalone controls")
     model = checkpoint(args.engine)
     if not model.exists():
         parser.error(f"No local checkpoint at {model}. See docs/control-lab.md")

@@ -30,10 +30,14 @@ With the selected local model, UK dictionary, [stress file](docs/neural-segments
 
 ```sh
 python cori.py --list
-python cori.py neural "The sea was quiet."
-python cori.py neural "Did it open on your phone?" -o local/phone.wav
-printf 'The sea was quiet.\n\nWhere was everyone?\n' | python cori.py neural --stream -o local/story.wav
+python cori.py "The sea was quiet."
+python cori.py "Did it open on your phone?" -o local/phone.wav
+printf 'The sea was quiet.\n\nWhere was everyone?\n' | python cori.py --stream -o local/story.wav
 ```
+
+The default engine is `neural` for playback, WAV files and streaming.
+The explicit form `python cori.py neural "The sea was quiet."` still works.
+A single positional argument is the text, even if it matches an engine name.
 
 A blank line after a sentence requests a [learned paragraph pause](docs/neural-paragraphs.md)
 in both full and streamed readings. After an [unpunctuated heading](docs/neural-phrasing.md),
