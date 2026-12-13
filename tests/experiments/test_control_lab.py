@@ -100,6 +100,21 @@ class Synthesis(unittest.TestCase):
             finally:
                 hook.remove()
 
+    def test_vocos_anchor_preserves_gains_and_band_totals(self):
+        import torch
+        from experiments.neural.vocos_harmonics import broad_spectrum
+
+        mel = torch.arange(1, 81, dtype=torch.float32)
+        expected = broad_spectrum(mel)
+        torch.testing.assert_close(broad_spectrum(mel*3), expected)
+        moved = mel.clone()
+        moved[0] += 1
+        moved[1] -= 1
+        torch.testing.assert_close(broad_spectrum(moved), expected)
+        moved[1] += 1
+        moved[10] -= 1
+        self.assertFalse(torch.allclose(broad_spectrum(moved), expected))
+
     def test_independent_melody(self):
         import torch
         from inference.models.reading_net import Reading
