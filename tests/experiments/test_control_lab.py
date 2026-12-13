@@ -80,6 +80,26 @@ class Synthesis(unittest.TestCase):
         self.assertEqual(features[3, 2], 1)
         self.assertEqual(predict_breaks("No. Only two.", []), {})
 
+    def test_forced_teacher_uses_all_aligned_prosody(self):
+        import torch
+        from inference.frontend.clauses import WIDTH
+        from inference.models.reading_net import Reading
+
+        with torch.random.fork_rng(devices=[]), torch.inference_mode():
+            model = Reading(2, 32, attention=False).eval()
+            x = torch.zeros(2, 8, 12+WIDTH)
+            valid = torch.ones(x.shape[:2], dtype=torch.bool)
+            teacher = torch.ones(*x.shape[:2], 3)
+            seen = []
+            hook = model.condition.register_forward_pre_hook(lambda _, inputs: seen.append(inputs[0]))
+            try:
+                state = torch.random.get_rng_state()
+                model(x, valid, teacher, force_teacher=True)
+                torch.testing.assert_close(seen[0], teacher)
+                self.assertTrue(torch.equal(state, torch.random.get_rng_state()))
+            finally:
+                hook.remove()
+
     def test_independent_melody(self):
         import torch
         from inference.models.reading_net import Reading
