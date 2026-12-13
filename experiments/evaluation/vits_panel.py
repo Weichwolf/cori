@@ -5,6 +5,7 @@ import argparse
 from hashlib import sha256
 import io
 import json
+from math import isfinite
 from pathlib import Path
 import re
 import wave
@@ -27,23 +28,28 @@ def digest(path):
     return sha256(path.read_bytes()).hexdigest()
 
 
-def piper_audio(model, texts, output):
+def piper_audio(model, texts, output, length_scale=None):
     from piper_tts import PiperVoice, SynthesisConfig
 
     config = model.with_suffix(".onnx.json")
     voice = PiperVoice.load(model, config_path=config)
     if voice.config.sample_rate != RATE:
         raise ValueError("Expected a 22.05 kHz voice")
-    settings = SynthesisConfig(noise_scale=0., noise_w_scale=0., sentence_silence=.4)
+    if length_scale is None:
+        length_scale = voice.config.length_scale
+    if not isfinite(length_scale) or length_scale <= 0:
+        raise ValueError("Expected a finite, positive length scale")
+    settings = SynthesisConfig(noise_scale=0., noise_w_scale=0., sentence_silence=.4,
+                               length_scale=length_scale)
     output.mkdir()
     for key, text in texts.items():
         with wave.open(str(output/(key+".wav")), "wb") as file:
             voice.synthesize_wav(text, file, syn_config=settings)
     return dict(weights=digest(model), config=digest(config), noise_scale=0.,
-                noise_w_scale=0., sentence_silence=.4)
+                noise_w_scale=0., sentence_silence=.4, length_scale=length_scale)
 
 
-def freeze(output, data, baseline, candidates):
+def freeze(output, data, baseline, candidates, lengths=None):
     texts = {key: row[2] for key, row in data.items()}
     output.mkdir(parents=True)
     (output/"text.json").write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n")
@@ -57,8 +63,9 @@ def freeze(output, data, baseline, candidates):
             audio = stream_audio(io.BytesIO(text.encode()), lexicon, state)
             write(audio, baseline_folder/(key+".wav"))
     manifest = {"models": {"cori": dict(weights=digest(baseline), vocoder="vocos")}}
+    lengths = lengths or {}
     for name, model in candidates.items():
-        manifest["models"][name] = piper_audio(model, texts, output/name)
+        manifest["models"][name] = piper_audio(model, texts, output/name, lengths.get(name))
     files = ["text.json", *(f"{name}/{key}.wav" for name in manifest["models"] for key in data)]
     manifest["files"] = {file: digest(output/file) for file in files}
     (output/"frozen.json").write_text(json.dumps(manifest, indent=2)+"\n")
@@ -69,6 +76,11 @@ def pcm(path):
     if rate != RATE or samples.ndim != 1 or samples.dtype != np.int16 or not len(samples):
         raise ValueError(f"Expected nonempty mono PCM16 on the vocoder clock in {path}")
     return samples
+
+
+def write_alignment_wave(path, signal):
+    upsampled = resample_poly(signal.astype(np.float32), 2, 1)
+    wavfile.write(path, 2*RATE, np.rint(upsampled).clip(-32768, 32767).astype(np.int16))
 
 
 def alignment_input(output, frozen, reference, data):
@@ -101,9 +113,7 @@ def alignment_input(output, frozen, reference, data):
         a, b = max(0, round((words[0][0]-.08)*RATE)), round((words[-1][1]+.08)*RATE)
         samples = {"original": ref[a:b], **{m: pcm(frozen/m/(key+".wav")) for m in names}}
         for name, signal in samples.items():
-            upsampled = resample_poly(signal.astype(np.float32), 2, 1)
-            wavfile.write(clips/f"{key}--{name}.wav", 2*RATE,
-                          np.rint(upsampled).clip(-32768, 32767).astype(np.int16))
+            write_alignment_wave(clips/f"{key}--{name}.wav", signal)
         (labels/(key+".lab")).write_text(" ".join(expected)+"\n")
     print("Prepared", len(list(labels.glob("*.lab"))), "paired passages for alignment", flush=True)
 
@@ -116,16 +126,24 @@ if __name__ == "__main__":
     cli.add_argument("--protocol", type=Path, required=True)
     cli.add_argument("--baseline", type=Path, required=True)
     cli.add_argument("--piper", nargs=2, action="append", required=True, metavar=("LABEL", "ONNX"))
+    cli.add_argument("--piper-length", nargs=2, action="append", default=[], metavar=("LABEL", "SCALE"))
     cli.add_argument("--aligned-reference", type=Path, required=True)
     args = cli.parse_args()
     candidates = {name: Path(model) for name, model in args.piper}
     if (len(candidates) != len(args.piper) or {"cori", "original"} & candidates.keys()
             or not all(re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name) for name in candidates)):
         cli.error("Expected distinct, simple model labels")
+    try:
+        lengths = {name: float(scale) for name, scale in args.piper_length}
+    except ValueError:
+        cli.error("Expected numeric Piper length scales")
+    if (len(lengths) != len(args.piper_length) or not lengths.keys() <= candidates.keys()
+            or any(not isfinite(scale) or scale <= 0 for scale in lengths.values())):
+        cli.error("Expected a finite, positive length scale per selected Piper label")
     torch.set_num_threads(1)
     data = panel(args.book, args.edition, args.protocol)
     frozen = args.output/"frozen"
-    freeze(frozen, data, args.baseline, candidates)
+    freeze(frozen, data, args.baseline, candidates, lengths)
     aligned = args.output/"alignment-input"
     alignment_input(aligned, frozen, args.aligned_reference, data)
     realign([aligned], WORK/"hard20/pronunciation.dict", args.output/"aligned",
