@@ -56,12 +56,15 @@ class ListeningWeb(unittest.TestCase):
                             return json.load(response)
 
                     finished = {"id": None, "total": 1, "remaining": 0}
-                    self.assertEqual(vote("both_bad"), finished)
+                    with connect(db) as conn:
+                        a_model, = conn.execute("SELECT a_model FROM trial WHERE id = ?", (id_,)).fetchone()
+                    self.assertEqual(vote("a_good"), finished)
                     self.assertEqual(vote("a"), finished)
                     self.assertEqual(json.loads(get("/api/next")), finished)
                     self.assertEqual(scores(db), [
                         {"panel": "test", "wins": {"v1": 0, "v2": 0},
-                         "ties": 0, "both_bad": 1, "pending": 0},
+                         "very_good": {"v1": int(a_model == "v1"), "v2": int(a_model == "v2")},
+                         "ties": 0, "both_bad": 0, "pending": 0},
                     ])
                 finally:
                     server.shutdown()
@@ -72,17 +75,22 @@ class ListeningWeb(unittest.TestCase):
             db_path = Path(tmp)/"existing.sqlite"
             with connect(db_path) as db:
                 db.execute(TRIAL_SCHEMA)
-                db.execute(VOTE_SCHEMA.replace(", 'both_bad'", ""))
+                db.execute(VOTE_SCHEMA.replace(", 'a_good', 'b_good'", ""))
                 db.execute("INSERT INTO trial VALUES (1, 'old', 'f', 'panel', 'pair', 'v1', 'v2', X'00', X'01')")
+                db.execute("INSERT INTO trial VALUES (2, 'second', 'g', 'panel', 'two', 'v1', 'v2', X'02', X'03')")
                 db.execute("INSERT INTO vote VALUES ('old', 'tie', '2000-01-01 00:00:00')")
+                db.execute("INSERT INTO vote VALUES ('second', 'both_bad', '2000-01-01 00:00:01')")
+                db.execute("PRAGMA user_version = 1")
             setup(db_path)
             setup(db_path)
             with connect(db_path) as db:
-                self.assertEqual(db.execute("SELECT * FROM vote").fetchall(),
-                                 [("old", "tie", "2000-01-01 00:00:00")])
+                self.assertEqual(db.execute("SELECT * FROM vote ORDER BY submitted").fetchall(),
+                                 [("old", "tie", "2000-01-01 00:00:00"),
+                                  ("second", "both_bad", "2000-01-01 00:00:01")])
+                self.assertEqual(db.execute("PRAGMA user_version").fetchone(), (2,))
             self.assertEqual(scores(db_path), [
                 {"panel": "panel", "wins": {"v1": 0, "v2": 0},
-                 "ties": 1, "both_bad": 0, "pending": 0},
+                 "very_good": {"v1": 0, "v2": 0}, "ties": 1, "both_bad": 1, "pending": 0},
             ])
 
 

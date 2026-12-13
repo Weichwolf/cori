@@ -99,15 +99,29 @@ button:disabled { opacity: .62; cursor: wait; }
     clip-path: polygon(0 0, 34% 0, 34% 100%, 0 100%, 0 0, 66% 0, 100% 0, 100% 100%, 66% 100%, 66% 0);
 }
 
+.vote-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 2.75rem;
+    gap: .35rem;
+    margin-top: .65rem;
+}
+
 .vote {
     min-height: 3rem;
-    margin-top: .65rem;
     background: #4d2f79;
     color: #fff;
     font-weight: 650;
 }
 
 .vote:hover { background: #3e2167; }
+
+.very-good {
+    min-height: 3rem;
+    background: #eee7f9;
+    font-size: 1.15rem;
+}
+
+.very-good:hover { background: #e5d7f8; }
 
 .alternatives {
     display: flex;
