@@ -104,7 +104,8 @@ lowers HNR error by 1.180 dB [−1.547, −.818] and raises mel error by .186 dB
 [+.164, +.211]. The HNR gain and mel cost repeat across both books. The
 waveform constraint restores much of the parent's harmonicity while giving
 up the spectral advantage of the plain fit. The four checkpoints remain
-comparison candidates.
+comparison candidates. The [frequency-weighted target study](neural-spectral-targets.md)
+tests preservation on different bands of the aligned mel targets.
 
 ### Natural variation
 
