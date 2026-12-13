@@ -1,0 +1,13 @@
+{
+  "purpose": "Contrast past perfect and conditional readings with a contracted auxiliary.",
+  "cases": [
+    ["a", "I checked I'd read the instructions properly."],
+    ["b", "He wanted to make sure he'd read the address correctly."],
+    ["c", "She wondered whether she'd read the story before."],
+    ["d", "If I had the time, I'd read the whole book."],
+    ["e", "If she were here, she'd read it aloud."],
+    ["f", "I'd read it if I had time."],
+    ["g", "I have read the new report."],
+    ["h", "I'll read the letter after dinner."]
+  ]
+}

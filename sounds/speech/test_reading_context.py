@@ -30,6 +30,23 @@ class TestContext(unittest.TestCase):
         self.assertEqual(choose(["she", "wound"], 1, past), "verb")
         self.assertEqual(choose(["close", "by"], 0, past), "other")
 
+    def test_read_after_contracted_auxiliary(self):
+        from reading_context import choose
+        past = [0, 0, 0, 0, 1]
+        bare = [0, 0, 1, 0, 0]
+        for text in ("check i'd read it correctly", "made sure that he'd read it",
+                     "asked whether she'd read it before ."):
+            words = text.split()
+            self.assertEqual(choose(words, words.index("read"), bare), "past")
+        for text in ("if i had time , i'd read it", "if she were here , she'd read it",
+                     "i'd read it if i had time"):
+            words = text.split()
+            self.assertEqual(choose(words, words.index("read"), past), "bare")
+        for text in ("i'd read it", "asked whether i'd read it before dinner"):
+            words = text.split()
+            self.assertEqual(choose(words, words.index("read"), bare), "bare")
+            self.assertEqual(choose(words, words.index("read"), past), "past")
+
     def test_read_after_just(self):
         from reading_context import choose
         past = [0, 0, 0, 0, 1]

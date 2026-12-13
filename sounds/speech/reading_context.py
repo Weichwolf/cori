@@ -56,6 +56,26 @@ MODALS = set("can could may might shall should will would must do does did pleas
 COPULA = set("is am are was were be being been it's that's they're we're".split())
 
 
+def contracted_read(words, i):
+    """Resolve high-confidence had/would contrasts. Leave ambiguous cases to Roles."""
+    if not i or words[i-1] not in {"i'd", "you'd", "he'd", "she'd", "we'd", "they'd"}:
+        return None
+    left = words[:i-1]
+    right = words[i+1:i+8]
+    if left[-1:] == ["that"]:
+        left = left[:-1]
+    if left[-1:] in (["check"], ["checked"]) or left[-2:] in (["make", "sure"], ["made", "sure"]):
+        return "past"
+    if (left[-1:] in (["whether"], ["if"]) and "before" in right
+            and (right.index("before")+1 == len(right) or right[right.index("before")+1] in ".,!?")):
+        return "past"
+    if left[:1] == ["if"] and left[-1:] == [","] and {"had", "were"} & set(left):
+        return "bare"
+    if "if" in right and {"had", "were"} & set(right[right.index("if")+1:]):
+        return "bare"
+    return None
+
+
 def choose(words, i, probs):
     """Apply grammatical constraints before resolving uncertain readings by context."""
     word = words[i]
@@ -63,6 +83,9 @@ def choose(words, i, probs):
     after = words[i+1] if i+1 < len(words) else ""
     modal = before in MODALS or before.endswith("'ll")
     if word == "read":
+        contracted = contracted_read(words, i)
+        if contracted:
+            return contracted
         # An intervening adverb may separate the auxiliary from the verb.
         # In particular, dialogue tags can interrupt a polite imperative.
         if before == "just":
