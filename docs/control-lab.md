@@ -4,6 +4,7 @@ The immediate goal is natural British English narration in one voice.
 [Issue 6](https://github.com/Weichwolf/cori/issues/6) tracks direct neural TTS.
 Hardware, MIDI and further work on deterministic sources are deferred.
 See the [dialogue experiments](neural-narration.md) for the latest context and level comparisons.
+The [repeated clause study](neural-parallel.md) also checks sensitivity to pitch tracking settings.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

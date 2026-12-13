@@ -213,6 +213,10 @@ def load_network(state):
     if "nucleus" in state and ("segments" not in state or
                                state.get("prominence", {}).get("mode") != "pitch"):
         raise ValueError("Nucleus corrections require segment timing and pitch-only prominence")
+    if "parallel" in state and ("style" in state or "nucleus" in state or
+                                state.get("prominence", {}).get("mode") != "pitch" or
+                                state.get("cadence", {}).get("scale", [0])[0]):
+        raise ValueError("Parallel clauses require a fixed subsequent phone clock")
     if "cadence" in state and ("nucleus" in state or
                                state.get("prominence", {}).get("mode") != "pitch"):
         raise ValueError("Cadence requires pitch-only prominence and a fixed subsequent phone clock")
@@ -314,6 +318,10 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_segments import adjust
         counts = adjust(text, features, counts, vocab[SILENCE], state["segments"],
                         state.get("segment_strength", 1.))
+    parallel_pitch = None
+    if "parallel" in state:
+        from reading_parallel import adjust as parallel_adjust
+        parallel_pitch = parallel_adjust(text, features, counts, vocab[SILENCE], state["parallel"])
     if "style" in state:
         from reading_style import predict as predict_style, adjust as adjust_style
         rows, style = predict_style(text, state["style"], inside)
@@ -335,6 +343,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
     if "expression" in state and ("?" in text or "!" in text):
         from reading_expression import shift as expression_shift
         shift = shift+expression_shift(text, features, counts, vocab[SILENCE], state["expression"], inside)
+    if parallel_pitch is not None:
+        shift = shift+parallel_pitch
     frames = expand(features, counts)
     if "style" in state:
         frames = np.column_stack([frames[:, :-2], tilt, frames[:, -2:]])
