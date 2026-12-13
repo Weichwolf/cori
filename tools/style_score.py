@@ -17,8 +17,9 @@ from tools.transition_playback import paired, reference
 FIELDS = ("early", "late", "pace", "tilt", "periodicity", "pitch", "duration")
 
 
-def compare(folder, models):
-    data = records(WORK/"dash-joins", True)
+def compare(folder, models, layout=False):
+    from tools.style_data import dialogue_records
+    data = (dialogue_records if layout else records)(WORK/"dash-joins", True)
     for key in data:
         for model in models:
             for ext in (".wav", ".npy"):
@@ -67,5 +68,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("folder", type=Path)
     cli.add_argument("models", nargs="+")
+    cli.add_argument("--layout", action="store_true")
     args = cli.parse_args()
-    compare(args.folder, args.models)
+    compare(args.folder, args.models, args.layout)

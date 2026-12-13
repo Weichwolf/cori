@@ -64,9 +64,11 @@ def reporting_levels(segments, config):
 
 
 def envelope(text, frames, config, inside=False):
-    segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
+    segments = []
+    if "tags" in config:
+        segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
     inverted = list(spans(text, inside, inverted=True)) if "inverted" in config else []
-    if not segments and not inverted and "cadence" not in config:
+    if not segments and not inverted and "cadence" not in config and "calls" not in config:
         return None
     values = list(reporting_levels(segments, config)) if segments else []
     if inverted:
@@ -84,8 +86,18 @@ def envelope(text, frames, config, inside=False):
     if "cadence" in config:
         from reading_cadence import gain
         db += gain(text, f, config["cadence"])
+    if "calls" in config:
+        from reading_narration import gains as call_gains
+        words = onset.cumsum()-1
+        active = f[:, 2] != config["calls"]["silence"]
+        for a, b, level in call_gains(text, inside, config["calls"]):
+            db.reshape(-1, STEP)[active & (words >= a) & (words < b)] += level
+    return smooth_gain(db, frames.device)
+
+
+def smooth_gain(db, device):
     # Smooth step changes over 50 ms, independent of decoder block boundaries.
     radius = round(.025*RATE)
     total = np.cumsum(np.pad(db, (radius+1, radius)), dtype=float)
     smooth = (total[2*radius+1:]-total[:-2*radius-1])/(2*radius+1)
-    return torch.from_numpy(np.power(10, smooth/20).astype(np.float32)).to(frames.device)
+    return torch.from_numpy(np.power(10, smooth/20).astype(np.float32)).to(device)

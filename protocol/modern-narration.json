@@ -1,0 +1,21 @@
+{
+  "purpose": "Paired changes of context with identical quoted words and neutral controls.",
+  "cases": [
+    ["low", "“Come back here,” she whispered."],
+    ["high", "“Come back here,” she shouted."],
+    ["soft", "“I can see the boat!” he said quietly."],
+    ["loud", "“I can see the boat!” he cried."],
+    ["pleased", "She smiled at the little boy. “You're early.”"],
+    ["worried", "She looked at the clock in alarm. “You're early.”"],
+    ["close", "He leaned over the bed and whispered, “Can you hear me?”"],
+    ["far", "He shouted across the busy road, “Can you hear me?”"],
+    ["light", "“Did you see that?” she asked, laughing."],
+    ["dark", "“Did you see that?” she asked, trembling."],
+    ["flat", "“I thought you were coming home.” He folded the letter."],
+    ["sad", "“I thought you were coming home.” Her voice broke."],
+    ["break", "“There is still time.”\n\nHe turned to face the others."],
+    ["plain", "There was a small wooden bridge at the foot of the hill."],
+    ["office", "By the time I reached the office, the meeting was over."],
+    ["street", "The street was quiet. A single window was still lit."]
+  ]
+}

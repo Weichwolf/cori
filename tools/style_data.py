@@ -13,13 +13,20 @@ from tools.relative_levels import records, WORK
 from tools.transition_playback import freeze
 
 
+def dialogue_records(work, held):
+    from tools.paragraph_playback import records as passages
+    return {f"{name}-{part[0][0]}": (name, part, text.replace("”?", "?”").replace("”!", "!”"), q)
+            for name, part, text, q in passages(work, training=not held, dialogue=True)}
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("folder", type=Path)
     cli.add_argument("--models", type=Path, nargs="+")
+    cli.add_argument("--layout", action="store_true")
     args = cli.parse_args()
     torch.set_num_threads(1)
-    data = records(WORK/"dash-joins", bool(args.models))
+    data = (dialogue_records if args.layout else records)(WORK/"dash-joins", bool(args.models))
     print("passages", len(data), flush=True)
     args.folder.mkdir()
     for model in args.models or [WORK/"inverted"]:

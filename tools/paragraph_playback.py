@@ -15,7 +15,7 @@ from tools.paragraph_trials import WORK, VALID, check, clauses, offsets, passage
 from tools.transition_playback import masks, insert, freeze, word_clock, RATE, STEP, paired
 
 
-def records(work, *, long_clauses=False, transitions=False, training=False, expressive=False):
+def records(work, *, long_clauses=False, transitions=False, training=False, expressive=False, dialogue=False):
     units = json.loads((work/"clause-units.json").read_bytes())
     texts = {}
     for row in json.loads((work/"four-books/clips.json").read_bytes()):
@@ -43,7 +43,7 @@ def records(work, *, long_clauses=False, transitions=False, training=False, expr
             last = name
             tokens = list(clauses(texts[name], complete=True))
             breaks = offsets(texts[name])
-            if long_clauses or transitions or expressive:
+            if long_clauses or transitions or expressive or dialogue:
                 from reading_paragraphs import unmarked
                 layout = unmarked(texts[name], {2:2,3:3})
             cursor = index = 0
@@ -54,7 +54,7 @@ def records(work, *, long_clauses=False, transitions=False, training=False, expr
                 cursor += 1
             if out:
                 out += "\n\n" if index in breaks else " "
-            if long_clauses or transitions or expressive:
+            if long_clauses or transitions or expressive or dialogue:
                 for i,word in enumerate(words):
                     if i:
                         out += "\n"*layout[index+i] if index+i in layout else " "
@@ -64,7 +64,9 @@ def records(work, *, long_clauses=False, transitions=False, training=False, expr
                 out += " ".join(words)+mark
             cursor += 1
             index += len(words)
-        if expressive:
+        if dialogue:
+            eligible = any(q) and not all(q)
+        elif expressive:
             eligible = any(row[5] in ("?", "!") for row in group)
         elif transitions:
             eligible = len(group) >= 2

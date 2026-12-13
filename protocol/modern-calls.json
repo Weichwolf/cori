@@ -1,0 +1,17 @@
+{
+  "purpose": "Projected speech with ordinary and ambiguous controls.",
+  "cases": [
+    ["stop", "“Stop!” he shouted."],
+    ["found", "“You found it!” she cried."],
+    ["coming", "She called out, “Are you coming?”"],
+    ["quick", "“Quick,” he shouted, “we have to go!”"],
+    ["gate", "“The gate is closing!” cried the guard."],
+    ["platform", "He shouted across the platform, “Wait for me!”"],
+    ["ticket", "“I've got the tickets,” she exclaimed."],
+    ["bike", "“Mind the bike!” she yelled."],
+    ["dog", "“What's his name?” She called the dog Captain."],
+    ["soft", "“Is it safe?” he whispered."],
+    ["normal", "“The taxi's here,” she said."],
+    ["ordinary", "She called the station and asked about the next train."]
+  ]
+}

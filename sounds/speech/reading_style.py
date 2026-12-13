@@ -70,6 +70,9 @@ class Style(nn.Module):
 
 @torch.inference_mode()
 def predict(text, config, inside=False):
+    if "narration" in config:
+        from reading_narration import predict as narrate
+        return narrate(text, config["narration"], inside)
     rows, parts = regions(text, inside)
     x = features(rows, parts, config["semantic"], "cuda" if torch.cuda.is_available() else "cpu").cpu()
     model = Style(config["width"], config["semantic"], config["latent"]).eval()
