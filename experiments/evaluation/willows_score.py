@@ -20,12 +20,14 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from inference.cli import WORK
 from training.corpus.prepare_willows import EDITIONS, edition_sections, whisper_words
 from experiments.evaluation.willows_panel import panel, paragraphs
-from experiments.neural.turn_score import spans
+from experiments.neural.turn_score import measure as gap_duration, spans
+from experiments.neural.paragraph_playback import quiet
 from experiments.neural.oracle_score import measure
 from experiments.evaluation.listening_pairs import normalize
 from experiments.evaluation.repeat_harmonics import harmonicity
 from training.corpus.alignment_io import read_tier
 from inference.frontend.clauses import clauses
+from inference.models.reading_turns import seams
 from training.corpus.fetch_corpus import valid
 from training.corpus.prepare_corpus import ASR_RATE, WORD, clean, decode, export_wav
 from training.corpus.realign_book import extend
@@ -149,7 +151,24 @@ def accent_direction(text, pitch, shared):
     return dict(pairs=int(count), correct=correct.tolist())
 
 
-def score(root, data, models, clips, grids, output, *, accents=False, harmonics=False):
+def sentence_gaps(text, times, rendered, reference, rate):
+    parts = list(clauses(text, complete=True))
+    ends = np.cumsum([len(words) for words, _ in parts])
+    if not len(ends) or ends[-1] != len(times):
+        raise ValueError("Expected one reference word per word in the clause text")
+    rows = []
+    for i, cues, pair in seams(text):
+        if cues[3]:
+            continue
+        at = int(ends[i])
+        start, stop = times[at-1][1], times[at][0]
+        gaps = [gap_duration(r, at) for r in rendered]
+        target = dict(ms=max(0., (stop-start)*1000), quiet30=quiet(reference, rate, start, stop, 30))
+        rows.append(dict(at=at, mark=pair[0][1], target=target, values=gaps))
+    return rows
+
+
+def score(root, data, models, clips, grids, output, *, accents=False, harmonics=False, gaps=False):
     results = []
     ranges_path = clips.parent.parent/"reference-ranges.json"
     ranges = json.loads(ranges_path.read_bytes()) if ranges_path.exists() else {}
@@ -180,8 +199,8 @@ def score(root, data, models, clips, grids, output, *, accents=False, harmonics=
         values = [reference]
         if harmonics:
             hnr_values = [harmonicity((words, active, signal, ASR_RATE, hop/ASR_RATE), len(times))]
-        for model in models:
-            w, active, _, rate, step = spans(root/model, key, 1)
+        rendered = [spans(root/model, key, 1) for model in models]
+        for model, (w, active, _, rate, step) in zip(models, rendered, strict=True):
             audio = .1*normalize(root/model/(key+".wav"))
             values.append(measure(audio, w, active, rate, round(step*rate), len(times)))
             if harmonics:
@@ -199,6 +218,9 @@ def score(root, data, models, clips, grids, output, *, accents=False, harmonics=
                             voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist(), pitch_span=span))
         if accents:
             results[-1]["accent_direction"] = accent_direction(text, pitch, shared)
+        if gaps:
+            sr, original = wavfile.read(source)
+            results[-1]["sentence_gaps"] = sentence_gaps(text, times, rendered, original, sr)
         if harmonics:
             hn = np.stack(hnr_values)
             strong = hn[0] >= 10
@@ -229,6 +251,12 @@ def score(root, data, models, clips, grids, output, *, accents=False, harmonics=
         count = sum(r["accent_direction"]["pairs"] for r in results)
         correct = np.sum([r["accent_direction"]["correct"] for r in results], axis=0)
         print("Accent direction", count, (correct/max(count, 1)).round(4))
+    if gaps:
+        pauses = [gap for r in results for gap in r["sentence_gaps"]]
+        if pauses:
+            for field in ("ms", "quiet30"):
+                error = [[abs(g[field]-p["target"][field]) for g in p["values"]] for p in pauses]
+                print("Sentence gap MAE", field, len(pauses), np.mean(error, axis=0).round(2))
     if harmonics:
         h = np.concatenate([r["harmonicity"] for r in results], axis=1)
         print("Strong reference HNR samples", sum(r["strong_harmonics"] for r in results), "shared", h.shape[1])
@@ -248,6 +276,8 @@ if __name__ == "__main__":
                      help="Also compare within-clause pitch direction between words")
     cli.add_argument("--harmonics", action="store_true",
                      help="Compare harmonicity at shared phase points in strongly voiced reference words")
+    cli.add_argument("--gaps", action="store_true",
+                     help="Compare sentence gap duration and report quiet time for each reader")
     reference = cli.add_mutually_exclusive_group(required=True)
     reference.add_argument("--whisper-model", type=Path)
     reference.add_argument("--aligned-reference", type=Path,
@@ -262,4 +292,5 @@ if __name__ == "__main__":
         grids = args.aligned_reference/"grids/cori"
     else:
         clips, grids = references(args.source, data, args.output, args.whisper_model, args.edition)
-    score(args.frozen, data, models, clips, grids, args.output, accents=args.accents, harmonics=args.harmonics)
+    score(args.frozen, data, models, clips, grids, args.output, accents=args.accents,
+          harmonics=args.harmonics, gaps=args.gaps)
