@@ -10,6 +10,19 @@ import numpy as np
 
 @unittest.skipUnless(find_spec("torch"), "Optional neural speech lab")
 class TurnTests(unittest.TestCase):
+    def test_ordinal_gap_bands_follow_probability_mass(self):
+        import torch
+        from inference.models.reading_turns import GAP_BINS, GAP_STEP, MIN_SECONDS, gap_quantile
+
+        weights = torch.zeros(2, GAP_BINS)
+        weights[0, 3] = 1
+        weights[1, 3] = .45
+        weights[1, 15] = .55
+        cdf = weights.cumsum(-1)
+        self.assertAlmostEqual(gap_quantile(cdf, .5)[0].item(), MIN_SECONDS+3*GAP_STEP)
+        self.assertLess(gap_quantile(cdf, .4)[1].item(), .5)
+        self.assertGreater(gap_quantile(cdf, .5)[1].item(), .9)
+
     def test_boundaries_and_context(self):
         from inference.models.reading_turns import seams, eligible
         text = '“Well, are we there?” The train stopped.\n\n“Wait!” she cried.'
