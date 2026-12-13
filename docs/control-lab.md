@@ -10,6 +10,7 @@ The [pitch response experiment](neural-response.md) measures transfer through th
 The [word prosody study](neural-oracle.md) separates training reconstruction from text-only prediction.
 The [hierarchy experiment](neural-hierarchy.md) tests clause register and feedback from predicted pitch.
 The [coordination study](neural-coordination.md) compares joint and independent timing, pitch and level prediction.
+The [phrase pace study](neural-phrase-pace.md) measures rounded durations across the larger inventory.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

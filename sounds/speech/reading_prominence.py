@@ -61,6 +61,13 @@ class Prominence(nn.Module):
 def retime(counts, adjustment, vowels=None):
     """Round a word once and distribute frame changes across its phones."""
     target = round(counts.sum()*np.exp(np.clip(adjustment, -.30, .30)))
+    return allocate(counts, target, vowels)
+
+
+def allocate(counts, target, vowels=None):
+    """Allocate an integer speech budget among a word's phones."""
+    if target < 2*len(counts):
+        return np.full_like(counts, 2)
     weights = counts if vowels is None else counts*np.where(vowels, 3., 1.)
     ideal = counts+(target-counts.sum())*weights/weights.sum()
     result = np.maximum(2, np.floor(ideal).astype(int))

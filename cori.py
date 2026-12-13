@@ -257,7 +257,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
-    use_stress = state.get("stress") or "accent" in state or "segments" in state
+    use_stress = state.get("stress") or "accent" in state or "segments" in state or "pace" in state
     positions = lexical_stress.load(WORK/"hard20/stress.dict") if use_stress else None
     breaks = {}
     if "boundaries" in state:
@@ -322,6 +322,9 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_segments import adjust
         counts = adjust(text, features, counts, vocab[SILENCE], state["segments"],
                         state.get("segment_strength", 1.))
+    if "pace" in state:
+        from reading_pace import adjust as adjust_pace
+        counts = adjust_pace(text, features, counts, vocab[SILENCE], state["pace"])
     parallel_pitch = None
     if "parallel" in state:
         from reading_parallel import adjust as parallel_adjust
