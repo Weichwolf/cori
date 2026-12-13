@@ -47,16 +47,18 @@ def targets(features, ends, spans, pairs, mel, labels, onset, idx):
 
 
 @torch.inference_mode()
-def prepare(model, output):
+def prepare(model, output, decoder_input=False):
     state = torch.load(model, weights_only=True, map_location="cpu")
-    if "mel_scales" in state or "prominence" not in state or "questions" in state:
+    if ({"mel_scales", "decoder_mel_scales", "questions"} & state.keys()
+            or "prominence" not in state):
         raise ValueError("Expected a parent with the standard phone and prominence clock")
     net = load_network(state).cuda()
     lex = read_lexicon(WORK/"hard20/pronunciation.dict")
     silence = state["vocab"]["#"]
     rows = [[], []]
     hidden = []
-    hook = net.mel[0].register_forward_pre_hook(lambda _, inputs: hidden.append(inputs[0]))
+    layer = net.back[0] if decoder_input else net.mel[0]
+    hook = layer.register_forward_pre_hook(lambda _, inputs: hidden.append(inputs[0]))
     for key, name, group, text, _ in panel():
         frames = (group[-1][1]-group[0][0])*RATE/(100*STEP)
         if not 90 <= frames <= 650:
@@ -73,13 +75,14 @@ def prepare(model, output):
             inputs = torch.from_numpy(features)[None].cuda()
             valid = torch.ones(inputs.shape[:2], dtype=torch.bool, device=inputs.device)
             hidden.clear()
-            base = net(inputs, valid)[0]
+            base, _, pitch, voice, _ = net(inputs, valid)
             groups = speech_groups(inputs, valid, silence)
+            extras = (inputs[0].cpu(), pitch[0].cpu(), voice[0].cpu()) if decoder_input else ()
             clock.append((key, split(name), hidden.pop()[0].half().cpu(), base[0].half().cpu(),
-                          specs, (keep & groups[2][0].cpu()), *(a[0].cpu() for a in groups)))
+                          specs, (keep & groups[2][0].cpu()), *(a[0].cpu() for a in groups), *extras))
     hook.remove()
     output.parent.mkdir(parents=True, exist_ok=True)
-    torch.save(dict(parent=digest(model), clocks=rows), output)
+    torch.save(dict(parent=digest(model), clocks=rows, decoder_input=decoder_input), output)
     for name, clock in zip(("text", "aligned"), rows, strict=True):
         for split_id in (0, 1):
             group = [r for r in clock if r[1] == split_id]
@@ -121,7 +124,7 @@ def assess(model, panels):
 
 def fit(model, cache, output, steps):
     packed = torch.load(cache, map_location="cpu", weights_only=True)
-    if packed["parent"] != digest(model):
+    if packed["parent"] != digest(model) or packed.get("decoder_input"):
         raise ValueError("The cache belongs to a different parent")
     parent = torch.load(model, map_location="cpu", weights_only=True)
     train, inner = [], []
@@ -182,6 +185,7 @@ if __name__ == "__main__":
     sub = cli.add_subparsers(dest="action", required=True)
     prepare_cli = sub.add_parser("prepare")
     prepare_cli.add_argument("cache", type=Path)
+    prepare_cli.add_argument("--decoder-input", action="store_true")
     fit_cli = sub.add_parser("fit")
     fit_cli.add_argument("cache", type=Path)
     fit_cli.add_argument("output", type=Path)
@@ -189,7 +193,7 @@ if __name__ == "__main__":
     args = cli.parse_args()
     torch.set_num_threads(1)
     if args.action == "prepare":
-        prepare(args.parent, args.cache)
+        prepare(args.parent, args.cache, args.decoder_input)
     else:
         if args.steps < 1:
             cli.error("Expected a positive number of updates")

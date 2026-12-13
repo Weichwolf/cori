@@ -251,6 +251,12 @@ def load_network(state):
         net.mel_scales = MelScales(state["width"], config["width"], vocab[SILENCE],
                                    config["hierarchic"], config["limit"])
         net.mel_scales.load_state_dict(config["weights"])
+    if reading and "decoder_mel_scales" in state:
+        from inference.models.reading_mel_scales import DecoderMelScales
+        config = state["decoder_mel_scales"]
+        net.decoder_mel_scales = DecoderMelScales(state["width"], config["width"], vocab[SILENCE],
+                                                  config["hierarchic"], config["limit"])
+        net.decoder_mel_scales.load_state_dict(config["weights"])
     if reading and "detail" in state:
         from inference.models.reading_detail import Detail
         net.detail = Detail(state["detail_width"])

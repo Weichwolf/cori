@@ -156,6 +156,13 @@ class Reading(Melody):
             bands = torch.exp(-.5*((position-centres)/.14).square())
             control = torch.cat([control, 4*prob*bands], -1)
         h = (h+self.condition(control))*mask
+        if hasattr(self, "decoder_mel_scales"):
+            h, _, _ = self.decoder_mel_scales.conditioned(h, self.mel(h).float()*2-6, x, valid)
+        mel = self.decode_mel(h, x, valid, pitch, voice)
+        return mel, duration.float(), pitch, voice, energy
+
+    def decode_mel(self, h, x, valid, pitch, voice):
+        mask = valid.unsqueeze(-1)
         for block in self.back:
             h = block(h, mask)
         mel = self.mel(h).float()*2-6
@@ -188,4 +195,4 @@ class Reading(Melody):
             mel = self.upper(mel, pitch, voice)
         if hasattr(self, "mel_scales"):
             mel = self.mel_scales(h, mel, x, valid)
-        return mel, duration.float(), pitch, voice, energy
+        return mel
