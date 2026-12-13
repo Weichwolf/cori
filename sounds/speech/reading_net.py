@@ -113,7 +113,7 @@ class Reading(Melody):
 
         self.phrase = PhraseContext(width) if phrase else None
 
-    def forward(self, x, valid, teacher=None):
+    def forward(self, x, valid, teacher=None, *, pitch_only=False):
         mask = valid.unsqueeze(-1)
         h, duration, (pitch, voice, energy) = self.analyze(x, valid)
         if hasattr(self, "pitch_sources"):
@@ -141,6 +141,8 @@ class Reading(Melody):
         if hasattr(self, "response"):
             from reading_response import adjust as adjust_response
             pitch = adjust_response(self.response, pitch, prob, valid)
+        if pitch_only:
+            return pitch, voice
         control = torch.stack((pitch*prob, prob, energy), -1)
         if teacher is not None:
             # Drop all target prosody for half the clauses. Inference always predicts it.

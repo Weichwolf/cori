@@ -11,7 +11,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from tools.sentence_pitch import WORK, indices, objective, fit, examples, SentencePitch
-from reading_prominence import inputs
+from reading_prominence import inputs, sentence_model
 
 
 def features(parts, rows, joined):
@@ -61,7 +61,7 @@ def peak_loss(rows, scores, weight):
 
 @torch.no_grad()
 def ensemble(config, x, rows, held):
-    net = SentencePitch(config["width"], config["depth"]).cuda().eval()
+    net = sentence_model(config).cuda().eval()
     scores = []
     valid = held >= 0
     for state in config["states"]:

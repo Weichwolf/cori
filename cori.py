@@ -338,8 +338,15 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         counts, local_pitch = predict_nucleus(text, features, counts, vocab[SILENCE], state["nucleus"])
     if "prominence" in state:
         from reading_prominence import predict as predict_prominence
+        base = None
+        if state["prominence"].get("conditioned"):
+            from reading_prominence import base_features
+            if state["prominence"]["mode"] != "pitch":
+                raise ValueError("Pitch conditioning requires a fixed phone clock")
+            words = np.repeat(np.cumsum(features[:, 7].astype(int))-1, counts)
+            base = base_features(net, expand(features, counts), words, vocab[SILENCE])
         counts, shift = predict_prominence(text, features, counts, vocab[SILENCE], state["prominence"],
-                                           inside=inside)
+                                           inside=inside, base=base)
     if "nucleus" in state:
         shift = shift+local_pitch
     if "cadence" in state:

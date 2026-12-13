@@ -31,8 +31,8 @@ def movement(values, valid, group):
     return {"step": steps, "clause": np.concatenate(centred, 1) if centred else steps[:, :0]}
 
 
-def compare(root, names):
-    panel = sample(False)
+def compare(root, names, *, remainder=False):
+    panel = sample(False, remainder)
     for key in panel:
         for name in names:
             for ext in (".wav", ".npy"):
@@ -98,5 +98,6 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
     cli.add_argument("models", nargs="+")
+    cli.add_argument("--remainder", action="store_true")
     args = cli.parse_args()
-    compare(args.root, args.models)
+    compare(args.root, args.models, remainder=args.remainder)

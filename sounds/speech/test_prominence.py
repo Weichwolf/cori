@@ -173,3 +173,51 @@ class ProminenceTests(unittest.TestCase):
         self.assertAlmostEqual(result["b"]["gap_cents"], 1200.)
         with self.assertRaises(ValueError):
             compare(rows[:-1], {"book": "One two, three four five."})
+
+    def test_register_and_accents(self):
+        import torch
+        from reading_prominence import contour
+        raw = torch.tensor([[[1., 1., 1.], [3., 3., 0.], [8., 5., 2.], [99., 77., 0.]]])
+        out = contour(raw, torch.tensor([[1, 0, 1, 0]]), torch.tensor([[True]*3+[False]]))
+        torch.testing.assert_close(out[0, :3], torch.tensor([[0., 2.], [3., 3.], [6., 10.]]))
+
+    def test_condition_excludes_labels(self):
+        import torch
+        from reading_prominence import condition
+        x = torch.zeros(1, 1)
+        base = torch.tensor([[50., 1., 2., 0., 4.]])
+        torch.testing.assert_close(condition(x, base), torch.tensor([[0., 1., 2., 0., 1.]]))
+        with self.assertRaises(ValueError):
+            condition(x, base.repeat(1, 2))
+
+    def test_hierarchy_padding(self):
+        import torch
+        from reading_prominence import SentencePitch, WIDTH
+        net = SentencePitch(16, 1, conditioned=True, hierarchy=True).eval()
+        with torch.no_grad():
+            net.head[-1].weight.normal_(std=.1)
+            x = torch.randn(1, 4, WIDTH+1+768+4)
+            x[0, :, WIDTH-5] = torch.tensor([1., 0., 1., 0.])
+            valid = torch.tensor([[True, True, True, False]])
+            result = net(x, valid)
+            torch.testing.assert_close(result[:, :3], net(x[:, :3], valid[:, :3]))
+            self.assertFalse(result[:, 3].any())
+
+    def test_base_clock(self):
+        import torch
+        from reading_prominence import base_features
+
+        class Reader(torch.nn.Module):
+            def __init__(self):
+                super().__init__()
+                self.offset = torch.nn.Parameter(torch.zeros(()))
+
+            def forward(self, x, valid, *, pitch_only):
+                assert pitch_only and valid.all() and not x[..., -3].any()
+                return x[..., -1], x[..., -2]
+
+        x = np.ones((6, 5), dtype=np.float32)
+        x[-1, 2] = 0
+        x[:, -1] = np.arange(6)
+        rows = base_features(Reader(), x, np.array([-1, 0, 0, 0, 0, 0]), 0)
+        torch.testing.assert_close(rows[:, 1:], torch.tensor([[1.5, 3.5, 2., 2.]]))

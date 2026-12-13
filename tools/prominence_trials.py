@@ -14,20 +14,7 @@ from cori import WORK
 from control_net import VALID
 from tools.predicted_clock import prepare
 from vocoder import STEP, RATE
-
-
-def summarize(words, speech, pitch, voiced, interval):
-    """Word durations in ms and mean log pitch on each voiced half."""
-    keep = speech & (words >= 0)
-    n = int(words[-1])+1
-    duration = np.bincount(words[keep], minlength=n)*interval
-    active = keep & voiced
-    ids = words[active]
-    left, right = np.searchsorted(ids, ids), np.searchsorted(ids, ids, side="right")
-    half = ids*2+(2*np.arange(len(ids)) >= left+right)
-    count = np.bincount(half, minlength=2*n)
-    total = np.bincount(half, weights=pitch[active], minlength=2*n)
-    return np.column_stack([duration, (total/count.clip(min=1)).reshape(n, 2), count.reshape(n, 2)])
+from reading_prominence import summarize
 
 
 def examples(state):

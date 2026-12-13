@@ -8,6 +8,7 @@ The [repeated clause study](neural-parallel.md) also checks sensitivity to pitch
 The [confidence experiment](neural-reliability.md) compares training losses on the full sentence inventory.
 The [pitch response experiment](neural-response.md) measures transfer through the acoustic model and vocoder.
 The [word prosody study](neural-oracle.md) separates training reconstruction from text-only prediction.
+The [hierarchy experiment](neural-hierarchy.md) tests clause register and feedback from predicted pitch.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

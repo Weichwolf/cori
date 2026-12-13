@@ -97,7 +97,7 @@ def apply(phones, counts, silence, adjustments, mode, vowels=None):
 
 
 @torch.inference_mode()
-def predict(text, phones, counts, silence, config, *, inside=False):
+def predict(text, phones, counts, silence, config, *, inside=False, base=None):
     from vocoder import RATE, STEP
     parts = []
     previous = ""
@@ -110,6 +110,8 @@ def predict(text, phones, counts, silence, config, *, inside=False):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     d = torch.as_tensor(milliseconds, dtype=torch.float32, device=device)
     rows = inputs(parts, d, config["semantic"], joined=config.get("joined", False)).cpu()
+    if config.get("conditioned"):
+        rows = condition(rows, base)
     sentence = "depth" in config
     lengths = sentence_lengths(parts) if sentence else [len(words) for words, _, _ in parts]
     padded = nn.utils.rnn.pad_sequence(rows.split(lengths), batch_first=True)
@@ -117,7 +119,7 @@ def predict(text, phones, counts, silence, config, *, inside=False):
     scores = []
     for weights in config["states"]:
         if sentence:
-            net = SentencePitch(config["width"], config["depth"])
+            net = sentence_model(config)
         else:
             net = Prominence(config["semantic"], config["neighbors"], config.get("width", 64))
         net.load_state_dict(weights)
@@ -158,23 +160,82 @@ def sentence_lengths(parts):
 class SentencePitch(nn.Module):
     """Predict pitch shifts for each half-word with masked sentence attention."""
 
-    def __init__(self, width, depth):
+    def __init__(self, width, depth, *, conditioned=False, hierarchy=False):
         super().__init__()
         self.project = nn.Sequential(nn.Linear(WIDTH+1+768, width), nn.SiLU(), nn.Dropout(.25))
         self.local = nn.Conv1d(width, width, 3, padding=1)
         self.blocks = nn.ModuleList(nn.TransformerEncoderLayer(
             width, 4, 2*width, dropout=.15, activation="gelu", batch_first=True, norm_first=True)
             for _ in range(depth))
-        self.head = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 2))
+        self.hierarchy = hierarchy
+        self.base = nn.Linear(4, width, bias=False) if conditioned else None
+        self.head = nn.Sequential(nn.LayerNorm(width), nn.Linear(width, 3 if hierarchy else 2))
         nn.init.zeros_(self.head[-1].weight)
         nn.init.zeros_(self.head[-1].bias)
 
     def corrections(self, x, valid):
-        h = self.project(x)*valid.unsqueeze(-1)
+        if self.base is None:
+            h = self.project(x)
+        else:
+            h = self.project(x[..., :-4])+self.base(x[..., -4:])
+        h = h*valid.unsqueeze(-1)
         h = h+torch.nn.functional.silu(self.local(h.transpose(1, 2)).transpose(1, 2))
         for block in self.blocks:
             h = block(h, src_key_padding_mask=~valid)
-        return self.head(h).tanh()*valid.unsqueeze(-1)
+        raw = self.head(h)
+        if self.hierarchy:
+            raw = contour(raw, x[..., WIDTH-5], valid)
+        return raw.tanh()*valid.unsqueeze(-1)
 
     def forward(self, x, valid):
         return torch.nn.functional.pad(self.corrections(x, valid), (1, 0))
+
+
+def sentence_model(config):
+    return SentencePitch(config["width"], config["depth"],
+                         conditioned=config.get("conditioned", False),
+                         hierarchy=config.get("hierarchy", False))
+
+
+def contour(raw, starts, valid):
+    """Combine a shared clause register, centred word accents and local slopes."""
+    register, accent, slope = raw.unbind(-1)
+    group = (starts.bool() & valid).long().cumsum(1)
+    same = (group[:, :, None] == group[:, None, :]) & valid[:, None, :]
+    offset = (same*(register-accent)[:, None, :]).sum(2)/same.sum(2).clamp_min(1)
+    level = accent+offset
+    return torch.stack((level-slope, level+slope), -1)
+
+
+def condition(x, base):
+    """Only the predicted halves and their support enter the sentence network."""
+    if base is None or base.shape != (len(x), 5):
+        raise ValueError("Expected five predicted features per word")
+    return torch.cat((x, base[:, 1:3], (base[:, 3:5] >= 2).to(x.dtype)), 1)
+
+
+def summarize(words, speech, pitch, voiced, interval):
+    """Word durations in ms and mean log pitch on each voiced half."""
+    keep = speech & (words >= 0)
+    n = int(words[-1])+1
+    duration = np.bincount(words[keep], minlength=n)*interval
+    active = keep & voiced
+    ids = words[active]
+    left, right = np.searchsorted(ids, ids), np.searchsorted(ids, ids, side="right")
+    half = ids*2+(2*np.arange(len(ids)) >= left+right)
+    count = np.bincount(half, minlength=2*n)
+    total = np.bincount(half, weights=pitch[active], minlength=2*n)
+    return np.column_stack([duration, (total/count.clip(min=1)).reshape(n, 2), count.reshape(n, 2)])
+
+
+@torch.inference_mode()
+def base_features(net, frames, words, silence):
+    """Measure the uncorrected acoustic network on its text-only frame clock."""
+    x = np.insert(frames, frames.shape[1]-2, 0., axis=1)
+    data = torch.as_tensor(x, device=next(net.parameters()).device)[None]
+    valid = torch.ones(data.shape[:2], dtype=torch.bool, device=data.device)
+    pitch, voice = net(data, valid, pitch_only=True)
+    from vocoder import STEP, RATE
+    rows = summarize(words, frames[:, 2] != silence, pitch[0].cpu().numpy(),
+                     (voice[0] > 0).cpu().numpy(), 1000*STEP/RATE)
+    return torch.tensor(rows, dtype=torch.float32)
