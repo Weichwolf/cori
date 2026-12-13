@@ -11,6 +11,7 @@ is a starting point for a future corpus audit.
 See the [dialogue experiments](neural-narration.md) for the latest context and level comparisons.
 The [corpus pitch study](neural-corpus-pitch.md) compares adaptation and range calibration on two reserved audiobook sections.
 The [word pitch label study](neural-word-labels.md) compares ordinary and checked vowel pitch on the same words.
+The [book sampling study](neural-book-balance.md) tests word pitch transfer on a separate audiobook.
 The [repeated clause study](neural-parallel.md) also checks sensitivity to pitch tracking settings.
 The [confidence experiment](neural-reliability.md) compares training losses on the full sentence inventory.
 The [pitch response experiment](neural-response.md) measures transfer through the acoustic model and vocoder.

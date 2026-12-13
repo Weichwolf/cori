@@ -13,7 +13,8 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"sounds/speech"))
-from corpus_split import SECRET_AGENT_DEVELOPMENT, SECRET_AGENT_OFFSET, WILLOWS_DEVELOPMENT, WILLOWS_OFFSET
+from corpus_split import (SCARLET_LETTER_DEVELOPMENT, SCARLET_LETTER_OFFSET, SECRET_AGENT_DEVELOPMENT,
+                          SECRET_AGENT_OFFSET, WILLOWS_DEVELOPMENT, WILLOWS_OFFSET)
 from fetch_corpus import valid
 from prepare_corpus import ASR_RATE, WORD, clean, decode, process_track
 
@@ -22,6 +23,8 @@ HEADINGS = re.compile(r'^('+"|".join(CHAPTERS)+r')\n\n[ A-Z".\x27]+\n\n+', re.MU
 EDITIONS = {
     "willows": ("7304", "wind_willows_1306_librivox", WILLOWS_OFFSET, WILLOWS_DEVELOPMENT, 12),
     "secret-agent": ("10425", "secretagent_1607_librivox", SECRET_AGENT_OFFSET, SECRET_AGENT_DEVELOPMENT, 15),
+    "scarlet-letter": ("9288", "scarletletterver2_1501_librivox", SCARLET_LETTER_OFFSET,
+                       SCARLET_LETTER_DEVELOPMENT, 27),
 }
 
 
@@ -52,8 +55,24 @@ def secret_agent_sections(text):
     return chapters[:11]+[chapters[10], chapters[11], chapters[11], chapters[12]]
 
 
+def scarlet_letter_sections(text):
+    text = text.split("*** END OF THE PROJECT GUTENBERG", 1)[0]
+    text = text.replace("—", ", ")
+    headings = list(re.finditer(r"^([IVX]+)\.\n[A-Z][A-Z ’',-]+\n", text, re.MULTILINE))
+    expected = (*CHAPTERS, "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX",
+                "XXI", "XXII", "XXIII", "XXIV")
+    if tuple(h[1] for h in headings) != expected:
+        raise ValueError("Expected twenty-four consecutive chapter headings in Gutenberg 33")
+    ends = [h.start() for h in headings[1:]]+[len(text)]
+    chapters = [text[h.end():end].strip() for h, end in zip(headings, ends, strict=True)]
+    # The preface is divided into three archive sections.
+    introduction = text.split('INTRODUCTORY TO “THE SCARLET LETTER”', 1)[1].split("\nTHE SCARLET LETTER\n", 1)[0]
+    return [introduction.strip()]*3+chapters
+
+
 def edition_sections(text, edition):
-    return sections(text) if edition == "willows" else secret_agent_sections(text)
+    return {"willows": sections, "secret-agent": secret_agent_sections,
+            "scarlet-letter": scarlet_letter_sections}[edition](text)
 
 
 def whisper_words(model, tasks):
@@ -106,10 +125,12 @@ def whisper_words(model, tasks):
 
 
 def prepare(source, output, recognizer, jobs, whisper=None, *, edition="willows"):
+    project, archive, offset, development, count = EDITIONS[edition]
+    if len(development) == count:
+        raise ValueError("The complete edition is reserved for evaluation")
     if (output/"clips.json").exists():
         raise FileExistsError(output/"clips.json")
     manifest = json.loads((source/"corpus.json").read_bytes())
-    project, archive, offset, development, count = EDITIONS[edition]
     if (manifest["project"], manifest["reader"], manifest["archive"]) != (project, "92", archive):
         raise ValueError("Expected the verified Cori Samuel edition")
     with (source/"book.txt").open("rb") as stream:

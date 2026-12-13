@@ -16,7 +16,7 @@ from tools.prepare_willows import EDITIONS
 from tools.screen_catalogue import CATALOGUE, archive_metadata, original
 from fetch_corpus import ARCHIVE, fetch, valid
 
-EBOOK = {"willows": 27805, "secret-agent": 974}
+EBOOK = {"willows": 27805, "secret-agent": 974, "scarlet-letter": 33}
 
 
 def download(edition, output, selected, jobs):

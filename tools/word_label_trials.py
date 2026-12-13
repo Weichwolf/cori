@@ -161,16 +161,17 @@ def padded(rows):
                  for t in zip(*[(r[2].float(), r[3], r[4]) for r in rows]))
 
 
-def terms(x, base, target, residual, label):
+def terms(x, base, target, residual, label, *, all_voiced=False, interval_weight=0.):
     valid = base[..., 0] > 0
     voiced = base[..., 3:5]
     value = (base[..., 1:3]*voiced).sum(-1)/voiced.sum(-1).clamp_min(1)+residual
     support = valid & (voiced >= 2).any(-1)
     ordinary = support & (target[..., 2] >= 2)
     common = ordinary & (target[..., 3] >= 2)
+    eligible = ordinary if all_voiced and label == 0 else common
     same = membership(x[..., WIDTH-5], valid)
     distance = torch.ones(same.shape[-2:], dtype=torch.bool, device=x.device).triu(1).tril(4)
-    pairs = (same & distance) & common[:, :, None] & common[:, None, :]
+    pairs = (same & distance) & eligible[:, :, None] & eligible[:, None, :]
     wanted = target[..., label]
     change = value[:, None, :]-value[:, :, None]
     difference = wanted[:, None, :]-wanted[:, :, None]
@@ -179,14 +180,21 @@ def terms(x, base, target, residual, label):
     def avg(a, mask):
         return (a*mask).sum()/mask.sum().clamp_min(1)
 
-    # Common support isolates target values from the amount of supervision.
-    point = avg(F.smooth_l1_loss(value, wanted, reduction="none", beta=.4), common)
+    # With matched support the labels differ only in the measured value.
+    point = avg(F.smooth_l1_loss(value, wanted, reduction="none", beta=.4), eligible)
     rank = avg(F.softplus(-change*difference.sign()/.35), keep)
-    return point+.25*rank, torch.stack([
+    total = point+.25*rank
+    if interval_weight:
+        total = total+interval_weight*avg(F.smooth_l1_loss(change, difference, reduction="none", beta=.4), pairs)
+    return total, torch.stack([
         CENTS*avg((value-target[..., 0]).abs(), ordinary),
-        CENTS*avg((value-wanted).abs(), common),
+        CENTS*avg((value-wanted).abs(), eligible),
         avg((change*difference > 0).float(), keep),
     ])
+
+
+def book_ids(rows, device):
+    return torch.tensor([int(row[1].partition("-")[0])//100 for row in rows], device=device)
 
 
 def fit(args):
@@ -194,40 +202,73 @@ def fit(args):
     if cache["parent"] != sha256(args.model.read_bytes()).hexdigest():
         raise ValueError("Training cache belongs to a different parent")
     parent = torch.load(args.model, weights_only=True, map_location="cpu")
-    x, base, target = padded([r for r in cache["rows"] if not r[0]])
-    valid = padded([r for r in cache["rows"] if r[0]])
+    fitting = [r for r in cache["rows"] if not r[0]]
+    validation = [r for r in cache["rows"] if r[0]]
+    x, base, target = padded(fitting)
+    valid = padded(validation)
+    books = book_ids(fitting, x.device)
+    valid_books = book_ids(validation, x.device)
+    counts = torch.bincount(books)
+    weights = counts[books].float().pow(-args.book_balance) if args.book_balance else None
+    print("Training groups by book", counts.tolist(), flush=True)
+    options = dict(all_voiced=args.all_voiced, interval_weight=args.interval_weight)
     args.output.mkdir()
     diag = {}
-    for label, mode in enumerate(("ordinary", "checked")):
+    for mode in args.labels:
+        label = int(mode == "checked")
         states = []
+        curves = {}
         for seed in args.seeds:
             torch.manual_seed(seed)
             model = WordAccent().cuda()
             opt = torch.optim.AdamW(model.parameters(), lr=.00055, fused=True)
             start = time.monotonic()
             torch.cuda.reset_peak_memory_stats()
-            for step in range(args.steps):
-                ids = torch.randint(len(x), (64,), device=x.device)
-                bx, bb, bt = x[ids], base[ids], target[ids]
-                opt.zero_grad(set_to_none=True)
-                loss, _ = terms(bx, bb, bt, model(bx, bb[..., 0] > 0), label)
-                loss.backward()
-                torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
-                opt.step()
+            sample_counts = torch.zeros_like(counts)
+            checkpoints = {0, 50, 200, args.steps}
+            curves[seed] = {}
+            for step in range(args.steps+1):
+                if step:
+                    ids = (torch.randint(len(x), (64,), device=x.device) if weights is None else
+                           torch.multinomial(weights, 64, replacement=True))
+                    sample_counts += torch.bincount(books[ids], minlength=len(counts))
+                    bx, bb, bt = x[ids], base[ids], target[ids]
+                    opt.zero_grad(set_to_none=True)
+                    loss, _ = terms(bx, bb, bt, model(bx, bb[..., 0] > 0), label, **options)
+                    loss.backward()
+                    torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
+                    opt.step()
+                if step in checkpoints:
+                    model.eval()
+                    with torch.no_grad():
+                        delta = model(valid[0], valid[1][..., 0] > 0)
+                        curves[seed][step] = terms(*valid, delta, label, **options)[1].tolist()
+                    model.train()
             model.eval()
             states.append({k: v.cpu() for k, v in model.state_dict().items()})
             print(mode, seed, round(time.monotonic()-start, 2),
-                  torch.cuda.max_memory_allocated()//2**20, flush=True)
+                  torch.cuda.max_memory_allocated()//2**20, "sampled groups", sample_counts.tolist(),
+                  flush=True)
         with torch.inference_mode():
             prediction = []
             for state in states:
                 model.load_state_dict(state)
                 prediction.append(model(valid[0], valid[1][..., 0] > 0))
             residual = torch.stack(prediction).mean(0)
-            diag[mode] = {key: {reference: terms(*valid, delta, column)[1].tolist()
+            diag[mode] = {key: {reference: terms(*valid, delta, column, **options)[1].tolist()
                                 for column, reference in enumerate(("ordinary", "checked"))}
                           for key, delta in (("before", torch.zeros_like(residual)), ("after", residual))}
-        config = dict(states=states, label=mode, seeds=args.seeds, steps=args.steps)
+            diag[mode]["by_book"] = {}
+            for book in valid_books.unique().tolist():
+                mask = valid_books == book
+                subset = [v[mask] for v in valid]
+                diag[mode]["by_book"][book] = {
+                    key: terms(*subset, delta, label, **options)[1].tolist()
+                    for key, delta in (("before", torch.zeros_like(residual[mask])), ("after", residual[mask]))
+                }
+            diag[mode]["curves"] = curves
+        config = dict(states=states, label=mode, seeds=args.seeds, steps=args.steps,
+                      book_balance=args.book_balance, **options)
         torch.save(dict(parent, word_accents=config), args.output/(mode+".pt"))
     print(json.dumps(diag, indent=2), flush=True)
     (args.output/"validation.json").write_text(json.dumps(diag, indent=2)+"\n")
@@ -250,9 +291,18 @@ if __name__ == "__main__":
     train.add_argument("--model", type=Path, default=WORK/"neural/neural.pt")
     train.add_argument("--steps", type=int, default=400)
     train.add_argument("--seeds", type=int, nargs="+", default=[601, 602])
+    train.add_argument("--labels", nargs="+", choices=["ordinary", "checked"], default=["ordinary", "checked"])
+    train.add_argument("--book-balance", type=float, default=0.,
+                       help="Inverse book-count sampling exponent, from 0 (pooled) to 1 (equal books)")
+    train.add_argument("--all-voiced", action="store_true", help="Use all supported words for ordinary labels")
+    train.add_argument("--interval-weight", type=float, default=0., help="Weight the within-clause interval error")
     args = cli.parse_args()
     if (args.action == "freeze" and args.stride < 1) or (args.action == "fit" and args.steps < 1):
         cli.error("Stride and steps must be positive")
+    if args.action == "fit" and (not np.isfinite(args.interval_weight) or args.interval_weight < 0):
+        cli.error("Interval weight must be finite and nonnegative")
+    if args.action == "fit" and not 0 <= args.book_balance <= 1:
+        cli.error("Book balance must be between zero and one")
     torch.set_num_threads(1)
     if args.action == "freeze":
         prepare(args)

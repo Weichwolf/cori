@@ -118,7 +118,7 @@ def references(source, data, work, whisper, edition="willows"):
     if not words:
         raise ValueError("No reference passages could be anchored")
     dictionary = "english_uk_mfa"
-    if edition == "secret-agent":
+    if edition in ("secret-agent", "scarlet-letter"):
         dictionary = extend(WORK/"hard20/pronunciation.dict", words, work, mfa, {})
     mfa("align", clips.parent, dictionary, "english_mfa", grids, "--num_jobs", "2",
         "--single_speaker", "--temporary_directory", work/"mfa", "--clean")
