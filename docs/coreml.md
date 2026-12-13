@@ -47,8 +47,8 @@ python cori.py --coreml local/neo "The letter is beside the blue umbrella." -o l
 printf '%s\n' "I have something else to tell you." | python cori.py --coreml local/neo --stream
 ```
 
-Standalone playback uses `afplay` on macOS. Streamed output uses the
-existing PCM player selection and accepts `-o` for a WAV. Input longer
+Text supplied as an argument plays through the PCM player as it is
+generated. Install `ffplay` on macOS. Use `-o` to save a WAV. Input longer
 than the largest acoustic package or waveform range uses the matching
 PyTorch stage. The exported route uses HiFi-GAN.
 

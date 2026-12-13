@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
-from contextlib import redirect_stderr
+from contextlib import redirect_stderr, redirect_stdout
 from io import StringIO
 from pathlib import Path
+import tempfile
 import unittest
+from unittest.mock import call, patch
 
-from cori import parse_args
+from cori import main, parse_args
 
 
 class CoriCliTest(unittest.TestCase):
@@ -12,6 +14,29 @@ class CoriCliTest(unittest.TestCase):
         for text in ("Good morning.", "pulse"):
             _, args = parse_args([text])
             self.assertEqual((args.engine, args.text), ("neural", text))
+
+    @patch("cori.read_lexicon")
+    @patch("cori.torch.load", return_value={"kind": "reading"})
+    def test_text_plays_each_block_as_it_arrives(self, _load, _lexicon):
+        with tempfile.TemporaryDirectory() as folder:
+            Path(folder, "neural.pt").touch()
+            argv = ["cori.py", "--models", folder, "Hello."]
+            with patch("sys.argv", argv), patch.dict("os.environ"), \
+                    patch("reading_stream.shutil.which", return_value="paplay"), \
+                    patch("reading_stream.subprocess.Popen") as player, redirect_stdout(StringIO()) as stdout:
+                process = player.return_value.__enter__.return_value
+                process.returncode = 0
+
+                def blocks(source, *_args, **_kwargs):
+                    self.assertEqual(source.read(), b"Hello.")
+                    yield b"\x01\x00"
+                    process.stdin.write.assert_called_once_with(b"\x01\x00")
+                    yield b"\x02\x00"
+
+                with patch("cori.stream_audio", side_effect=blocks):
+                    main()
+                self.assertEqual(process.stdin.write.call_args_list, [call(b"\x01\x00"), call(b"\x02\x00")])
+                self.assertEqual(stdout.getvalue(), "")
 
     def test_wav(self):
         _, args = parse_args(["Hello.", "-o", "sample.wav"])
