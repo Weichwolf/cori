@@ -5,9 +5,14 @@
 With the [selected neural model](neural-timing.md) installed, run
 
 ```sh
+python cori.py 'Is it ready? Yes, it is.'
+python cori.py 'Is it ready? Yes, it is.' -o local/story.wav
 printf 'Is it ready? Yes, it is.\n' | python cori.py neural --stream -o local/story.wav
 python tools/stream_trials.py local/new-stream-run
 ```
+
+Text arguments play as audio is generated. Playback runs at normal speed.
+With `-o FILE.wav`, the reader renders at synthesis speed and saves a WAV.
 
 The benchmark requires a fresh destination. It sends one prompt, waits for
 PCM while stdin remains open, then sends the remaining nine contemporary
@@ -19,9 +24,10 @@ Common titles such as Dr. stay with the following word. For more than 48
 words, the reader prefers the last comma, colon or semicolon within that
 limit. Newlines therefore affect phrasing. Each unit gets full acoustic
 context within the unit. Future sentences are unavailable. The process
-retains the lexicon and both networks. The terminal player uses paplay or
-aplay. A pipe or explicit `-o -` receives raw mono 22050 Hz s16le.
-A regular output file gets a WAV header finalized at EOF.
+retains the lexicon and both networks. Playback uses `paplay`, `aplay`
+or `ffplay`. With `--stream`, redirected stdout receives raw mono
+22050 Hz s16le. Use `-o -` to request raw PCM explicitly. A regular
+output file gets a WAV header finalized at EOF.
 
 The vocoder keeps 48 frames per block (557 ms). HiFi-GAN discards up to 20
 context frames on either side. The [optional Vocos decoder](neural-vocoder-alternatives.md#playback)

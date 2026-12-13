@@ -51,6 +51,34 @@ cover contrastive stress, questions and transitions in new text.
 They have no reference audio. Keep the reserved whole-book Dickens
 evaluation separate.
 
+## Results
+
+Eleven of the sixteen new passages aligned exactly, covering 694
+words. No declared passage shared twelve consecutive words with an
+inventory fitting group. The earlier development panel covered 2,905
+words across 109 passages. Word timing controls and all controls
+outside the pitch residual were identical.
+
+| Reader | Scarlet median F0, cents | Scarlet direction agreement | Four-book median F0, cents | Four-book median mel, dB |
+|---|---:|---:|---:|---:|
+| Parent | 131.88 | 83.70% | 119.44 | 5.336 |
+| Pooled | 130.65 | 83.48% | 118.08 | 5.334 |
+| Tempered | 131.55 | 83.26% | 117.82 | 5.350 |
+| Equal | 134.27 | 83.59% | 117.82 | 5.344 |
+| Wide | 126.73 | 84.70% | 116.23 | 5.344 |
+| Tempered wide | 128.30 | 85.59% | 116.76 | 5.346 |
+| Intervals | 126.42 | 85.37% | 116.23 | 5.339 |
+
+Intervals reduced the equally weighted passage mean F0 error by 6.66 cents
+on the new recordings. The descriptive paired bootstrap interval over
+passages was [−9.92, −3.49] cents and does not account for shared chapters.
+Chapter XVII improved from 121.11 to 107.56 cents at the median. Chapter III
+increased from 143.16 to 148.79 cents. The broader word mask transferred
+more consistently across the panels than book weighting alone. All new
+passage mel medians stayed between 5.620 and 5.633 dB. This result supports
+keeping Wide and Intervals as comparison candidates. The WAV output was
+not available for direct listening in this session.
+
 ## Reproduce
 
 ```sh

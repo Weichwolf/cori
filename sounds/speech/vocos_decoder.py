@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Optional Vocos inference for Cori's center-aligned 8 kHz mel features."""
 
+from copy import deepcopy
 import hashlib
 from pathlib import Path
 import sys
@@ -49,6 +50,12 @@ class VocosDecoder:
         network = Vocos(cfg)
         network.load_state_dict(network.convert_state_dict(state))
         self.network = network.to(device).eval()
+
+    def adapted(self, weights):
+        """Use a fitted synthesis projection with the pinned Vocos backbone."""
+        decoder = deepcopy(self)
+        decoder.network.out.load_state_dict(weights)
+        return decoder
 
     @torch.inference_mode()
     def native(self, mel):

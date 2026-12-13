@@ -16,9 +16,16 @@ macOS 15 or newer. Install eSpeak NG for words outside the dictionary.
 Install `ffplay` on macOS, or `paplay`, `aplay` or `ffplay` on Linux,
 for live playback. The waveform and model data are local after installation.
 
+On Apple silicon, use a Core ML Tools build containing Apple's [NumPy
+buffer lifetime fix](https://github.com/apple/coremltools/pull/2829).
+The published `coremltools==9.0` wheel crashed during native prediction
+on macOS 27.2.1 with Python 3.12. The MacBook Neo test used the 9.0
+runtime rebuilt with that patch. If a fixed build is unavailable,
+use `--backend cpu` with the bundled PyTorch weights.
+[Core ML Tools source build instructions](https://github.com/apple/coremltools/blob/a207b1a3452eafe02f2d870f486287834af2c82d/BUILDING.md)
+
 ```sh
 python -m pip install torch numpy scipy safetensors
-python -m pip install coremltools  # on Apple silicon macOS
 
 python cori.py --verify-bundle
 python cori.py --diagnostics 'I thought you meant the letter by the window.'

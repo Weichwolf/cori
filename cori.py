@@ -99,7 +99,8 @@ def vocoder(device, state=None):
     if state is not None and state.get("vocoder") == "vocos":
         if "generator" in state:
             raise ValueError("The checkpoint has adapted HiFi-GAN layers. Use --vocoder hifi.")
-        return vocos_decoder(device)
+        decoder = vocos_decoder(device)
+        return decoder.adapted(state["vocos_projection"]) if "vocos_projection" in state else decoder
     decoder = base_vocoder(device)
     if state is not None and "generator" in state:
         return decoder.adapted(state["generator"])
@@ -241,7 +242,7 @@ def load_network(state):
     if reading and "acoustic" in state:
         from reading_codec import Acoustic
         params = state["acoustic"]
-        net.acoustic = Acoustic(state["width"], params["mode"], params["width"])
+        net.acoustic = Acoustic(state["width"], params["mode"], params["width"], limit=params.get("limit"))
         net.acoustic.load_state_dict(params["weights"])
         net.acoustic_shape = params.get("shape")
         if params.get("releases"):
