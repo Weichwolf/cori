@@ -1,0 +1,8 @@
+{
+  "cases": [
+    ["blue", "The blue route goes through the old town. Take the road by the school if you are in a hurry."],
+    ["seat", "The seat beside the window is free. I can move my coat if you'd like to sit there."],
+    ["changes", "The screen went dark. By the time it came back on, the whole page had changed."],
+    ["call", "I can call after lunch. Would half past two be too late for you?"]
+  ]
+}
