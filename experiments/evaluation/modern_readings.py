@@ -15,10 +15,9 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from inference.cli import CHOICES, NEURAL, READERS, WORK, predict, read_lexicon
+from inference.cli import CHOICES, READERS, WORK, predict, read_lexicon
 from inference.frontend.text import WORD, chunks
 from inference.playback.wav import SR, write_pcm
-from experiments.archive.control_synth import Synth
 
 
 def novel(cases, corpus):
@@ -33,7 +32,8 @@ def novel(cases, corpus):
 def render(engine, folder, target, lexicon, cases, *, pitch_transfer=False, stream=False):
     raw = (folder/(engine+".pt")).read_bytes()
     state = torch.load(io.BytesIO(raw), weights_only=True, map_location="cpu")
-    if engine not in READERS and state["kind"] != engine:
+    expected = "reading" if engine in READERS else engine
+    if state["kind"] != expected:
         raise ValueError("Engine mismatch")
     report = dict(engine=engine, step=state["step"], sha256=hashlib.sha256(raw).hexdigest(),
                   parameters=sum(v.numel() for v in state["net"].values()), cases={})
@@ -63,16 +63,9 @@ def render(engine, folder, target, lexicon, cases, *, pitch_transfer=False, stre
                 report["cases"][key] = dict(text=text, seconds=f.getnframes()/f.getframerate())
             continue
         trace = {} if pitch_transfer else None
-        output = predict(text, lexicon, state, pitch_trace=trace)
+        audio = predict(text, lexicon, state, pitch_trace=trace)[0].numpy()
         if pitch_transfer:
-            report["transfer"][key] = transfer(output[0].numpy(), **trace)
-        if engine in NEURAL or engine in READERS:
-            audio = output[0].numpy()
-        else:
-            synth = Synth(engine, "cpu", state["tables"])
-            audio = synth(output)[0].numpy()
-            if not np.array_equal(audio, synth(output)[0].numpy()):
-                raise ValueError("Unstable playback")
+            report["transfer"][key] = transfer(audio, **trace)
         if not np.isfinite(audio).all() or not np.any(audio):
             raise ValueError("Empty or nonfinite waveform")
         rate = 22050 if state["kind"] == "reading" else SR
@@ -105,6 +98,6 @@ if __name__ == "__main__":
     novel(cases, args.corpus)
     lexicon = read_lexicon(args.dictionary)
     for kind in args.engines:
-        models = args.models or WORK/("neural" if kind in NEURAL or kind in READERS else "lab")
+        models = args.models or WORK/"neural"
         render(kind, models, args.output/kind, lexicon, cases, pitch_transfer=args.pitch_transfer,
                stream=args.stream)
