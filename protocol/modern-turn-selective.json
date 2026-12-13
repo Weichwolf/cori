@@ -1,0 +1,17 @@
+{
+  "purpose": "New questions and exclamations followed by narration or direct speech.",
+  "cases": [
+    ["a", "“Is that your phone?” I felt every eye in the room turn towards me."],
+    ["b", "How hard could it be? I opened the instructions."],
+    ["c", "“Stop!” The driver hit the brakes."],
+    ["d", "What a morning! The kettle had broken and the heating was off."],
+    ["e", "“What happened? Why are you laughing?”"],
+    ["f", "“Are you ready?” “Nearly.”"],
+    ["g", "“That's enough!” For a moment nobody moved."],
+    ["h", "Who had sent the message? There was no name at the bottom."],
+    ["i", "“Where are we?” Beyond the gate I could just make out a sign."],
+    ["j", "“Don't touch it! It's still hot.”"],
+    ["k", "Was it a mistake? Perhaps it was."],
+    ["l", "“I found it!” She held up a small silver key."]
+  ]
+}

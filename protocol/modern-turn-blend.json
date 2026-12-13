@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent contemporary prompts for blended sentence pause listening.",
+  "cases": [
+    ["a", "The last train had gone. We would have to walk."],
+    ["b", "“You knew?” She looked up from the letter."],
+    ["c", "“It's on the left. You can't miss it.”"],
+    ["d", "“Come back!” The doors were already closing."],
+    ["e", "He checked the number twice. It was his own."],
+    ["f", "“Can I come in?” he asked."],
+    ["g", "That was odd.\n\nThe next morning the file was gone."],
+    ["h", "“I told you so.” There was a long silence."],
+    ["i", "What was I thinking? I put the ticket back in my pocket."],
+    ["j", "The tap was dripping. Somewhere upstairs a radio was playing."],
+    ["k", "“I know. But you promised.”"],
+    ["l", "She pressed the button. “Can you hear me now?”"]
+  ]
+}

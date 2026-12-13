@@ -11,6 +11,7 @@ The [word prosody study](neural-oracle.md) separates training reconstruction fro
 The [hierarchy experiment](neural-hierarchy.md) tests clause register and feedback from predicted pitch.
 The [coordination study](neural-coordination.md) compares joint and independent timing, pitch and level prediction.
 The [phrase pace study](neural-phrase-pace.md) measures rounded durations across the larger inventory.
+The [sentence pause study](neural-turns.md) measures dialogue and narration gaps in full and streamed playback.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

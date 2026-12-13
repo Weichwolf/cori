@@ -253,7 +253,8 @@ def load_network(state):
     return net.eval()
 
 
-def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None):
+def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None,
+                 previous_inside=False):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
@@ -313,6 +314,11 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         if "paragraphs" in state:
             from reading_paragraphs import lead
             counts[0] = lead(previous, text, state["paragraphs"], counts[0])
+    if "turns" in state:
+        from reading_turns import adjust as adjust_turns
+        prior = (*previous, previous_inside) if streaming and previous else None
+        adjust_turns(text, inside, [i for i in pauses if i not in (0, len(counts)-1)],
+                     counts, state["turns"], prior)
     if streaming or state.get("silence_edges"):
         # The acoustic model needs silence as the neighbour beyond a recording edge.
         # Zero is the padding index and can induce voiced tails on sustained pauses.
@@ -393,7 +399,7 @@ def predict(text, lexicon, state, *, pitch_trace=None):
     return net(x)[0]
 
 
-def stream_audio(source, lexicon, state):
+def stream_audio(source, lexicon, state, *, trace=None):
     from reading_stream import sentences, pcm
     if state["kind"] != "reading":
         raise ValueError("Streaming requires a neural acoustic checkpoint")
@@ -402,12 +408,15 @@ def stream_audio(source, lexicon, state):
     decoder = vocoder(device, state)
     inside = False
     previous = None
+    previous_inside = False
     for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state,
                               layout="layout" in state.get("paragraphs", {}),
                               inverted="inverted" in state.get("relative", {})):
         with torch.inference_mode():
-            x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside, previous=previous)
-            if "paragraphs" in state:
+            x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside,
+                             previous=previous, previous_inside=previous_inside)
+            previous_inside = inside
+            if "paragraphs" in state or "turns" in state:
                 from reading_paragraphs import previous_chunk
                 previous = previous_chunk(sentence, x)
             x = x.to(device)
@@ -415,7 +424,10 @@ def stream_audio(source, lexicon, state):
             if "relative" in state:
                 from reading_relative import envelope
                 gain = envelope(sentence, x, state["relative"], inside)
-            if "relative" in state or state.get("tag_gaps") or "dialogue" in state.get("prominence", {}):
+            if trace is not None:
+                trace(x, gain)
+            if ("turns" in state or "relative" in state or state.get("tag_gaps") or
+                    "dialogue" in state.get("prominence", {})):
                 from reading_dialogue import quoted
                 _, inside = quoted(sentence, inside)
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)

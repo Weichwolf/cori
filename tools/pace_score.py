@@ -23,7 +23,7 @@ def clock(frames, silence):
     return counts*1000*STEP/RATE, pauses
 
 
-def pauses(name, part, predicted):
+def pauses(name, part, predicted=None):
     """Compare internal aligned silence spans, excluding recording edges."""
     with np.load(WORK/"dash-joins/control-all"/(name+".npz")) as target:
         idx = target["idx"][part[0][0]:part[-1][1]]
@@ -33,8 +33,10 @@ def pauses(name, part, predicted):
         index += len(row[4])
         left = np.flatnonzero(speech & (idx < row[3]))[-1]
         right = np.flatnonzero(speech & (idx >= row[3]))[0]
-        yield dict(mark=row[5], word=row[4][-1], actual=int(right-left-1)*10,
-                   predicted=float(predicted[index]*1000*STEP/RATE))
+        gap = dict(mark=row[5], word=row[4][-1], actual=int(right-left-1)*10)
+        if predicted is not None:
+            gap["predicted"] = float(predicted[index]*1000*STEP/RATE)
+        yield gap
 
 
 def report(folder, models, remainder):
