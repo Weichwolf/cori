@@ -68,8 +68,24 @@ def collect(root, names, remainder):
     return rows
 
 
+def connections(rows, name):
+    """Report exact zero-gap recall and false links over long reference pauses."""
+    zeros = [r for r in rows if r["actual"]["gap"] == 0]
+    long = [r for r in rows if r["actual"]["gap"] >= 250]
+
+    def gap(row):
+        return row["actual"]["gap"]+row["gap"][name]
+
+    hits = sum(gap(r) == 0 for r in zeros)
+    calls = sum(gap(r) == 0 for r in rows)
+    false = [(r["key"], r["word"], r["actual"]["gap"]) for r in long if gap(r) < 50]
+    print(name, "hits", hits, "of", len(zeros), "calls", calls, "false over", len(long), false)
+
+
 def report(rows, names):
     print(names)
+    for name in names:
+        connections(rows, name)
     for label, subset in (("all", rows), ("flow", [r for r in rows if r["actual"]["gap"] < 50]),
                           ("long", [r for r in rows if r["actual"]["gap"] >= 250]),
                           ("adjacent", [r for r in rows if r["adjacent"]])):

@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent streaming prompts for connected speech.",
+  "cases": [
+    ["a", "Well, it was hardly a surprise."],
+    ["b", "“Yes, of course you can borrow my bike.”"],
+    ["c", "There was a faint, familiar sound upstairs."],
+    ["d", "The car was, as it happened, just round the corner."],
+    ["e", "When I looked up from the map, the whole street was empty."],
+    ["f", "“Please,” she said, “give me a moment.”"],
+    ["g", "We had tea, toast and a little of the jam."],
+    ["h", "Oh, I nearly forgot your ticket."],
+    ["i", "My sister, who works at the hospital, rang at six."],
+    ["j", "It's a very, very long way home."],
+    ["k", "The reply was, in short, a polite refusal."],
+    ["l", "For a minute or two, neither of us moved."]
+  ]
+}

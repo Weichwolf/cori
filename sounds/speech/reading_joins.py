@@ -90,13 +90,17 @@ def adjust(text, phones, counts, silence, internal, config):
     x = features([r[2] for r in selected], [sentence_pair(parts, r[0]) for r in selected], device).cpu()
     base = torch.tensor(clock, dtype=torch.float32)*HOP
     sizes = torch.tensor(sizes, dtype=torch.float32)
-    net = Joins(config["size"]).eval()
+    model = Connection if "threshold" in config else Joins
+    net = model(config["size"]).eval()
     predictions = []
     for weights in config["states"]:
         net.load_state_dict(weights)
         predictions.append(net(x, base, sizes))
     raw = torch.stack(predictions).mean(0)
-    values = corrected(raw, base, sizes, torch.tensor(links), config["mode"])
+    if "threshold" in config:
+        values = connected(raw, base, sizes, torch.tensor(links), config["mode"], config["threshold"])
+    else:
+        values = corrected(raw, base, sizes, torch.tensor(links), config["mode"])
     result = counts.copy()
     for (_, i, _, pause), (left, gap, right) in zip(selected, (values/HOP).round().long().tolist(), strict=True):
         result[pause] = gap
@@ -105,3 +109,35 @@ def adjust(text, phones, counts, silence, internal, config):
             if target != counts[idx].sum():
                 result[idx] = allocate(counts[idx], target)
     return result
+
+
+class Connection(nn.Module):
+    """Predict linkage from text, with separate duration budgets for each reading."""
+
+    def __init__(self, size):
+        super().__init__()
+        self.project = nn.Sequential(nn.Linear(size, 96), nn.SiLU(), nn.Dropout(.25))
+        self.edge = nn.Linear(96, 4)
+        self.timing = nn.Linear(101, 5)
+        nn.init.zeros_(self.timing.weight)
+        nn.init.zeros_(self.timing.bias)
+
+    def forward(self, x, clock, phones):
+        h = self.project(x)
+        timing = self.timing(torch.cat([h, clock/200, phones/4], 1))
+        return torch.cat([timing, self.edge(h)], 1)
+
+
+def connected(raw, clock, phones, links, mode, threshold=.5, teacher=None):
+    """Choose both word budgets together. Only fitting may supply the true class."""
+    choose = raw[:, 5].sigmoid() >= threshold if teacher is None else teacher
+    gap = (clock[:, 1]+150*raw[:, 4].tanh()).clamp_min(0)
+    if mode == "continuous":
+        choose = torch.zeros_like(choose)
+    if mode == "guarded":
+        choose = choose & (clock[:, 1] < 200)
+    delta = torch.where(choose[:, None], raw[:, 2:4], raw[:, :2])
+    words = torch.maximum(clock[:, ::2]*(.4*delta.tanh()).exp(), phones*(2*HOP))
+    gap = gap.masked_fill(choose, 0)
+    values = combine(torch.stack([words[:, 0], gap, words[:, 1]], 1), links)
+    return values+((values/HOP).round()*HOP-values).detach()
