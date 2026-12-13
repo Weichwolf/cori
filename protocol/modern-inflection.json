@@ -1,0 +1,13 @@
+{
+  "purpose": "Evaluate pitch accents in new questions, calls and contrastive statements.",
+  "cases": [
+    ["a", "“I asked for the blue cable, not the red one.”"],
+    ["b", "“Who told you the meeting was cancelled?”"],
+    ["c", "“Don't touch that switch!”"],
+    ["d", "“Did you really cycle all the way from Bristol?”"],
+    ["e", "“Put the phone down and listen to me.”"],
+    ["f", "“The station is on your left!”"],
+    ["g", "“You moved the whole archive in one night?”"],
+    ["h", "“Wait for me at the ticket machine.”"]
+  ]
+}

@@ -26,6 +26,7 @@ The [predicted timing study](neural-retime.md) compares aligned and free phone c
 The [blind replication](neural-repeat.md) checks longer passages, identical controls, reversals and harmonicity.
 The [delivery study](neural-delivery.md) compares shared and separate predictors of dialogue prosody and pause energy.
 The [acoustic grouping study](neural-modes.md) tests reporting verbs on chapter folds and new dialogue.
+The [inflection study](neural-inflection.md) tests word accents, whispered speech and the upper pitch limit.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

@@ -196,6 +196,8 @@ def load_network(state):
     else:
         net = Controller(len(vocab)+1, state["kind"], clauses, state.get("pitch_head", False))
     net.load_state_dict(state["net"])
+    if reading and state.get("hold_top_bin"):
+        net.hold_top_bin = True
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
@@ -434,6 +436,11 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
                 or not state.get("relative", {}).get("reset_level")):
             raise ValueError("Sentence resets require the prominence clock and reset level envelope")
         frames = adjust_resets(net, frames, vocab[SILENCE], text, inside, state["resets"], reset_history)
+    if "inflection" in state:
+        from reading_inflection import adjust as inflect
+        if "prominence" not in state:
+            raise ValueError("Inflection needs a prominence channel")
+        frames = inflect(net, frames, text, inside, state["inflection"])
     return torch.from_numpy(frames)[None]
 
 

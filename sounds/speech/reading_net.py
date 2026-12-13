@@ -152,6 +152,9 @@ class Reading(Melody):
             centres = torch.linspace(-3.6, 3.6, 64, device=h.device)
             prob = control[..., 1:2]
             position = control[..., :1]/prob.clamp_min(.05)
+            if getattr(self, "hold_top_bin", False):
+                # Preserve the top conditioning band beyond its centre.
+                position = position.clamp_max(3.6)
             bands = torch.exp(-.5*((position-centres)/.14).square())
             control = torch.cat([control, 4*prob*bands], -1)
         h = (h+self.condition(control))*mask
