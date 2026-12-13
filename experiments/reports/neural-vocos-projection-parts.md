@@ -85,6 +85,9 @@ intervals resample passages. The eight fresh passages share one
 chapter. The magnitude fit reproduces most of the joint fit's
 harmonicity gain and approximately its full increase in mel error.
 
+The [broad spectral anchor](neural-vocos-band-anchor.md) reduces
+that spectral cost in a follow-up magnitude fit.
+
 The phase fit's pooled Seacole mel medians are 5.301 and 5.296 dB,
 with F0 error of 86.58 cents on 5,999 shared measurements. The parent
 medians are 5.305 dB and 87.68 cents. Median word duration error is
