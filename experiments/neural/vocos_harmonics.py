@@ -177,16 +177,27 @@ def run(args):
     tune = decoder.out
     original = {k: v.detach().clone() for k, v in tune.state_dict().items()}
     report["base"] = validate(tune, dev, context).squeeze(0).tolist()
-    print("base", report["base"], "trainable", sum(p.numel() for p in tune.parameters()), flush=True)
+    coefficients = sum(p.numel() for p in tune.parameters())
+    print("base", report["base"], "projection coefficients", coefficients, flush=True)
     args.output.mkdir()
     tune.requires_grad_(True)
-    runs = (("recorded", .35), ("reader", .35)) if args.reader_inputs else (("spectral", 0.), ("harmonic", .35))
-    for mode, weight in runs:
+    if args.split_projection:
+        bins = SIZE//2+1
+        if tune.out_features != 2*bins:
+            raise ValueError("Expected consecutive magnitude and phase outputs")
+        runs = (("magnitude", .35, slice(bins, None)), ("phase", .35, slice(0, bins)))
+    elif args.reader_inputs:
+        runs = (("recorded", .35, None), ("reader", .35, None))
+    else:
+        runs = (("spectral", 0., None), ("harmonic", .35, None))
+    parameters = tuple(tune.parameters())
+    for mode, weight, frozen_rows in runs:
         for seed in args.seeds:
             torch.manual_seed(seed)
             rng = np.random.default_rng(seed)
             tune.load_state_dict(original)
-            opt = torch.optim.AdamW(tune.parameters(), lr=.00005, fused=True, weight_decay=0.)
+            # Frozen rows get zero gradients, zero optimizer history and no weight decay.
+            opt = torch.optim.AdamW(parameters, lr=.00005, fused=True, weight_decay=0.)
             name = f"{mode}-{seed}"
             curve = report["curves"][name] = {}
             selected = None
@@ -196,14 +207,17 @@ def run(args):
             for step in range(1, args.steps+1):
                 rows = [train[j] for j in rng.integers(len(train), size=3)]
                 if args.reader_inputs:
-                    variant = int(mode == "reader" and step%3 != 0)
+                    variant = int(mode != "recorded" and step%3 != 0)
                 else:
                     variant = int(step%3 == 0)
                 mel, spectrum, periodic, level = errors(tune, batch(rows, variant), context)
                 loss = mel+.35*spectrum+weight*periodic+.15*level
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
-                torch.nn.utils.clip_grad_norm_(tune.parameters(), 1.)
+                if frozen_rows is not None:
+                    for parameter in parameters:
+                        parameter.grad[frozen_rows].zero_()
+                torch.nn.utils.clip_grad_norm_(parameters, 1.)
                 opt.step()
                 if step in (25, 100, 200, 400, 800, args.steps):
                     val = validate(tune, dev, context)
@@ -218,6 +232,11 @@ def run(args):
                         curve["selected"] = step
             curve["seconds"] = time.monotonic()-start
             curve["peak_mib"] = torch.cuda.max_memory_allocated()/2**20
+            curve["trainable"] = coefficients if frozen_rows is None else coefficients//2
+            if frozen_rows is not None and any(
+                    not torch.equal(tensor[frozen_rows], original[k][frozen_rows].cpu())
+                    for k, tensor in selected.items()):
+                raise ValueError(f"Frozen projection rows changed in {name}")
             dest = args.output/name
             dest.mkdir()
             torch.save(dict(parent, vocoder="vocos", vocos_projection=selected), dest/"attention.pt")
@@ -232,8 +251,12 @@ if __name__ == "__main__":
     parser.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
     parser.add_argument("--reader-inputs", action="store_true",
                         help="Compare recorded conditioning with a mix of recorded and model-predicted mels")
+    parser.add_argument("--split-projection", action="store_true",
+                        help="Fit separate magnitude-only and phase-only heads with mixed conditioning")
     args = parser.parse_args()
     if args.steps < 1:
         parser.error("Steps must be positive")
+    if args.split_projection and not args.reader_inputs:
+        parser.error("Split projection fitting requires --reader-inputs")
     torch.set_num_threads(1)
     run(args)

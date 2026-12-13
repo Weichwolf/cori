@@ -85,6 +85,9 @@ fits. Two contemporary prompts have blind, level-matched comparisons.
 Direct listening audio was unavailable to the reviewer. The waveform
 measurements establish a trade-off for an audition.
 
+The [separate projection fits](neural-vocos-projection-parts.md)
+associate most of that trade-off with the magnitude adaptation.
+
 The seed 853 reader fit produced a standalone 22.05 kHz mono WAV on
 four CPU threads. With stdin open it produced the first PCM in 4.17 s
 before the second sentence was sent. Its 276,480 output bytes matched
