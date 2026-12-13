@@ -153,3 +153,20 @@ similar to changes on two prompts that favored the original rate.
 The result led to a second blind round with a 1.15 length scale, close
 to halfway between 1.0 and 1.326 on a logarithmic scale. These new
 prompts cover instructions, a question, narration and an update.
+
+## Pace on the Cori + Vocos reader
+
+Test a separate ten-percent duration increase on the Cori + Vocos
+reader. After predicting the phone clock, round each spoken phone's
+frame count to 1.10 times its original count. Preserve silence counts.
+Transfer the old features by nearest relative frame rank and recompute
+each phone's duration and within-phone position. Freeze both complete
+readings from text and verify identical pause counts before scoring.
+
+One listener split four modern comparisons 2–2. The slower reading
+won on the announcement and dialogue prompts. On the held Seacole
+and Secret Agent panels, median word-duration error goes from 22.79
+to 34.06 ms and from 23.01 to 33.81 ms respectively, on 1,419 words
+combined. Mel distance rises from 5.302 to 5.323 dB and from 5.549
+to 5.589 dB. Sentence gap errors match. The current evidence supports
+testing variation in pace by context.
