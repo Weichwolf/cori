@@ -2,6 +2,7 @@
 
 const trial = document.querySelector("#trial");
 const status = document.querySelector("#status");
+const progress = document.querySelector("#progress");
 const playButtons = [...document.querySelectorAll("[data-play]")];
 const voteButtons = [...document.querySelectorAll("[data-choice]")];
 const audio = new Audio();
@@ -31,6 +32,10 @@ function show(next) {
     syncPlayer();
     currentTrial = next.id;
     trial.hidden = !currentTrial;
+    if (Number.isInteger(next.total) && Number.isInteger(next.remaining)) {
+        const noun = next.total === 1 ? "Vergleich" : "Vergleiche";
+        progress.textContent = next.total + " " + noun + " · " + next.remaining + " offen";
+    }
     status.textContent = currentTrial ? "" : "Danke. Du bist auf dem neuesten Stand.";
 }
 

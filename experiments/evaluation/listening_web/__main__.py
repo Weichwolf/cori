@@ -112,11 +112,16 @@ def enqueue(path, panel, a, b, labels):
 
 
 def pending(db):
-    row = db.execute(
-        """SELECT id FROM trial WHERE NOT EXISTS (SELECT 1 FROM vote WHERE trial_id = trial.id)
-           ORDER BY number LIMIT 1"""
+    next_id, total, remaining = db.execute(
+        """WITH remaining AS (
+               SELECT id, number FROM trial
+               WHERE NOT EXISTS (SELECT 1 FROM vote WHERE trial_id = trial.id)
+           )
+           SELECT (SELECT id FROM remaining ORDER BY number LIMIT 1),
+                  (SELECT COUNT(*) FROM trial),
+                  (SELECT COUNT(*) FROM remaining)"""
     ).fetchone()
-    return {"id": row[0] if row else None}
+    return {"id": next_id, "total": total, "remaining": remaining}
 
 
 def scores(path):

@@ -3,7 +3,8 @@
 The page presents A and B with a choice of either clip or a tie.
 It keeps the model mapping and the votes in a local SQLite file.
 Each pair has a fixed randomized order, and refreshing or reopening
-the page resumes the queue. New tests can be added while it is running.
+the page resumes the queue. The page shows the total and remaining counts.
+New tests can be added while it is running.
 
 ```sh
 python -m experiments.evaluation.listening_web serve

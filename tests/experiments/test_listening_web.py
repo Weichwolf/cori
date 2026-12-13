@@ -40,7 +40,7 @@ class ListeningWeb(unittest.TestCase):
 
                     trial = json.loads(get("/api/next"))
                     id_ = trial["id"]
-                    self.assertEqual(set(trial), {"id"})
+                    self.assertEqual(trial, {"id": id_, "total": 1, "remaining": 1})
                     a = get(f"/audio/{id_}/a")
                     self.assertNotEqual(a, get(f"/audio/{id_}/b"))
                     self.assertEqual(json.loads(get("/api/next")), trial)
@@ -53,9 +53,10 @@ class ListeningWeb(unittest.TestCase):
                         with urlopen(request, timeout=5) as response:
                             return json.load(response)
 
-                    self.assertEqual(vote("tie"), {"id": None})
-                    self.assertEqual(vote("a"), {"id": None})
-                    self.assertEqual(json.loads(get("/api/next")), {"id": None})
+                    finished = {"id": None, "total": 1, "remaining": 0}
+                    self.assertEqual(vote("tie"), finished)
+                    self.assertEqual(vote("a"), finished)
+                    self.assertEqual(json.loads(get("/api/next")), finished)
                     self.assertEqual(scores(db), [
                         {"panel": "test", "wins": {"v1": 0, "v2": 0}, "ties": 1, "pending": 0},
                     ])
