@@ -1,6 +1,7 @@
 # Blind listening page
 
-The page presents A and B with a choice of either clip or a tie.
+The page presents A and B with a choice of either clip, a tie, or rejection
+of both clips. Ties and double rejections have separate totals.
 It keeps the model mapping and the votes in a local SQLite file.
 Each pair has a fixed randomized order, and refreshing or reopening
 the page resumes the queue. The page shows the total and remaining counts.

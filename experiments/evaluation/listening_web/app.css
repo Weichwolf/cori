@@ -109,11 +109,17 @@ button:disabled { opacity: .62; cursor: wait; }
 
 .vote:hover { background: #3e2167; }
 
-.tie {
-    display: block;
+.alternatives {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: .25rem .6rem;
+    margin-top: 1rem;
+}
+
+.secondary {
     width: max-content;
     min-height: 2.75rem;
-    margin: 1rem auto 0;
     padding: 0 1rem;
     background: transparent;
     color: #4d3866;
@@ -121,6 +127,6 @@ button:disabled { opacity: .62; cursor: wait; }
     text-underline-offset: .24em;
 }
 
-.tie:hover { background: #eae3f2; }
+.secondary:hover { background: #eae3f2; }
 
 #status { color: #635b74; }
