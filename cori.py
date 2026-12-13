@@ -468,22 +468,31 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         if "prominence" not in state:
             raise ValueError("Inflection needs a prominence channel")
         frames = inflect(net, frames, text, inside, state["inflection"])
+    if "word_accents" in state:
+        from reading_word_accent import adjust as accent_words
+        if "prominence" not in state or "questions" in state:
+            raise ValueError("Word accents require the standard prominence channel")
+        frames = accent_words(net, frames, text, vocab[SILENCE], state["word_accents"])
     return torch.from_numpy(frames)[None]
 
 
 @torch.inference_mode()
-def predict(text, lexicon, state, *, pitch_trace=None):
+def predict(text, lexicon, state, *, pitch_trace=None, coreml=None):
     net = load_network(state)
     x = frame_inputs(net, text, lexicon, state)
     if state["kind"] == "reading":
-        device = "cuda" if torch.cuda.is_available() else "cpu"
+        device = "cuda" if coreml is None and torch.cuda.is_available() else "cpu"
         valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
-        mel, _, pitch, voice, _ = net.to(device)(x.to(device), valid)
+        if coreml is None or pitch_trace is not None:
+            mel, _, pitch, voice, _ = net.to(device)(x.to(device), valid)
         if pitch_trace is not None:
             pitch_trace.update(hz=(194*(pitch[0]/5).exp()).cpu().numpy(),
                                voiced=voice[0].sigmoid().cpu().numpy())
+        if coreml is not None:
+            mel = coreml.acoustics(net, x, valid)
         from reading_air import blend, texture
-        audio = blend(vocoder(device, state)(mel), texture(net, text, x, mel)).cpu()
+        decoder = coreml if coreml is not None else vocoder(device, state)
+        audio = blend(decoder(mel), texture(net, text, x, mel)).cpu()
         if "relative" in state:
             from reading_relative import envelope
             gain = envelope(text, x, state["relative"])
@@ -493,13 +502,13 @@ def predict(text, lexicon, state, *, pitch_trace=None):
     return net(x)[0]
 
 
-def stream_audio(source, lexicon, state, *, trace=None):
+def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
     from reading_stream import sentence_windows, pcm
     if state["kind"] != "reading":
         raise ValueError("Streaming requires a neural acoustic checkpoint")
-    device = "cuda" if torch.cuda.is_available() else "cpu"
+    device = "cuda" if coreml is None and torch.cuda.is_available() else "cpu"
     net = load_network(state).to(device)
-    decoder = vocoder(device, state)
+    decoder = coreml if coreml is not None else vocoder(device, state)
     inside = False
     previous = None
     previous_inside = False
@@ -530,7 +539,7 @@ def stream_audio(source, lexicon, state, *, trace=None):
                 from reading_dialogue import quoted
                 _, inside = quoted(sentence, inside)
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
-            mel = net(x, valid)[0]
+            mel = coreml.acoustics(net, x, valid) if coreml is not None else net(x, valid)[0]
         from reading_air import texture
         yield from pcm(mel, decoder, texture(net, sentence, x, mel), gain=gain)
 
@@ -544,6 +553,8 @@ def parse_args(argv=None):
                         help="Read UTF-8 stdin, play on a terminal, pipe 22050 Hz mono s16le or save WAV with -o")
     parser.add_argument("--vocoder", choices=("hifi", "vocos"),
                         help="Select the waveform decoder for a neural acoustic model")
+    parser.add_argument("--coreml", type=Path, metavar="PACKAGE_FOLDER",
+                        help="Use exported Core ML acoustic and HiFi-GAN packages on macOS")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--controls", type=Path, help="Also save a standalone replay bundle")
     parser.add_argument("--models", type=Path, help="Override the local model folder")
@@ -565,6 +576,8 @@ def parse_args(argv=None):
             parser.error("Direct neural engines generate audio and have no standalone controls")
         if args.vocoder and args.engine not in READERS:
             parser.error("--vocoder requires a neural acoustic checkpoint")
+        if args.coreml and (args.engine not in READERS or args.vocoder == "vocos"):
+            parser.error("--coreml requires a neural reading checkpoint and HiFi-GAN")
     return parser, args
 
 
@@ -596,14 +609,20 @@ def main():
             parser.error("--vocoder requires a neural acoustic checkpoint")
         state["vocoder"] = args.vocoder
     try:
+        coreml = None
+        if args.coreml:
+            from reading_coreml import CoreMLReader
+            if state["kind"] != "reading" or state.get("vocoder", "hifi") != "hifi":
+                raise ValueError("--coreml requires a neural reading checkpoint and HiFi-GAN")
+            coreml = CoreMLReader(args.coreml, model, lambda: vocoder("cpu", state))
         lexicon = read_lexicon(args.dictionary)
         if args.stream:
             from reading_stream import write
             # Different convolution shapes can otherwise switch TF32 kernels at seams.
             with torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
-                write(stream_audio(sys.stdin.buffer, lexicon, state), args.output)
+                write(stream_audio(sys.stdin.buffer, lexicon, state, coreml=coreml), args.output)
             return
-        controls = predict(args.text, lexicon, state)
+        controls = predict(args.text, lexicon, state, coreml=coreml)
     except (ValueError, OSError) as e:
         parser.error(str(e))
     if args.controls:
@@ -625,7 +644,7 @@ def main():
         render_pcm(args.engine, controls, state["tables"], dest)
     print(dest, flush=True)
     if not args.output:
-        player = shutil.which("paplay") or shutil.which("aplay")
+        player = shutil.which("afplay") or shutil.which("paplay") or shutil.which("aplay")
         if not player or subprocess.run([player, str(dest)]).returncode:
             print("Playback unavailable. The WAV is saved above.", file=sys.stderr)
 

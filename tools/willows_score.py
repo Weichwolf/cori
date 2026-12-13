@@ -24,6 +24,7 @@ from tools.turn_score import spans
 from tools.oracle_score import measure
 from tools.listening_pairs import normalize
 from build_bank import read_tier
+from control_clause import clauses
 from fetch_corpus import valid
 from prepare_corpus import ASR_RATE, WORD, clean, decode, export_wav
 from realign_book import extend
@@ -124,11 +125,34 @@ def references(source, data, work, whisper, edition="willows"):
     return clips, grids/"cori"
 
 
-def score(root, data, models, clips, grids, output):
+def accent_direction(text, pitch, shared):
+    """Score the direction of clear nearby pitch changes inside each clause."""
+    lengths = [len(words) for words, _ in clauses(text, complete=True)]
+    if sum(lengths) != pitch.shape[1]:
+        raise ValueError("Expected one pitch row per word in the clause text")
+    support = shared.sum(-1)
+    cents = 1200*np.log2(np.where(shared, pitch, 1.))
+    level = cents.sum(-1)/support.clip(min=1)
+    first = 0
+    count = 0
+    correct = np.zeros(len(pitch)-1, dtype=int)
+    for length in lengths:
+        last = first+length
+        for distance in range(1, min(5, length)):
+            comparisons = level[:, first+distance:last]-level[:, first:last-distance]
+            keep = ((support[first+distance:last] >= 2) & (support[first:last-distance] >= 2)
+                    & (abs(comparisons[0]) >= 100))
+            count += keep.sum()
+            correct += ((comparisons[1:, keep]*comparisons[:1, keep]) > 0).sum(1)
+        first = last
+    return dict(pairs=int(count), correct=correct.tolist())
+
+
+def score(root, data, models, clips, grids, output, *, accents=False):
     results = []
     ranges_path = clips.parent.parent/"reference-ranges.json"
     ranges = json.loads(ranges_path.read_bytes()) if ranges_path.exists() else {}
-    for key, (*_, expected) in data.items():
+    for key, (_, _, text, expected) in data.items():
         grid = grids/(key+".TextGrid")
         if not grid.exists():
             continue
@@ -168,6 +192,8 @@ def score(root, data, models, clips, grids, output):
                             duration=abs(duration[1:]-duration[0]).tolist(),
                             level=abs(level[1:]-level[0]).tolist(),
                             voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist(), pitch_span=span))
+        if accents:
+            results[-1]["accent_direction"] = accent_direction(text, pitch, shared)
         # Keep the original first and randomize the model order at a common active RMS.
         order = np.random.default_rng(int(key.replace("-", ""))).permutation(models)
         start = max(0, round((times[0][0]-.08)*RATE))
@@ -189,6 +215,10 @@ def score(root, data, models, clips, grids, output):
     for field in ("mel", "pitch", "duration", "level"):
         x = np.concatenate([r[field] for r in results], 1)
         print(field, x.shape[1], np.median(x, axis=1).round(3))
+    if accents:
+        count = sum(r["accent_direction"]["pairs"] for r in results)
+        correct = np.sum([r["accent_direction"]["correct"] for r in results], axis=0)
+        print("Accent direction", count, (correct/max(count, 1)).round(4))
 
 
 if __name__ == "__main__":
@@ -198,6 +228,8 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--edition", choices=EDITIONS, default="willows")
     cli.add_argument("--protocol", type=Path, help="Use the same protocol as the frozen render")
+    cli.add_argument("--accents", action="store_true",
+                     help="Also compare within-clause pitch direction between words")
     reference = cli.add_mutually_exclusive_group(required=True)
     reference.add_argument("--whisper-model", type=Path)
     reference.add_argument("--aligned-reference", type=Path,
@@ -212,4 +244,4 @@ if __name__ == "__main__":
         grids = args.aligned_reference/"grids/cori"
     else:
         clips, grids = references(args.source, data, args.output, args.whisper_model, args.edition)
-    score(args.frozen, data, models, clips, grids, args.output)
+    score(args.frozen, data, models, clips, grids, args.output, accents=args.accents)

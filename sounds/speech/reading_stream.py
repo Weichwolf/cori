@@ -149,8 +149,11 @@ def write(blocks, output):
             cmd = [player, "--raw", "--channels=1", "--format=s16le", f"--rate={RATE}"]
         elif player := shutil.which("aplay"):
             cmd = [player, "-q", "-t", "raw", "-c", "1", "-f", "S16_LE", "-r", str(RATE)]
+        elif player := shutil.which("ffplay"):
+            cmd = [player, "-nodisp", "-autoexit", "-loglevel", "error", "-f", "s16le",
+                   "-ar", str(RATE), "-ch_layout", "mono", "-i", "-"]
         else:
-            raise ValueError("Install paplay or aplay, pipe stdout or supply -o for a WAV")
+            raise ValueError("Install a PCM player (paplay, aplay or ffplay), pipe stdout or use -o")
         with subprocess.Popen(cmd, stdin=subprocess.PIPE) as process:
             for block in blocks:
                 process.stdin.write(block)

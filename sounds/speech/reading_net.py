@@ -45,15 +45,16 @@ class PhraseContext(nn.Module):
         def pool(x):
             return F.pad(x, (0, 0, 0, pad)).unflatten(1, (-1, stride)).sum(2)
 
-        count = pool(mask)
+        count = pool(mask.to(h.dtype))
         active = count > 0
-        z = pool(h*mask)/count.clamp_min(1)
+        z = pool(h*mask)/count.clamp_min(1.)
         for block in self.blocks:
             z = block(z, active)
         z = self.project(z)
         # Extend the final centre through padding for consistent interpolation.
-        last = (active.sum(1)-1).clamp_min(0)
-        z = torch.where(active, z, z.gather(1, last[:, :, None].expand(-1, 1, z.size(2))))
+        last = active.sum(1, dtype=torch.int32)-1
+        last = torch.maximum(last, torch.zeros_like(last))
+        z = torch.where(active, z, z.gather(1, last[:, :, None].expand(-1, 1, z.size(2)).long()))
         up = F.interpolate(z.transpose(1, 2), scale_factor=stride, mode="linear", align_corners=False)
         return up.transpose(1, 2)[:, :h.size(1)]*mask
 
@@ -125,7 +126,8 @@ class Reading(Melody):
                 pitch = torch.lerp(pitch, local, self.clause_mix)
             if hasattr(self, "band_gain"):
                 from reading_melody import bands
-                pitch = pitch+bands(pitch, voice.sigmoid()*valid) @ self.band_gain
+                shift = bands(pitch, voice.sigmoid()*valid) @ self.band_gain[:, None]
+                pitch = pitch+shift.squeeze(-1)
             if self.pitch_gain != 1:
                 weights = voice.sigmoid()*valid
                 center = (pitch*weights).sum(1, keepdim=True)/weights.sum(1, keepdim=True).clamp_min(1)

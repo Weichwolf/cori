@@ -3,8 +3,14 @@
 The immediate goal is natural British English narration in one voice.
 [Issue 6](https://github.com/Weichwolf/cori/issues/6) tracks direct neural TTS.
 Hardware, MIDI and further work on deterministic sources are deferred.
+
+A later German voice candidate is [Ramona Deininger-Schnabel](https://librivox.org/reader/6507),
+LibriVox reader 6507. Her solo German recording of [Sterben](https://librivox.org/sterben-by-arthur-schnitzler/)
+is a starting point for a future corpus audit.
+
 See the [dialogue experiments](neural-narration.md) for the latest context and level comparisons.
 The [corpus pitch study](neural-corpus-pitch.md) compares adaptation and range calibration on two reserved audiobook sections.
+The [word pitch label study](neural-word-labels.md) compares ordinary and checked vowel pitch on the same words.
 The [repeated clause study](neural-parallel.md) also checks sensitivity to pitch tracking settings.
 The [confidence experiment](neural-reliability.md) compares training losses on the full sentence inventory.
 The [pitch response experiment](neural-response.md) measures transfer through the acoustic model and vocoder.

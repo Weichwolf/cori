@@ -22,8 +22,8 @@ class Vowel(nn.Module):
         self.change = nn.Parameter(torch.zeros(3, 32))
 
     def matches(self, x):
-        triplets = x[..., :5].unfold(-1, 3, 1)
-        local = (triplets == self.phones).all(-1)
+        first, middle, last = self.phones.unbind()
+        local = (x[..., :3] == first) & (x[..., 1:4] == middle) & (x[..., 2:5] == last)
         # The vowel and closing stop must continue the same word.
         return local & (x[..., 6:9] == 0) & (x[..., 7:10] == 0)
 
