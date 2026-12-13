@@ -30,7 +30,7 @@ CREATE TABLE IF NOT EXISTS trial (
 VOTE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS vote (
     trial_id TEXT PRIMARY KEY REFERENCES trial(id),
-    choice TEXT NOT NULL CHECK(choice IN ('a', 'b', 'tie', 'both_bad')),
+    choice TEXT NOT NULL CHECK(choice IN ('a', 'b', 'tie', 'both_bad', 'a_good', 'b_good')),
     submitted TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 """
@@ -57,7 +57,7 @@ def setup(path):
     with connect(path) as db:
         db.execute("PRAGMA journal_mode = WAL")
         db.execute("BEGIN IMMEDIATE")
-        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+        if db.execute("PRAGMA user_version").fetchone()[0] < 2:
             db.execute(TRIAL_SCHEMA)
             previous = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vote'").fetchone()
             if previous:
@@ -66,7 +66,7 @@ def setup(path):
             if previous:
                 db.execute("INSERT INTO vote SELECT trial_id, choice, submitted FROM vote_previous")
                 db.execute("DROP TABLE vote_previous")
-            db.execute("PRAGMA user_version = 1")
+            db.execute("PRAGMA user_version = 2")
 
 
 def matched_waves(a, b):
@@ -145,10 +145,13 @@ def scores(path):
         ):
             key = (panel, *sorted((a, b)))
             results = counts.setdefault(
-                key, {"panel": panel, "wins": {a: 0, b: 0}, "ties": 0, "both_bad": 0, "pending": 0}
+                key, {"panel": panel, "wins": {a: 0, b: 0}, "very_good": {a: 0, b: 0},
+                      "ties": 0, "both_bad": 0, "pending": 0}
             )
             if choice in ("a", "b"):
                 results["wins"][a if choice == "a" else b] += 1
+            elif choice in ("a_good", "b_good"):
+                results["very_good"][a if choice == "a_good" else b] += 1
             else:
                 results[{"tie": "ties", "both_bad": "both_bad", None: "pending"}[choice]] += 1
         return list(counts.values())
@@ -208,7 +211,7 @@ def handler(path):
                     raise ValueError("Invalid body length")
                 request = json.loads(self.rfile.read(length))
                 trial, choice = request["id"], request["choice"]
-                if not isinstance(trial, str) or choice not in ("a", "b", "tie", "both_bad"):
+                if not isinstance(trial, str) or choice not in ("a", "b", "tie", "both_bad", "a_good", "b_good"):
                     raise ValueError("Invalid option")
             except (ValueError, TypeError, KeyError):
                 self.json({"error": "Invalid vote"}, 400)
