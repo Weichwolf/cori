@@ -355,13 +355,13 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
                 counts[i] = round(ms*RATE/(1000*STEP))
     if "paragraphs" in state and "\n" in text:
         from reading_paragraphs import apply
-        apply(text, state["paragraphs"], [i for i in pauses if i not in (0, len(counts)-1)], counts)
+        apply(text, state["paragraphs"], [i for i in pauses if i not in (0, len(counts)-1)], counts, inside)
     if streaming:
         from reading_stream import trailing_frames
         counts[-1] = trailing_frames(text, float(7*dur[-1].exp()), counts[0])
         if "paragraphs" in state:
             from reading_paragraphs import lead
-            counts[0] = lead(previous, text, state["paragraphs"], counts[0])
+            counts[0] = lead(previous, text, state["paragraphs"], counts[0], previous_inside)
     if "turns" in state:
         from reading_turns import adjust as adjust_turns
         prior = (*previous, previous_inside) if streaming and previous else None

@@ -86,6 +86,82 @@ audio in 9.28 s including startup, first bytes at 4.31 s before EOF. Across
 24 sentences warm median first block latency was 92 ms, warm real-time
 factor .091 and peak block discrepancy 2.09 PCM counts.
 
+## Paragraph breaks in dialogue
+
+In 211-0028-5 the Gutenberg text has a blank line and two separate
+quotations around “God knows.” and “Are you trying to hide?” The earlier
+fixture reconstructed only the quoted state of each word. This merged
+consecutive quotations. Keep explicit close and reopen events wherever
+the aligned word clock permits. Restore closing question and exclamation
+punctuation before streaming. The source layout and the supplied word
+sequence are preserved.
+
+Train a small correction to the existing paragraph duration predictor.
+Use the original ten inputs and five more indicating which sides are
+quoted, whether a quote closes and reopens, and whether either side has
+at most three words. There are 438 paragraph seams with some quoted speech
+on the fitting inventory. The median observed gap is 1,230 ms when
+entering a quote (141 seams), 1,570 ms when leaving one (114), 1,320 ms
+between separate quotes (123), and 1,405 ms within a quote (60).
+Only three gaps are under 500 ms.
+
+Screen one SiLU hidden layer of width 4, 16 or 48 with three seeds
+(791–793). Compare absolute duration with a residual added to the parent
+prediction. Use smooth L1 in seconds (beta .12), AdamW at .012 and full
+batches of 348 seams. Hold out 90 seams by clip (first SHA256 byte below
+51). Select the step by ensemble MAE. On the RTX 3060, the three seeds
+took 1.09–1.86 s per setting and produced these errors in ms.
+
+| Prediction | Width | MAE at 25 / 50 / 100 / 200 / 400 steps |
+|---|---:|---:|
+| Parent | | 261.05 |
+| Absolute | 4 | 334.86 / 297.99 / 279.80 / 277.94 / 278.44 |
+| Absolute | 16 | 315.00 / 284.29 / 277.18 / 287.93 / 299.82 |
+| Absolute | 48 | 281.41 / 277.43 / 284.21 / 297.51 / 331.47 |
+| Residual | 4 | 276.52 / 278.26 / 292.94 / 306.75 / 308.80 |
+| Residual | 16 | 276.58 / 288.10 / 305.34 / 323.53 / 335.53 |
+| Residual | 48 | 281.53 / 296.07 / 312.30 / 325.12 / 331.36 |
+
+Refit width 4 at step 25 to test transfer of the residual, even though
+the inner test favours the parent. Freeze both readers from text on the
+same 27 development passages before opening their recordings. Only
+seams selected by the new inputs can change. Streaming credits the tail
+already emitted. That tail still sets a lower bound on the gap.
+
+| Streamed paragraph seams | Count | Aligned MAE, parent / residual | Quiet MAE at 30 dB, parent / residual |
+|---|---:|---:|---:|
+| All | 33 | 264 / 240 ms | 265 / 246 ms |
+| At least one side quoted | 17 | 306 / 258 ms | 315 / 278 ms |
+| Across consecutive quotes | 4 | 379 / 331 ms | 345 / 310 ms |
+
+For all seams the paired passage bootstrap 95% intervals are
+[−46, −1] ms for aligned gaps and [−42, 4] ms for audible quiet.
+These are exploratory measurements on a reused development panel.
+The gap after “God knows” remains long at 1,103 ms, compared with
+1,138 ms from the parent and 160 ms of quiet in the original. The
+gap before that line improves by 209 ms. In 05-0015-10 the residual
+overextends the break after “the open sea” by another 128 ms.
+
+On eight fresh texts the candidate changes five total durations, all
+between −35 and −93 ms. A prose control, a reporting-clause control
+and a dialogue with no blank line have identical PCM. Both full and
+streamed CPU playback produced nonempty WAV files. Direct audio
+inspection was unavailable in this run. The residual stays experimental.
+
+```sh
+. local/env.sh
+p=local/quote-paragraph-replay
+w=local/cori-speech
+python tools/quote_paragraph_trials.py "$p"
+for m in inverted quoted; do
+  python tools/modern_readings.py "$p/new/$m" attention --stream \
+    --models "$p/models/$m" --prompts protocol/modern-quote-paragraphs.json \
+    --corpus "$w/dash-joins/four-books/clips.json"
+done
+python tools/listening_pairs.py "$p/new/inverted/attention" "$p/new/quoted/attention" \
+  "$p/blind" --seed 3347096753
+```
+
 ## Reproduction
 
 Follow the [lab setup](control-lab.md) through the selected model. Use fresh

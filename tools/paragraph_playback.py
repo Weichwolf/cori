@@ -16,7 +16,7 @@ from tools.transition_playback import masks, insert, freeze, word_clock, RATE, S
 
 
 def records(work, *, long_clauses=False, transitions=False, training=False, expressive=False,
-            dialogue=False, singles=False):
+            dialogue=False, singles=False, reopenings=False):
     units = json.loads((work/"clause-units.json").read_bytes())
     texts = {}
     for row in json.loads((work/"four-books/clips.json").read_bytes()):
@@ -31,12 +31,15 @@ def records(work, *, long_clauses=False, transitions=False, training=False, expr
                 parts.append((words, mark, prev, held))
                 prev = mark
             groups.append((name, group, held))
-    flags = masks(work, parts).tolist()
+    checked = masks(work, parts, reopenings=True) if reopenings else (masks(work, parts), None)
+    flags = checked[0].tolist()
+    renewed = checked[1].tolist() if reopenings else None
     pos = 0
     last = None
     for name, group, held in groups:
         size = sum(len(r[4]) for r in group)
         q = flags[pos:pos+size]
+        reopened = None if renewed is None else renewed[pos:pos+size]
         pos += size
         if held == training:
             continue
@@ -76,7 +79,7 @@ def records(work, *, long_clauses=False, transitions=False, training=False, expr
         else:
             eligible = any(len(row[4]) >= 18 for row in group) if long_clauses else "\n\n" in out
         if eligible:
-            yield name, group, insert(out, q), np.array(q)
+            yield name, group, insert(out, q, reopened), np.array(q)
 
 
 def quiet(wave, rate, start, stop, threshold):

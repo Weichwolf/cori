@@ -27,6 +27,37 @@ class ParagraphTests(unittest.TestCase):
             self.assertEqual(list(sentences(reader(text.encode()), paragraphs=True, tag_gaps=True)), expected)
             self.assertEqual(list(sentences(reader(text.encode()))), [s.strip() for s in expected])
 
+    def test_source_reopens_quote_after_paragraph(self):
+        from tools.dialogue_trials import restore
+        from tools.dialogue_scripts import insert
+        from reading_paragraphs import quote_seams
+
+        source = '“Wait.”\n\n“Now?”'
+        text = 'wait.\n\nnow?'
+        (_, (flags, reopened)), = restore(source, [dict(id="sample", text=text)], reopenings=True)
+        self.assertEqual(flags, [True, True])
+        self.assertEqual(reopened, [False, True])
+        rebuilt = insert(text, flags, reopened)
+        self.assertEqual(rebuilt, source.lower())
+        for sample, expected in ((rebuilt, True), ('“Wait.\n\nNow?”', False)):
+            (_, index, x), = quote_seams(sample)
+            self.assertEqual((index, x[10:13]), (1, [True, True, expected]))
+
+    def test_quote_duration_accounts_for_emitted_tail(self):
+        from unittest.mock import patch
+        from reading_paragraphs import apply, lead
+        from vocoder import RATE, STEP
+
+        config = dict(median=1400, quote={"residual": True})
+        counts = [6, 8, 9, 10, 6]
+        with patch("reading_paragraphs.quote_duration", return_value=900) as predict:
+            apply('“Wait.”\n\n“Now?”', config, [2], counts)
+            offline = predict.call_args.args
+            streaming = lead(('“Wait.”', 45), '\n\n“Now?”', config, 6)
+            self.assertEqual(offline, predict.call_args.args)
+        self.assertEqual(counts[2], round(.9*RATE/STEP))
+        self.assertEqual(counts[2], streaming+45)
+
     def test_only_paragraphs(self):
         from reading_paragraphs import apply, lead
         from vocoder import RATE, STEP

@@ -12,16 +12,25 @@ from control_clause import WIDTH
 
 def quoted(text, inside=False):
     """Return word flags and carry an open quotation into the next chunk."""
-    marked = chunks(text.replace("“", "\x01").replace("”", "\x02"))
-    flags = []
-    for token in re.findall(WORD.pattern+r'|["\x01\x02]', marked):
-        if token == '"':
-            inside = not inside
-        elif token in ("\x01", "\x02"):
-            inside = token == "\x01"
-        else:
-            flags.append(inside)
+    flags, inside, _ = quote_structure(text, inside)
     return flags, inside
+
+
+def quote_structure(text, inside=False):
+    """Also locate a close followed by a new opening between two quoted words."""
+    marked = chunks(text.replace("“", "\x01").replace("”", "\x02"))
+    flags, reopened = [], set()
+    closed = False
+    for token in re.findall(WORD.pattern+r'|["\x01\x02]', marked):
+        if token in ('"', "\x01", "\x02"):
+            inside = not inside if token == '"' else token == "\x01"
+            closed |= not inside
+        else:
+            if closed and inside and flags and flags[-1]:
+                reopened.add(len(flags))
+            flags.append(inside)
+            closed = False
+    return flags, inside, reopened
 
 
 class Dialogue(nn.Module):

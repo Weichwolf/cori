@@ -17,7 +17,7 @@ from control_clause import clauses
 from corpus_split import TRACK_OFFSETS, EXCLUDED
 
 
-def restore(source, clips):
+def restore(source, clips, *, reopenings=False):
     """Map original typographic quotes through the original ASCII normalizer."""
     from prepare_corpus import clean
     from bank import WORD, chunks
@@ -47,19 +47,25 @@ def restore(source, clips):
             original = original[:at]+original[at+width:]
         start = plain.index(original, cursor)
         cursor = start+len(original)
-        flags = []
+        flags, reopened = [], []
         for token in WORD.finditer(text):
             offset = token.start()
             for i in sorted(splits):
                 offset -= width*int(i < offset)
+            was_inside = inside
+            closed = False
             while pos < len(events) and events[pos][0] <= start+offset:
                 inside = events[pos][1]
+                closed |= not inside
                 pos += 1
-            flags.extend([inside]*len(WORD.findall(chunks(token.group()))))
-        yield clip["id"], flags
+            count = len(WORD.findall(chunks(token.group())))
+            if count:
+                flags.extend([inside]*count)
+                reopened.extend([was_inside and closed and inside]+[False]*(count-1))
+        yield clip["id"], (flags, reopened) if reopenings else flags
 
 
-def masks(work, parts):
+def masks(work, parts, *, reopenings=False):
     from prepare_corpus import book_chapters, BOOKS
     clips = json.loads((work/"four-books/clips.json").read_bytes())
     for clip in clips:
@@ -70,15 +76,18 @@ def masks(work, parts):
         source = (root/"source"/BOOKS[book][3]).read_text(encoding="utf-8-sig")
         for track, text in enumerate(book_chapters(source, book), offset+1):
             if track not in EXCLUDED:
-                flags.update(restore(text, [c for c in clips if c["track"] == track]))
+                flags.update(restore(text, [c for c in clips if c["track"] == track],
+                                         reopenings=reopenings))
     texts = {c["id"]: c["text"] for c in clips}
     units = json.loads((work/"clause-units.json").read_bytes())
-    result, seen = [], []
+    result, starts, seen = [], [], []
     for name, rows in sorted(units.items()):
         track = int(name.split("-")[0])
         check(dict(id=name, track=track, role="inventory"))
         tokens = list(clauses(texts[name], complete=True))
         labels = flags[name]
+        if reopenings:
+            labels, renewed = labels
         if len(labels) != sum(len(words) for words, _ in tokens):
             raise ValueError(f"Quote count mismatch for {name}")
         i = start = 0
@@ -90,12 +99,14 @@ def masks(work, parts):
                     i += 1
                 seen.append((words, mark, previous, track in VALID))
                 result.extend(labels[start:start+len(words)])
+                if reopenings:
+                    starts.extend(renewed[start:start+len(words)])
                 previous = mark
                 start += len(words)
                 i += 1
     if seen != parts:
         raise ValueError("Predicted inventory and dialogue units differ")
-    return torch.tensor(result)
+    return (torch.tensor(result), torch.tensor(starts)) if reopenings else torch.tensor(result)
 
 
 def loss(rows, scores, weight):

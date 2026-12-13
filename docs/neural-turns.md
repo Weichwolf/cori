@@ -187,9 +187,11 @@ four. The 95% paired passage bootstrap interval on all gaps is −3.07 to
 −0.04 ms. In 326-0006-11 the gap changes from 778 to 685 ms, against 680 ms
 in the recording. In 326-0004-9 it moves from 778 to 662 ms, against
 720 ms. All 33 paragraph gaps keep the same aligned duration. The worst
-error is still an inferred blank line within a quote in 211-0028-5.
-The boundary after “God knows” was assigned 1,138 ms despite zero aligned
-gap and 160 ms measured quiet in the recording.
+error is after “God knows” in 211-0028-5. It was assigned 1,138 ms
+against zero aligned gap and 160 ms measured quiet in the recording.
+The source has two separate quotes at this paragraph break. This
+version of the fixture merged them. See the audit in
+[paragraph timing](neural-paragraphs.md#paragraph-breaks-in-dialogue).
 
 Eight fresh dialogue prompts render through the same CLI path. Buffered
 shortens the stream by up to 511 ms relative to Dialogue on these prompts.

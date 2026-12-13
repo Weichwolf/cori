@@ -41,21 +41,66 @@ def duration(left, mark, right, end, config):
     return 1000*max(.7, min(2., sum(values)/len(values)))
 
 
-def apply(text, config, internal, counts):
+def quote_seams(text, inside=False):
+    """Select marked paragraph seams with a quote on at least one side."""
+    from control_clause import clauses
+    from reading_dialogue import quote_structure
+    starts = offsets(text)
+    if not starts:
+        return
+    parts = list(clauses(text, complete=True))
+    flags, _, reopened = quote_structure(text, inside)
+    index = 0
+    for j, ((left, mark), (right, end)) in enumerate(zip(parts, parts[1:])):
+        index += len(left)
+        if index not in starts or mark not in (".", "!", "?"):
+            continue
+        a, b = flags[index-1:index+1]
+        if a or b:
+            raw = cues(left, mark, right, end, True)
+            raw.extend([a, b, index in reopened, len(left) <= 3, len(right) <= 3])
+            yield j, index, raw
+
+
+def quote_network(width):
+    from torch import nn
+    return nn.Sequential(nn.Linear(15, width), nn.SiLU(), nn.Linear(width, 1))
+
+
+def quote_duration(raw, config, baseline):
+    import torch
+    net = quote_network(config["width"]).eval()
+    x = torch.tensor(raw, dtype=torch.float32)
+    with torch.inference_mode():
+        predictions = []
+        for state in config["states"]:
+            net.load_state_dict(state)
+            predictions.append(net(x).item())
+    seconds = sum(predictions)/len(predictions)
+    if config.get("residual"):
+        seconds += baseline/1000
+    return 1000*max(.12, min(2., seconds))
+
+
+def apply(text, config, internal, counts, inside=False):
     from control_clause import clauses
     from vocoder import RATE, STEP
     starts = offsets(text)
     if not starts:
         return
+    quotes = dict((pos, raw) for _, pos, raw in quote_seams(text, inside)) if "quote" in config else {}
     parts = list(clauses(text, complete=True))
     index = 0
     for i, (left, mark), (right, end) in zip(internal, parts[:-1], parts[1:], strict=True):
         index += len(left)
         if index in starts and mark in (".", "?", "!"):
-            counts[i] = round(duration(left, mark, right, end, config)*RATE/(1000*STEP))
+            ms = duration(left, mark, right, end, config)
+            if index in quotes:
+                ms = quote_duration(quotes[index], config["quote"], ms)
+            counts[i] = round(ms*RATE/(1000*STEP))
 
 
-def lead(previous, text, config, minimum):
+def lead(previous, text, config, minimum, previous_inside=False):
     """Extend the next leading silence by the gap still owed after streaming."""
     from control_clause import clauses
     from vocoder import RATE, STEP
@@ -69,7 +114,15 @@ def lead(previous, text, config, minimum):
     if mark not in (".", "?", "!"):
         return minimum
     right, end = next(clauses(text, complete=True))
-    total = round(duration(left, mark, right, end, config)*RATE/(1000*STEP))
+    ms = duration(left, mark, right, end, config)
+    if "quote" in config:
+        # Count the same words as clauses, including the normalization of titles.
+        index = sum(len(words) for words, _ in clauses(before, complete=True))
+        features = next((raw for _, pos, raw in quote_seams(before+text, previous_inside)
+                         if pos == index), None)
+        if features is not None:
+            ms = quote_duration(features, config["quote"], ms)
+    total = round(ms*RATE/(1000*STEP))
     return max(minimum, total-tail)
 
 

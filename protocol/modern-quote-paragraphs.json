@@ -1,0 +1,13 @@
+{
+  "purpose": "Compare paragraph pauses between short replies, within a quote and around narration.",
+  "cases": [
+    ["station", "“Do we have time?”\n\n“Just.”\n\nThe clerk was already shutting the window."],
+    ["bell", "“Ring once when you get there.”\n\n“Once?”\n\n“Yes. I'll hear you.”"],
+    ["lamp", "“The big lamp is broken.\n\nYou can use the little one on the desk.”"],
+    ["radio", "“I'll leave the radio on,” she said.\n\nHe picked up his coat and went out into the rain."],
+    ["bench", "They waited on the platform for a long time.\n\n“Shall we take the bus instead?”"],
+    ["quiet", "“Keep your voice down.”\n\n“Why?”\n\n“Everyone's asleep.”"],
+    ["weather", "Rain fell all morning.\n\nAt noon the road was almost underwater."],
+    ["library", "“Is this your card?” “No, mine is blue.” The librarian smiled."]
+  ]
+}

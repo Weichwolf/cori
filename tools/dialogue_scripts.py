@@ -13,9 +13,17 @@ from bank import WORD
 from reading_dialogue import quoted
 
 
-def insert(text, flags):
+def insert(text, flags, reopened=None):
     result, cursor, active = [], 0, False
-    for token, flag in zip(WORD.finditer(text), flags, strict=True):
+    if reopened is None:
+        reopened = [False]*len(flags)
+    for token, flag, restart in zip(WORD.finditer(text), flags, reopened, strict=True):
+        if active and flag and restart:
+            bridge = text[cursor:token.start()]
+            boundary = len(bridge.rstrip())
+            result.extend([bridge[:boundary], "”", bridge[boundary:], "“", token.group()])
+            cursor = token.end()
+            continue
         if active and not flag:
             result.append("”")
         result.append(text[cursor:token.start()])
