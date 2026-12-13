@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent listening check on longer everyday prose and dialogue.",
+  "cases": [
+    ["a", "The pavement was still wet, although the rain had stopped hours ago."],
+    ["b", "“Where did you get that idea?” she asked, looking up from her book."],
+    ["c", "By the time we reached the coast, it was too late to catch the ferry."],
+    ["d", "I opened the email twice, just to check I'd read it correctly."],
+    ["e", "He glanced at the bill. “That can't be right.”"],
+    ["f", "There was a sharp knock at the door, followed by a long silence."],
+    ["g", "The light above the kitchen sink flickered and went out."],
+    ["h", "“I'm sorry,” he said. “I didn't realise you were still awake.”"],
+    ["i", "Her coat was hanging exactly where she'd left it."],
+    ["j", "We could see the hills quite clearly from the top of the bus."],
+    ["k", "The dog lifted one ear, sighed, and went back to sleep."],
+    ["l", "I still have the photograph. It's in the bottom drawer of my desk."]
+  ]
+}

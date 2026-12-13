@@ -159,7 +159,12 @@ class Reading(Melody):
             h = block(h, mask)
         mel = self.mel(h).float()*2-6
         if hasattr(self, "acoustic"):
-            mel = self.acoustic(self.mel[0](h), mel, valid)
+            corrected = self.acoustic(self.mel[0](h), mel, valid)
+            if hasattr(self, "release_ids"):
+                from reading_codec import release_gate
+                gate = release_gate(x, valid, self.release_ids, self.release_silence)
+                corrected = torch.lerp(mel, corrected, gate)
+            mel = corrected
         if hasattr(self, "detail"):
             mel = self.detail(mel, valid)
         if hasattr(self, "colour"):

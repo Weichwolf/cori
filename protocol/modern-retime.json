@@ -1,0 +1,17 @@
+{
+  "purpose": "New prose with audible word endings and contrasting sentence rhythms.",
+  "cases": [
+    ["a", "She took the last book off the shelf."],
+    ["b", "“Stop!” I shouted, but the cyclist had already gone."],
+    ["c", "The phone slipped out of my pocket."],
+    ["d", "A soft click broke the silence."],
+    ["e", "He put the cup down and looked at the clock."],
+    ["f", "I thought you'd sent it last night."],
+    ["g", "Just past the bridge, the path turned sharply to the left."],
+    ["h", "“Is it safe?” she asked."],
+    ["i", "He read the note twice. Then he laughed."],
+    ["j", "We stepped out of the shop into the bright sunlight."],
+    ["k", "The flat was empty, apart from a small wooden desk."],
+    ["l", "She shut the gate and walked back."]
+  ]
+}

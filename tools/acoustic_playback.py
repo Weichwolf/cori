@@ -15,16 +15,16 @@ from tools.transition_playback import load_network, vocoder, write_pcm, RATE, bl
 
 
 @torch.inference_mode()
-def replay(root, fits, seed, remainder):
+def replay(root, fits, seed, remainder, modes=("direct", "latent", "codes")):
     parent = torch.load(WORK/"inverted/attention.pt", weights_only=True, map_location="cpu")
     decoder = vocoder("cuda", parent)
     panel = sample(False, remainder)
     for fit in fits:
-        for mode in ("direct", "latent", "codes"):
+        for mode in modes:
             path = fit/str(seed)/mode/"attention.pt"
             state = torch.load(path, weights_only=True, map_location="cpu")
             head = state.pop("acoustic")
-            if head["mode"] != mode or head["seed"] != seed:
+            if head.get("clock", head["mode"]) != mode or head["seed"] != seed:
                 raise ValueError("Unexpected decoder")
             net = load_network(dict(parent, acoustic=head)).cuda().eval()
             out = root/(fit.name+"-"+mode)
@@ -47,7 +47,8 @@ if __name__ == "__main__":
     cli.add_argument("root", type=Path)
     cli.add_argument("fits", type=Path, nargs="+")
     cli.add_argument("--seed", type=int, default=718)
+    cli.add_argument("--modes", nargs="+", default=["direct", "latent", "codes"])
     cli.add_argument("--remainder", action="store_true")
     torch.set_num_threads(1)
     args = cli.parse_args()
-    replay(args.root, args.fits, args.seed, args.remainder)
+    replay(args.root, args.fits, args.seed, args.remainder, args.modes)

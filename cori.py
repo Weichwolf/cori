@@ -213,6 +213,9 @@ def load_network(state):
         params = state["acoustic"]
         net.acoustic = Acoustic(state["width"], params["mode"], params["width"])
         net.acoustic.load_state_dict(params["weights"])
+        if params.get("releases"):
+            net.register_buffer("release_ids", torch.tensor([vocab[p] for p in ("p", "t", "k", "b", "d", "ɡ")]))
+            net.release_silence = vocab[SILENCE]
     if reading and "detail" in state:
         from reading_detail import Detail
         net.detail = Detail(state["detail_width"])

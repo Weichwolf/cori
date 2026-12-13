@@ -52,3 +52,12 @@ class Acoustic(nn.Module):
     def forward(self, hidden, mel, valid):
         correction = self.decode(self.predict(hidden, valid))
         return mel+correction*valid.unsqueeze(-1)
+
+
+def release_gate(x, valid, stops, silence):
+    """Restrict corrections to final oral stops with a two-frame crossfade."""
+    final = (x[..., 8] > 0) | (x[..., 3] == silence)
+    mask = torch.isin(x[..., 2].long(), stops) & final & valid
+    kernel = x.new_tensor([1., 2., 3., 2., 1.]).view(1, 1, 5)/9
+    weight = torch.nn.functional.conv1d(mask[:, None].to(x.dtype), kernel, padding=2)
+    return weight.transpose(1, 2)*valid.unsqueeze(-1)

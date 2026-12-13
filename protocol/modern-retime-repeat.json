@@ -1,0 +1,17 @@
+{
+  "purpose": "Streamed narration with stops, breathing and pitch changes.",
+  "cases": [
+    ["a", "It was dark. The street lights were out."],
+    ["b", "The cat leapt straight into the empty box."],
+    ["c", "“Not yet,” he whispered. “Wait.”"],
+    ["d", "I picked up the ticket and put it in my bag."],
+    ["e", "With a sigh, she opened the laptop."],
+    ["f", "You did remember to lock it, didn't you?"],
+    ["g", "A blackbird hopped across the wet grass."],
+    ["h", "The first light of day caught the church clock."],
+    ["i", "“Quick!” she called. “It's starting to rain.”"],
+    ["j", "We stood on the platform until the last train had left."],
+    ["k", "I had to stop for breath at the top."],
+    ["l", "There was a short pause. Then the screen lit up."]
+  ]
+}
