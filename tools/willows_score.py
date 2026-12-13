@@ -17,15 +17,16 @@ from scipy.io import wavfile
 from scipy.signal import resample_poly
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from tools.prepare_willows import sections, whisper_words
+from cori import WORK
+from tools.prepare_willows import EDITIONS, edition_sections, whisper_words
 from tools.willows_panel import panel, paragraphs
 from tools.turn_score import spans
 from tools.oracle_score import measure
 from tools.listening_pairs import normalize
 from build_bank import read_tier
-from corpus_split import WILLOWS_OFFSET
 from fetch_corpus import valid
 from prepare_corpus import ASR_RATE, WORD, clean, decode, export_wav
+from realign_book import extend
 from vocoder import RATE
 
 
@@ -45,11 +46,14 @@ def verified_render(root, data):
     return models
 
 
-def references(source, data, work, whisper):
+def references(source, data, work, whisper, edition="willows"):
     work = work.resolve()
-    book = sections((source/"book.txt").read_text(encoding="utf-8-sig"))
-    tracks = {row["track"]+WILLOWS_OFFSET: row
-              for row in json.loads((source/"corpus.json").read_bytes())["tracks"]}
+    book = edition_sections((source/"book.txt").read_text(encoding="utf-8-sig"), edition)
+    project, archive, offset, _, _ = EDITIONS[edition]
+    manifest = json.loads((source/"corpus.json").read_bytes())
+    if (manifest["project"], manifest["reader"], manifest["archive"]) != (project, "92", archive):
+        raise ValueError("Expected the verified Cori Samuel edition")
+    tracks = {row["track"]+offset: row for row in manifest["tracks"]}
     selected = sorted({track for track, *_ in data.values()})
     for n in selected:
         row = tracks[n]
@@ -61,9 +65,10 @@ def references(source, data, work, whisper):
     (work/"isolated-words").mkdir(exist_ok=True)
     tasks = [(dict(tracks[n], track=n), None, source, work, "ffmpeg") for n in selected]
     whisper_words(whisper, tasks)
+    ranges = {}
     for track in selected:
         path = source/"audio"/tracks[track]["name"]
-        blocks = [WORD.findall(clean(s)) for s in paragraphs(book[track-WILLOWS_OFFSET-1])]
+        blocks = [WORD.findall(clean(s)) for s in paragraphs(book[track-offset-1])]
         offsets = np.cumsum([0]+list(map(len, blocks)))
         printed = [word for block in blocks for word in block]
         heard = json.loads((work/"isolated-words"/f"{track}.json").read_bytes())
@@ -75,12 +80,17 @@ def references(source, data, work, whisper):
             if track != t:
                 continue
             lo, hi = map(int, offsets[index:index+2])
-            if lo not in links or hi-1 not in links:
+            # If a name or other endpoint differs in recognition, anchor
+            # on a nearby word outside the paragraph and align the extra
+            # book text along with it. Score only the original paragraph.
+            left_index = next((k for k in range(lo, max(-1, lo-6), -1) if k in links), None)
+            right_index = next((k for k in range(hi-1, min(len(printed), hi+5)) if k in links), None)
+            if left_index is None or right_index is None:
                 print(key, "could not locate a text endpoint", flush=True)
                 continue
-            left, right = links[lo], links[hi-1]
-            matched = sum(k in links for k in range(lo, hi))
-            if matched/max(hi-lo, right-left+1) < .87:
+            left, right = links[left_index], links[right_index]
+            matched = sum(k in links for k in range(left_index, right_index+1))
+            if matched/max(right_index-left_index+1, right-left+1) < .87:
                 print(key, "low text anchor coverage", flush=True)
                 continue
             begin, end = heard[left]["start"], heard[right]["end"]
@@ -89,26 +99,46 @@ def references(source, data, work, whisper):
             a = round((begin-min(.15, max(0., begin-previous)/2))*RATE)
             b = round((end+min(.15, max(0., next_word-end)/2))*RATE)
             export_wav(clips/(key+".wav"), native[2*a:2*b], RATE)
-            (clips/(key+".lab")).write_text(" ".join(words)+"\n")
+            prefix, suffix = printed[left_index:lo], printed[hi:right_index+1]
+            label = [*prefix, *words, *suffix]
+            if prefix or suffix:
+                print(key, "bracketed with", len(prefix), len(suffix), "context words", flush=True)
+            ranges[key] = dict(start=len(prefix), labels=label)
+            (clips/(key+".lab")).write_text(" ".join(label)+"\n")
+    (work/"reference-ranges.json").write_text(json.dumps(ranges, indent=2)+"\n")
     grids = work/"grids"
     env = dict(os.environ)
     env.pop("PYTHONPATH", None)
-    subprocess.run(["mfa", "align", clips.parent, "english_uk_mfa", "english_mfa",
-                    grids, "--num_jobs", "2", "--single_speaker",
-                    "--temporary_directory", work/"mfa", "--clean"], check=True, env=env)
+
+    def mfa(*argv):
+        subprocess.run(["mfa", *argv], check=True, env=env)
+
+    words = {word for lab in clips.glob("*.lab") for word in lab.read_text().split()}
+    if not words:
+        raise ValueError("No reference passages could be anchored")
+    dictionary = "english_uk_mfa"
+    if edition == "secret-agent":
+        dictionary = extend(WORK/"hard20/pronunciation.dict", words, work, mfa, {})
+    mfa("align", clips.parent, dictionary, "english_mfa", grids, "--num_jobs", "2",
+        "--single_speaker", "--temporary_directory", work/"mfa", "--clean")
     return clips, grids/"cori"
 
 
 def score(root, data, models, clips, grids, output):
     results = []
+    ranges_path = clips.parent.parent/"reference-ranges.json"
+    ranges = json.loads(ranges_path.read_bytes()) if ranges_path.exists() else {}
     for key, (*_, expected) in data.items():
         grid = grids/(key+".TextGrid")
         if not grid.exists():
             continue
         times = [(a, b, w) for a, b, w in read_tier(grid, "words") if w]
-        if [w for a, b, w in times] != expected:
+        aligned = ranges.get(key, dict(start=0, labels=expected))
+        if [w for a, b, w in times] != aligned["labels"]:
             print(key, "reference word alignment differs", flush=True)
             continue
+        first = aligned["start"]
+        times = times[first:first+len(expected)]
         source = clips/(key+".wav")
         # Match active levels before spectral analysis so quiet references
         # do not encounter the analysis floor more often than syntheses.
@@ -136,7 +166,9 @@ def score(root, data, models, clips, grids, output):
                             voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist()))
         # Keep the original first and randomize the model order at a common active RMS.
         order = np.random.default_rng(int(key.replace("-", ""))).permutation(models)
-        audio = [normalize(source), *[normalize(root/name/(key+".wav")) for name in order]]
+        start = max(0, round((times[0][0]-.08)*RATE))
+        stop = round((times[-1][1]+.08)*RATE)
+        audio = [normalize(source)[start:stop], *[normalize(root/name/(key+".wav")) for name in order]]
         pair = np.concatenate([item for x in audio for item in (x, np.zeros(RATE//2))])
         wavfile.write(output/(key+"-listen.wav"), RATE,
                       np.rint(30000*pair/abs(pair).max()).astype(np.int16))
@@ -157,18 +189,19 @@ if __name__ == "__main__":
     cli.add_argument("source", type=Path)
     cli.add_argument("frozen", type=Path)
     cli.add_argument("output", type=Path)
+    cli.add_argument("--edition", choices=EDITIONS, default="willows")
     reference = cli.add_mutually_exclusive_group(required=True)
     reference.add_argument("--whisper-model", type=Path)
     reference.add_argument("--aligned-reference", type=Path,
                            help="Reuse the aligned excerpts from a previous score of this panel")
     args = cli.parse_args()
     torch.set_num_threads(1)
-    data = panel(args.source/"book.txt")
+    data = panel(args.source/"book.txt", args.edition)
     models = verified_render(args.frozen, data)
     if args.aligned_reference:
         args.output.mkdir()
         clips = args.aligned_reference/"clips/cori"
         grids = args.aligned_reference/"grids/cori"
     else:
-        clips, grids = references(args.source, data, args.output, args.whisper_model)
+        clips, grids = references(args.source, data, args.output, args.whisper_model, args.edition)
     score(args.frozen, data, models, clips, grids, args.output)

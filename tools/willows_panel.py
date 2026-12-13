@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Freeze the reserved Willows passages using only the published book text."""
+"""Freeze catalogue development passages using only the published book text."""
 
 import argparse
 from hashlib import sha256
@@ -14,28 +14,26 @@ import torch
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from tools.prepare_willows import sections
+from tools.prepare_willows import EDITIONS, edition_sections
 from tools.turn_playback import streamed
 from bank import WORD, chunks
-from corpus_split import WILLOWS_DEVELOPMENT, WILLOWS_OFFSET
-
-PROTOCOL = ROOT/"protocol/willows-development.json"
 
 
 def paragraphs(chapter):
     return [" ".join(text.split()) for text in re.split(r"\n[ \t]*\n+", chapter) if text.strip()]
 
 
-def panel(book):
+def panel(book, edition="willows"):
     raw = book.read_bytes()
-    protocol = json.loads(PROTOCOL.read_bytes())
-    if sha256(raw).hexdigest() != protocol["text_sha256"]:
+    protocol = json.loads((ROOT/"protocol"/f"{edition}-development.json").read_bytes())
+    project, _, offset, development, _ = EDITIONS[edition]
+    if protocol["project"] != project or sha256(raw).hexdigest() != protocol["text_sha256"]:
         raise ValueError("Expected the pinned edition of the book")
-    chapters = sections(raw.decode("utf-8-sig").replace("\r\n", "\n"))
+    chapters = edition_sections(raw.decode("utf-8-sig").replace("\r\n", "\n"), edition)
     data = {}
     for n, selected in protocol["sections"].items():
-        track = int(n)+WILLOWS_OFFSET
-        if track not in WILLOWS_DEVELOPMENT:
+        track = int(n)+offset
+        if track not in development:
             raise ValueError("Expected a reserved development section")
         text_blocks = paragraphs(chapters[int(n)-1])
         for i in selected:
@@ -49,6 +47,7 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("book", type=Path)
     cli.add_argument("output", type=Path)
+    cli.add_argument("--edition", choices=EDITIONS, default="willows")
     cli.add_argument("--model", action="append", nargs=2, metavar=("LABEL", "CHECKPOINT"),
                      required=True)
     args = cli.parse_args()
@@ -56,7 +55,7 @@ if __name__ == "__main__":
     if len(set(names)) != len(names) or not all(re.fullmatch(r"[a-z0-9-]+", name) for name in names):
         cli.error("Model labels must be distinct lowercase identifiers")
     torch.set_num_threads(1)
-    data = panel(args.book)
+    data = panel(args.book, args.edition)
     args.output.mkdir()
     (args.output/"text.json").write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n")
     models = {}

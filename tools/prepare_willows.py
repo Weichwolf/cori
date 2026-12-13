@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-only
-"""Locate punctuation-bounded inventory readings from The Wind in the Willows v5."""
+"""Locate punctuation-bounded inventory readings from the catalogue pilots."""
 
 import argparse
 from functools import partial
@@ -13,13 +13,16 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT/"sounds/speech"))
-from corpus_split import WILLOWS_DEVELOPMENT, WILLOWS_OFFSET
+from corpus_split import SECRET_AGENT_DEVELOPMENT, SECRET_AGENT_OFFSET, WILLOWS_DEVELOPMENT, WILLOWS_OFFSET
 from fetch_corpus import valid
 from prepare_corpus import ASR_RATE, WORD, clean, decode, process_track
 
 CHAPTERS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
 HEADINGS = re.compile(r'^('+"|".join(CHAPTERS)+r')\n\n[ A-Z".\x27]+\n\n+', re.MULTILINE)
-ARCHIVE = "wind_willows_1306_librivox"
+EDITIONS = {
+    "willows": ("7304", "wind_willows_1306_librivox", WILLOWS_OFFSET, WILLOWS_DEVELOPMENT, 12),
+    "secret-agent": ("10425", "secretagent_1607_librivox", SECRET_AGENT_OFFSET, SECRET_AGENT_DEVELOPMENT, 15),
+}
 
 
 def sections(text):
@@ -34,6 +37,23 @@ def sections(text):
         body = body.replace("“", '"').replace("”", '"').replace("—", ", ")
         result.append(body.strip())
     return result
+
+
+def secret_agent_sections(text):
+    text = text.split("*** END OF THE PROJECT GUTENBERG", 1)[0]
+    headings = list(re.finditer(r"^CHAPTER ([IVX]+)\n", text, re.MULTILINE))
+    if tuple(h[1] for h in headings) != (*CHAPTERS, "XIII"):
+        raise ValueError("Expected thirteen consecutive chapter headings in Gutenberg 974")
+    ends = [h.start() for h in headings[1:]]+[len(text)]
+    chapters = [text[h.end():end].strip().replace("“", '"').replace("”", '"').replace("—", ", ")
+                for h, end in zip(headings, ends, strict=True)]
+    # Archive sections 11–14 divide chapters XI and XII. The study
+    # reserves both parts of each chapter.
+    return chapters[:11]+[chapters[10], chapters[11], chapters[11], chapters[12]]
+
+
+def edition_sections(text, edition):
+    return sections(text) if edition == "willows" else secret_agent_sections(text)
 
 
 def whisper_words(model, tasks):
@@ -85,23 +105,24 @@ def whisper_words(model, tasks):
         print(row["track"], len(words), "word timestamps", flush=True)
 
 
-def prepare(source, output, recognizer, jobs, whisper=None):
+def prepare(source, output, recognizer, jobs, whisper=None, *, edition="willows"):
     if (output/"clips.json").exists():
         raise FileExistsError(output/"clips.json")
     manifest = json.loads((source/"corpus.json").read_bytes())
-    if (manifest["project"], manifest["reader"], manifest["archive"]) != ("7304", "92", ARCHIVE):
+    project, archive, offset, development, count = EDITIONS[edition]
+    if (manifest["project"], manifest["reader"], manifest["archive"]) != (project, "92", archive):
         raise ValueError("Expected the verified Cori Samuel edition")
     with (source/"book.txt").open("rb") as stream:
         if file_digest(stream, "sha256").hexdigest() != manifest["text_sha256"]:
             raise ValueError("The book text does not match the source manifest")
-    chapters = sections((source/"book.txt").read_text(encoding="utf-8-sig"))
+    chapters = edition_sections((source/"book.txt").read_text(encoding="utf-8-sig"), edition)
     tracks = sorted(manifest["tracks"], key=lambda row: row["track"])
-    if [r["track"] for r in tracks] != list(range(1, len(chapters)+1)):
-        raise ValueError("Expected one recording for every chapter")
+    if [r["track"] for r in tracks] != list(range(1, count+1)) or len(chapters) != count:
+        raise ValueError("Expected every section of the selected edition")
     tasks = []
     for row, text in zip(tracks, chapters, strict=True):
-        track = row["track"]+WILLOWS_OFFSET
-        expected = "development" if track in WILLOWS_DEVELOPMENT else "inventory"
+        track = row["track"]+offset
+        expected = "development" if track in development else "inventory"
         if row["role"] != expected:
             raise ValueError(f"Invalid split for track {track}")
         if expected == "inventory":
@@ -130,7 +151,8 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("recognizer", type=Path)
     cli.add_argument("--jobs", type=int, default=4)
+    cli.add_argument("--edition", choices=EDITIONS, default="willows")
     cli.add_argument("--whisper-model", type=Path,
                      help="Optional local CTranslate2 model for GPU word timestamps")
     args = cli.parse_args()
-    prepare(args.source, args.output, args.recognizer, args.jobs, args.whisper_model)
+    prepare(args.source, args.output, args.recognizer, args.jobs, args.whisper_model, edition=args.edition)

@@ -47,9 +47,12 @@ def reading_ranges(spans, lengths, sentences):
 
 
 def load(folder, units, device, validation, mels=None, stress=None, sentences=False, join_validation=False,
-         revise=None, *, vocabulary=None):
+         revise=None, *, vocabulary=None, selected_tracks=None):
     from control_net import context, expand
     records = json.loads(units.read_bytes())
+    if selected_tracks is not None:
+        records = {name: spans for name, spans in records.items()
+                   if int(name.partition("-")[0]) in selected_tracks}
     vocab = {SILENCE: 1} if vocabulary is None else vocabulary
     validation_tracks = () if validation is None else validation
     for name in sorted(records):

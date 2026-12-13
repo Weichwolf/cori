@@ -18,6 +18,7 @@ listed section credits Cori alone. [Project page](https://librivox.org/beyond-go
 |---|---|---|---|
 | [The Wind in the Willows v5](https://librivox.org/the-wind-in-the-willows-by-kenneth-grahame-3/) (7304) | `wind_willows_1306_librivox` | Gutenberg 27805 | Sections 1–10 inventory candidate, 11–12 development |
 | [A Christmas Carol v7](https://librivox.org/a-christmas-carol-version-7-by-charles-dickens/) (9239) | `christmas_carol_7_1410_librivox` | Gutenberg 46 | Whole-book evaluation, all five staves held out |
+| [The Secret Agent v2](https://librivox.org/the-secret-agent-by-joseph-conrad-2/) (10425) | `secretagent_1607_librivox` | Gutenberg 974 | Sections 1–10 inventory, 11–15 development |
 
 The Wind in the Willows pilot adds character dialogue and descriptive
 narration. Match chapter MP3 names to the extended LibriVox section
@@ -161,6 +162,116 @@ using `reading_data.py --gain-db 18.63`. Point `willows_trials.py`
 at that directory and freeze the new checkpoints with
 `willows_panel.py`. The scorer can read the previous alignment
 through `--aligned-reference` after verifying the new render manifest.
+
+## Recording screen and Secret Agent pilot
+
+Screen two 30-second windows at +60 seconds from each catalogue
+project's first and middle recording. Use original uploader MP3s.
+When the catalogue points to a bitrate derivative, follow the archive's
+original-file metadata. Small range downloads suffice for the screen.
+The four existing books use the first and middle inventory recordings
+as controls. Use inventory recordings for the screen.
+
+| Cori source | 150–400 Hz power share | Active RMS dBFS | Pitch-tracked frames |
+|---|---:|---:|---:|
+| Four-book training sources | 48–77% | −23.2 to −17.0 | 43–53% |
+| The Secret Agent v2 | 41–43% | −21.3 to −21.1 | 47–50% |
+| The Scarlet Letter v2 | 53–57% | −22.0 to −20.5 | 48–50% |
+| Wonderful Adventures of Mrs. Seacole | 45–47% | −22.4 to −21.5 | 50–52% |
+| Willows v5 | 1.6–2.1% | −41.6 to −41.4 | 2–4% |
+
+The full screen includes 13 projects. Select The Secret Agent for its
+substantial dialogue and narration, clean transcript mapping, and
+voicing and recording level comparable to the trained corpus. On this
+sample its low-band power remains below the four-book control range.
+Delivery and recording conditions can vary by chapter. Audition
+the selected sources separately.
+
+Pin Gutenberg 974. Inventory contains complete chapters I–X. Reserve
+XI–XIII, which cover archive sections 11–15 because XI and XII each span
+two files. The [development protocol](../protocol/secret-agent-development.json)
+fixes eight paragraphs of XIII before extracting any reference audio.
+The complete chapter is also available for long-form text-only playback.
+
+Train two seeds with 300 updates and the same frozen reader and Vocos
+decoder. Compare the prior four-book continuation with matched runs
+that source every fourth batch from either five alternating inventory
+chapters (I, III, V, VII, IX) or all ten. Same-book subsets help separate
+data coverage from recording quality. Both arms keep pitch and timing
+fixed for this acoustic comparison.
+
+The location pass recovered 2,028 excerpts spanning 5.66 hours.
+All emitted a phone and word grid. After lexical matching and phone
+validation, 1,914 clips contribute 6,246 clauses, 42,566 words,
+and 4.01 hours. The five-chapter subset contributes 2,831 clauses,
+19,582 words, and 1.86 hours. Every retained phone belongs to the
+parent vocabulary.
+
+Chapter XIII produced 20 minutes 20.79 seconds of valid mono PCM
+from book text alone in 47.84 seconds wall time on the RTX 3060.
+The peak was 17,897 PCM counts and the longest run below −45 dBFS
+was 1.78 seconds at a 20 ms analysis resolution. A fresh contemporary
+passage also rendered on the CPU with CUDA hidden. These checks
+validate the playback path and duration, with no listening verdict.
+
+Use the catalogue snapshot and local Whisper dependency setup above.
+The fetcher verifies original-file checksums and leaves out the
+reserved recordings in its default mode.
+
+```sh
+base="$PWD/local/cori-speech/catalog-92/sources/secret-agent-v2"
+inv="$base/inventory"
+python tools/screen_catalogue.py local/cori-speech/catalog-92/source-screen \
+  10425 9288 7967 9783 6973 1868 1535 4247 22230 19079 21236 20087 7304
+python tools/fetch_catalogue_book.py secret-agent "$base"
+PYTHONPATH="$asr/deps" python tools/prepare_willows.py "$base" "$inv" \
+  local/cori-speech/vosk-model-small-en-us-0.15 --edition secret-agent --whisper-model "$asr/small-en"
+# Run MFA, control_data, control_clause, and reading_data as above on "$inv".
+python tools/willows_trials.py "$base/five-chapters" --edition secret-agent \
+  --inventory "$inv" --tracks 501 503 505 507 509
+python tools/willows_trials.py "$base/ten-chapters" --edition secret-agent --inventory "$inv"
+```
+
+Use `--edition secret-agent` when freezing the development panel and
+scoring it. Fetch `--development 15` only after all candidate renders
+are frozen. Extend the forced-alignment dictionary for names using
+text-based UK G2P. Render candidates with the original dictionary
+before aligning the reference.
+
+### Results
+
+All eight frozen controls are identical across the seven checkpoint
+variants. Six paragraphs were scored after exact lexical validation
+of the reference alignment. Two paragraphs had low text-anchor
+coverage. Extending one reference window with a known adjacent word
+let MFA recover a paragraph whose first name differed in recognition.
+The strict five-paragraph subset showed the same trend.
+
+| Training mix | Secret Agent word mel dB, seeds 573 / 574 | Four-book word mel dB, seeds 573 / 574 |
+|---|---:|---:|
+| Starting checkpoint | 5.669 | 5.314 |
+| Four books | 5.731 / 5.714 | 5.367 / 5.376 |
+| Four books and 1.86 hours | 5.584 / 5.642 | 5.333 / 5.357 |
+| Four books and 4.01 hours | 5.608 / 5.639 | 5.327 / 5.361 |
+
+On the 442 reserved words, the five-chapter arm's mean passage
+mel change versus the parent was −0.072 and −0.037 dB. Paired
+passage bootstrap intervals were [−.098, −.046] and [−.063, −.010].
+The ten-chapter arm improved the same statistic by 0.062 and 0.022 dB
+and gave a slightly higher mean error than the five-chapter arm for
+both seeds. At this fixed budget, adding examples from the new
+recording helped on its own chapter. Increasing data availability
+from five to ten chapters yielded no consistent additional gain.
+The older panel's median increased slightly from the parent for all
+continuations, while the new-data variants improved its 90th percentile
+from 7.192 to 7.099–7.130 dB. The added data are ready for prosody and
+timing experiments under the frozen split.
+
+All arms had 24.07 ms median word duration error on Secret Agent.
+Pitch error on common voiced points remained 110–117 cents. The original
+archive section runs 20 minutes 8.14 seconds with its announcements.
+The full text-only render and short CPU comparison are local.
+Model-side listening was unavailable.
 
 ## Refresh the catalogue
 
