@@ -1,0 +1,17 @@
+{
+  "purpose": "Contextual emphasis and competing readings of new English sentences.",
+  "cases": [
+    ["a", "“I ordered one coffee,” she said, “so why have you brought me six?”"],
+    ["b", "The little green dot, which meant we were still on air, had never gone out."],
+    ["c", "“That wasn't my card.” He checked the receipt. “It was yours.”"],
+    ["d", "At the very moment the kettle clicked off, the whole street went dark."],
+    ["e", "It was easy enough to book a ticket. Getting home was another matter."],
+    ["f", "“You've washed the headphones again!”"],
+    ["g", "First the screen froze, then the music stopped, and finally we heard her laugh."],
+    ["h", "“When I said today, I meant before lunch.”"],
+    ["i", "Surely the last person to leave would have locked the door?"],
+    ["j", "He read the message twice. For once, his mother had used a full stop."],
+    ["k", "“It's only a test,” I whispered, hoping it was true."],
+    ["l", "There, just beyond the bicycle racks, stood the man from the video."]
+  ]
+}

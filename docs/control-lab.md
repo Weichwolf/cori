@@ -13,6 +13,7 @@ The [coordination study](neural-coordination.md) compares joint and independent 
 The [phrase pace study](neural-phrase-pace.md) measures rounded durations across the larger inventory.
 The [sentence pause study](neural-turns.md) measures dialogue and narration gaps in full and streamed playback.
 The [sentence onset study](neural-sentence-resets.md) compares joint timing, pitch and intensity in complete and streamed readings.
+The [trajectory study](neural-mixture.md) compares one, three and six possible pitch contours per sentence.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

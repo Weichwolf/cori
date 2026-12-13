@@ -180,7 +180,7 @@ class SentencePitch(nn.Module):
         nn.init.zeros_(self.head[-1].weight)
         nn.init.zeros_(self.head[-1].bias)
 
-    def corrections(self, x, valid):
+    def encode(self, x, valid):
         if self.base is None:
             h = self.project(x)
         else:
@@ -189,7 +189,10 @@ class SentencePitch(nn.Module):
         h = h+torch.nn.functional.silu(self.local(h.transpose(1, 2)).transpose(1, 2))
         for block in self.blocks:
             h = block(h, src_key_padding_mask=~valid)
-        raw = self.head(h)
+        return h
+
+    def corrections(self, x, valid):
+        raw = self.head(self.encode(x, valid))
         if self.hierarchy:
             raw = contour(raw, x[..., WIDTH-5], valid)
         return raw.tanh()*valid.unsqueeze(-1)
@@ -199,6 +202,9 @@ class SentencePitch(nn.Module):
 
 
 def sentence_model(config):
+    if "components" in config:
+        from reading_mixture import Trajectories
+        return Trajectories(config["width"], config["depth"], config["components"], config["choice"])
     return SentencePitch(config["width"], config["depth"],
                          conditioned=config.get("conditioned", False),
                          hierarchy=config.get("hierarchy", False))

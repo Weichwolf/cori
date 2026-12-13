@@ -57,6 +57,21 @@ class StyleTests(unittest.TestCase):
         x, _ = pronounce("Thank", {"thank": ("t", "a")}, vocab, clauses=True)
         self.assertEqual(x[1, 2], 2)
 
+    def test_glide_repair_respects_lexicon_and_variants(self):
+        from cori import GLIDES, pronounce
+        vocab = {p:i for i, p in enumerate(sorted({"#", "j"} | {v for a in GLIDES.values() for v in a}), 1)}
+        for token, phones in GLIDES.items():
+            x, _ = pronounce(token, {token: phones}, vocab, clauses=True)
+            self.assertEqual(list(x[:, 2]).count(vocab["j"]), 1)
+            self.assertEqual(x[phones.index("ʉː")+1, 2], vocab["j"])
+        lex = {"view": ("v", "ʉː")}
+        x, _ = pronounce("view", lex, vocab, clauses=True, variants=lex)
+        self.assertNotIn(vocab["j"], x[:, 2])
+        x, _ = pronounce("view", {"view": ("v", "j", "ʉː")}, vocab, clauses=True)
+        self.assertEqual(list(x[:, 2]).count(vocab["j"]), 1)
+        x, _ = pronounce("view", lex, vocab, clauses=False)
+        self.assertNotIn(vocab["j"], x[:, 2])
+
     def test_april(self):
         from cori import pronounce
         vocab = {p:i for i, p in enumerate(["#", "ej", "p", "ə", "l", "ɹ", "ɪ"], 1)}

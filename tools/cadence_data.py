@@ -28,12 +28,19 @@ if __name__ == "__main__":
     cli.add_argument("folder", type=Path)
     cli.add_argument("--models", type=Path, nargs="+")
     cli.add_argument("--remainder", action="store_true")
+    cli.add_argument("--stream", action="store_true", help="Freeze incremental development readings")
     args = cli.parse_args()
+    render = freeze
+    if args.stream:
+        if not args.models:
+            cli.error("Streaming requires explicit development models")
+        from tools.turn_playback import streamed
+        render = streamed
     torch.set_num_threads(1)
     data = sample(not args.models, args.remainder)
     print("passages", len(data), flush=True)
     args.folder.mkdir()
     for model in args.models or [WORK/"layout"]:
         state = torch.load(model/"attention.pt", weights_only=True, map_location="cpu")
-        freeze(state, data, args.folder/model.name)
+        render(state, data, args.folder/model.name)
         print("frozen", model, flush=True)

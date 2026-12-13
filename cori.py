@@ -49,6 +49,16 @@ DENTALS = {
         "theorem": ("ɪ", "ɹ", "ə", "m"), "theorists": ("ɪ", "ɹ", "ɪ", "s", "t", "s"),
     }.items()
 }
+# Normalizing the UK lexicon removes the glide in vʲ and fʲ before /ʉː/.
+GLIDES = {
+    "few": ("f", "ʉː"),
+    "fewer": ("f", "ʉː", "ə"),
+    "fewest": ("f", "ʉː", "ɪ", "s", "t"),
+}
+for prefix, phones in [("", ()), ("re", ("ɹ", "ɪ")), ("inter", ("ɪ", "n", "t", "ə"))]:
+    for ending, tail in {"": (), "s": ("z",), "ed": ("d",), "ing": ("ɪ", "ŋ"),
+                         "er": ("ə",), "ers": ("ə", "z")}.items():
+        GLIDES[prefix+"view"+ending] = (*phones, "v", "ʉː", *tail)
 LEXICON_REPAIRS = {
     "april": (("ej", "p", "ə", "l"), ("ej", "p", "ɹ", "ɪ", "l")),
     **DENTALS,
@@ -115,6 +125,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         word_index += 1
         if clauses and token in LEXICON_REPAIRS and phones == LEXICON_REPAIRS[token][0]:
             phones = LEXICON_REPAIRS[token][1]
+        if (clauses and token in GLIDES and "j" in vocab and phones == GLIDES[token]
+                and token not in (variants or {}) and word_index-1 not in choices):
+            vowel = phones.index("ʉː")
+            phones = (*phones[:vowel], "j", *phones[vowel:])
         # Equal UK dictionary weights can put the strong ending first.
         if (clauses and token in {"affectionate", "compassionate", "proportionate"}
                 and token not in (variants or {}) and word_index-1 not in choices

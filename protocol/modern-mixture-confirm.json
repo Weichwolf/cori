@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent follow-up on the selected weighted mixture, with longer passages and reported speech.",
+  "cases": [
+    ["a", "“It's from the bank,” said Helen. “No, it isn't. Look at the address.”"],
+    ["b", "They had promised her a room with a view. From the bathroom window, if she stood on a chair, she could just see the car park."],
+    ["c", "The first time it happened, I blamed the app. The second time, I was watching his hands."],
+    ["d", "“Did you say fifteen, or fifty?” The connection broke before she could reply."],
+    ["e", "In the middle of the night, with the windows shut and the road quite empty, the doorbell rang."],
+    ["f", "“Everybody knows about it,” he said. “Everybody except me, apparently.”"],
+    ["g", "For a while the only sound in the kitchen was the hum of the fridge. Then, very quietly, the radio turned itself on."],
+    ["h", "“Is this seat taken?” She lifted the sleeping puppy into her lap. “It was.”"],
+    ["i", "Neither the camera nor the gate was working. The curious thing was that the lights were still on."],
+    ["j", "He reached for his phone, changed his mind and put the kettle on instead."],
+    ["k", "“But you're in Edinburgh!” “I was in Edinburgh,” said Tom. “That was yesterday.”"],
+    ["l", "By the time we got to the airport the fog had lifted. Our flight, of course, had already left."]
+  ]
+}
