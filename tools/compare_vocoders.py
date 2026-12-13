@@ -26,10 +26,10 @@ from control_synth import write_pcm
 from reading_air import blend, texture
 from reading_relative import envelope
 from vocoder import RATE, STEP
+from vocos_decoder import VocosDecoder, move_centres
 from tools.modern_readings import novel
 
 BIG_WEIGHTS = "5011c15a31a8d04fb511c1813ef4b0c2fcc0c48043f3952ce06a3b65201a5aaa"
-VOCOS_WEIGHTS = "0af7b6f4b153819ada44a917135acf33944cdbb70cde0701eda3d100153799c7"
 MODES = ("hifi", "big", "vocos")
 
 
@@ -53,26 +53,6 @@ def open_big(folder):
     network.load_state_dict(raw["generator"])
     network.remove_weight_norm()
     return network.cuda().eval(), cfg
-
-
-def open_vocos(base):
-    sys.path.append(str(base/"minimal"))
-    from minimal_vocoders.vocos import Vocos
-    from minimal_vocoders.common import read_yaml
-    cfg = Vocos.parse_config(read_yaml(base/"vocos/config.yaml"))
-    if (cfg["sampling_rate"], cfg["hop_size"], cfg["num_mels"], cfg["n_fft"],
-            cfg["fmax"], cfg["mel_scale"], cfg["center"], cfg["head_center"]) != (
-                RATE, STEP, 80, 1024, 8000, "slaney", False, False):
-        raise ValueError("Unexpected Vocos feature format")
-    model = Vocos(cfg)
-    data = checked(base/"vocos/pytorch_model.bin", VOCOS_WEIGHTS)
-    model.load_state_dict(model.convert_state_dict(data), strict=True)
-    return model.cuda().eval()
-
-
-def move_centres(mel):
-    """Interpolate the frame-zero convention onto half-hop-centred frames."""
-    return (mel+torch.cat([mel[:, 1:], mel[:, -1:]], dim=1))*.5
 
 
 def native_wave(model, frames):
@@ -154,9 +134,9 @@ def reconstruction(root, engine, network, vocos, cfg):
         native = mel_spectrogram(wave[None], cfg.n_fft, cfg.num_mels, RATE, STEP, cfg.win_size,
                                  cfg.fmin, cfg.fmax)
         audio = {"hifi":hifi(x), "big":native_wave(network, move_centres(x)),
-                 "vocos":native_wave(vocos, move_centres(x)),
+                 "vocos":vocos(x),
                  "big-native":native_wave(network, native.transpose(1, 2)),
-                 "vocos-native":native_wave(vocos, native.transpose(1, 2))}
+                 "vocos-native":vocos.native(native.transpose(1, 2))}
         clip, begin = provenance[key]
         times = np.arange(x.shape[1])*STEP/RATE
         with np.load(WORK/"dash-joins/control-all"/(clip+".npz")) as d:
@@ -209,28 +189,32 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("output", type=Path)
     cli.add_argument("model", type=Path)
-    cli.add_argument("--replay-only", action="store_true")
+    mode = cli.add_mutually_exclusive_group()
+    mode.add_argument("--replay-only", action="store_true")
+    mode.add_argument("--remainder", action="store_true",
+                      help="Only render and score the remaining development passages")
     args = cli.parse_args()
     torch.set_num_threads(1)
     args.output.mkdir()
     model_root = args.model.resolve()
     network, cfg = open_big(model_root/"big8")
-    vocos = open_vocos(model_root)
+    vocos = VocosDecoder("cuda", model_root)
     engine = setup()
     decoders = {"hifi": engine[0], "big": lambda x: native_wave(network, move_centres(x)),
-                "vocos": lambda x: native_wave(vocos, move_centres(x))}
+                "vocos": vocos}
     if args.replay_only:
         reconstruction(args.output/"reconstruction", engine, network, vocos, cfg)
         cli.exit()
     state = torch.load(WORK/"inverted/attention.pt", weights_only=True, map_location="cpu")
-    modern = json.loads(Path("protocol/modern-vocoder-reconstruction.json").read_text())["cases"]
-    novel(modern, WORK/"dash-joins/four-books/clips.json")
-    decode_text(args.output/"new", modern, state, decoders)
-    for candidate in ("big", "vocos"):
-        pairs(args.output/"new", modern, ("hifi", candidate))
-    reconstruction(args.output/"reconstruction", engine, network, vocos, cfg)
-    dev = sample(False)
+    if not args.remainder:
+        modern = json.loads(Path("protocol/modern-vocoder-reconstruction.json").read_text())["cases"]
+        novel(modern, WORK/"dash-joins/four-books/clips.json")
+        decode_text(args.output/"new", modern, state, decoders)
+        for candidate in ("big", "vocos"):
+            pairs(args.output/"new", modern, ("hifi", candidate))
+        reconstruction(args.output/"reconstruction", engine, network, vocos, cfg)
+    dev = sample(False, args.remainder)
     decode_text(args.output/"dev", [(key, row[2]) for key, row in dev.items()], state, decoders)
-    metrics(args.output/"dev", MODES, False)
+    metrics(args.output/"dev", MODES, args.remainder)
     from tools.repeat_harmonics import report
-    report(args.output/"dev", False)
+    report(args.output/"dev", args.remainder)

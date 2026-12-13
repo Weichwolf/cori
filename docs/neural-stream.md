@@ -23,8 +23,9 @@ retains the lexicon and both networks. The terminal player uses paplay or
 aplay. A pipe or explicit `-o -` receives raw mono 22050 Hz s16le.
 A regular output file gets a WAV header finalized at EOF.
 
-The vocoder keeps 48 frames per block (557 ms) and discards up to 20
-context frames on either side. Only the outer sentence edges fade for 5 ms.
+The vocoder keeps 48 frames per block (557 ms). HiFi-GAN discards up to 20
+context frames on either side. The [optional Vocos decoder](neural-vocoder-alternatives.md#playback)
+uses 32. Only the outer sentence edges fade for 5 ms.
 Fixed gain avoids per-block normalization. cuDNN TF32 is disabled during
 streaming because different convolution shapes produced deviations up to
 493 PCM counts in a pilot.

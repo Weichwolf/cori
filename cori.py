@@ -82,7 +82,17 @@ def base_vocoder(device):
     return Vocoder(device)
 
 
+@lru_cache(maxsize=1)
+def vocos_decoder(device):
+    from vocos_decoder import VocosDecoder
+    return VocosDecoder(device)
+
+
 def vocoder(device, state=None):
+    if state is not None and state.get("vocoder") == "vocos":
+        if "generator" in state:
+            raise ValueError("The checkpoint has adapted HiFi-GAN layers. Use --vocoder hifi.")
+        return vocos_decoder(device)
     decoder = base_vocoder(device)
     if state is not None and "generator" in state:
         return decoder.adapted(state["generator"])
@@ -532,6 +542,8 @@ def parse_args(argv=None):
     parser.add_argument("text", nargs="?", metavar="TEXT", help="English text to speak")
     parser.add_argument("--stream", action="store_true",
                         help="Read UTF-8 stdin, play on a terminal, pipe 22050 Hz mono s16le or save WAV with -o")
+    parser.add_argument("--vocoder", choices=("hifi", "vocos"),
+                        help="Select the waveform decoder for a neural acoustic model")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--controls", type=Path, help="Also save a standalone replay bundle")
     parser.add_argument("--models", type=Path, help="Override the local model folder")
@@ -551,6 +563,8 @@ def parse_args(argv=None):
             parser.error('Use cori.py [ENGINE] "English text" or cori.py --list')
         if args.controls and (args.engine in NEURAL or args.engine in READERS):
             parser.error("Direct neural engines generate audio and have no standalone controls")
+        if args.vocoder and args.engine not in READERS:
+            parser.error("--vocoder requires a neural acoustic checkpoint")
     return parser, args
 
 
@@ -577,6 +591,10 @@ def main():
         parser.error("Checkpoint and context architecture disagree")
     if args.engine not in READERS and state["kind"] != args.engine:
         parser.error("Checkpoint and engine disagree")
+    if args.vocoder:
+        if state["kind"] != "reading":
+            parser.error("--vocoder requires a neural acoustic checkpoint")
+        state["vocoder"] = args.vocoder
     try:
         lexicon = read_lexicon(args.dictionary)
         if args.stream:

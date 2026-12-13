@@ -47,6 +47,9 @@ or pipe stdout as mono 22050 Hz signed little-endian PCM16.
 See [streaming and sentence training](docs/neural-stream.md) for latency,
 input boundaries and listening results.
 
+Use `--vocoder vocos` with the [optional local waveform decoder](docs/neural-vocoder-alternatives.md#playback)
+for both WAV output and streaming. HiFi-GAN is the baseline.
+
 See the [aligned neural speech results](docs/neural-timing.md) for pitch, word
 durations and listening comparisons.
 

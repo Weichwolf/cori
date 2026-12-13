@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Incremental UTF-8 input and bounded HiFi-GAN overlap processing for neural readings."""
+"""Incremental UTF-8 input and bounded vocoder overlap for neural readings."""
 
 import codecs
 import re
@@ -110,11 +110,12 @@ def blocks(mel, decoder, size=BLOCK, layer=None, gain=None):
     """Discard each halo so convolutional padding is audible only at true endpoints."""
     if size < 1:
         raise ValueError("Invalid block size")
+    context = getattr(decoder, "context", CONTEXT)
     length = mel.shape[1]
     for start in range(0, length, size):
         end = min(length, start+size)
-        left = max(0, start-CONTEXT)
-        right = min(length, end+CONTEXT)
+        left = max(0, start-context)
+        right = min(length, end+context)
         audio = decoder(mel[:, left:right])
         chunk = audio[:, (start-left)*STEP:(end-left)*STEP]
         if layer is not None:

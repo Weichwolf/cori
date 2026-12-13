@@ -57,6 +57,44 @@ not measure streaming. Audio for eight novel prompts was exported in
 balanced level-matched pairs. Direct listening was unavailable, so
 the current HiFi-GAN remains the baseline.
 
+## Playback
+
+With the pinned Vocos source and model installed under
+`local/vocoder-alternatives`, select the decoder for the local neural
+acoustic checkpoint. The CLI supports file export, terminal playback
+and raw PCM to a pipe. Retain the checkpoint's text and gain models.
+
+```sh
+python cori.py --vocoder vocos "The room was quiet again." -o local/vocos.wav
+printf 'The room was quiet again.\n' | python cori.py --vocoder vocos --stream
+```
+
+Compare 541 fixed mel frames decoded in one call and in blocks of 17,
+48 or 83 frames with up to 32 context frames on each side. Compare the
+floating-point output before fades and PCM conversion. The maximum
+absolute difference was 0.27 PCM counts on CPU and 0.25 on CUDA,
+with the same 138,496 samples in each decode. An open-pipe test
+produced 22.05 kHz mono PCM on CPU while stdin remained open.
+
+## Remaining development passages
+
+Repeat the decoder comparison on the other 109 development passages
+from the same four books. Freeze all readings before opening their
+reference audio. The acoustic checkpoint and word clock are identical
+across decoders. Use 2,905 words and 6,940 common strongly harmonic points.
+
+| Decoder | Word mel dB | Pitch cents | Harmonicity MAE dB | Relative word level dB | GPU time / audio time |
+|---|---:|---:|---:|---:|---:|
+| HiFi-GAN | 5.428 | 119.443 | 3.751 | 1.558 | .0101 |
+| BigVGAN | 5.320 | 117.816 | 3.803 | 1.675 | .0555 |
+| Vocos | 5.332 | 118.084 | 3.541 | 1.645 | .0008 |
+
+Vocos reduced mel and harmonicity errors again. BigVGAN again had the
+lowest mel error. Both increased relative word level error. The operator
+preferred the sound of a live Vocos update with the same text model and
+no finishing. This was an informal, unblinded impression on one new
+utterance. Direct model-side audio input was unavailable.
+
 ## Finishing as a separate experiment
 
 Use the same generated speech for every arm. Try +0.7 dB at 260 Hz
@@ -70,6 +108,14 @@ harmonics and rounds peaks. Oversampling reduces folding of harmonics.
 It cannot reconstruct missing input data. Compression can be tested
 separately, because relative word level and natural breathing already
 need care. The finishing chain is an optional WAV preview.
+
+Render “The signal dropped just as she began to read. When it came back,
+the room was quiet again.” from text with both decoders. At matched
+active RMS within each decoder, the EQ arm reduced integrated power
+above 5.2 kHz by 1.60 dB for HiFi-GAN and 1.64 dB for Vocos. The arm
+with saturation reduced it by 2.65 and 2.79 dB respectively. This
+measures spectral balance on one generated reading, including
+consonants and any decoder artefacts in that band.
 
 ## Reproduction
 
@@ -92,6 +138,7 @@ weights=local/vocoder-alternatives
 python -m pip install --target "$weights/big8/deps" \
   librosa==0.11.0 huggingface_hub==0.28.1 matplotlib==3.10.1
 python tools/compare_vocoders.py "$weights/replay" "$weights"
+python tools/compare_vocoders.py "$weights/remainder" "$weights" --remainder
 python tools/speech_finish.py "$weights/replay/new/vocos/shade.wav" "$weights/finish-replay"
 ```
 

@@ -27,8 +27,13 @@ class CoriCliTest(unittest.TestCase):
             _, args = parse_args(argv)
             self.assertEqual((args.engine, args.text, args.stream), (engine, None, True))
 
+    def test_optional_vocoder(self):
+        for argv in (["Hello."], ["--stream"]):
+            _, args = parse_args([*argv, "--vocoder", "vocos"])
+            self.assertEqual((args.engine, args.vocoder), ("neural", "vocos"))
+
     def test_invalid(self):
         for argv in ([], ["missing", "Hi."], ["pulse", "--stream"], ["Hello.", "--stream"],
-                     ["Hello.", "--controls", "controls.npz"]):
+                     ["Hello.", "--controls", "controls.npz"], ["pulse", "Hi.", "--vocoder", "vocos"]):
             with self.subTest(argv=argv), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                 parse_args(argv)
