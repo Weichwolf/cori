@@ -33,18 +33,22 @@ def training_data(path):
 
 def secret_agent_data(root):
     """Collect aligned sentence gaps from the ten approved inventory chapters."""
+    return aligned_inventory(root, "secret-agent")
+
+
+def aligned_inventory(root, edition):
+    """Read sentence gaps on the alignment clock from approved inventory chapters."""
     from inference.frontend.clauses import clauses
     from inference.frontend.text import WORD
     from training.corpus.alignment_io import read_tier
-    from training.corpus.corpus_split import SECRET_AGENT_OFFSET, SECRET_AGENT_DEVELOPMENT
+    from training.corpus.prepare_willows import EDITIONS
 
-    first = SECRET_AGENT_OFFSET+1
-    end = min(SECRET_AGENT_DEVELOPMENT)
+    _, _, offset, reserved, _ = EDITIONS[edition]
     result = []
     for clip in json.loads((root/"clips.json").read_bytes()):
         check(clip)
-        if not first <= clip["track"] < end:
-            raise ValueError("Expected Secret Agent inventory chapters")
+        if not offset < clip["track"] < min(reserved):
+            raise ValueError(f"Expected {edition} inventory chapters")
         path = root/"textgrids"/(clip["id"]+".TextGrid")
         if not path.is_file():
             continue

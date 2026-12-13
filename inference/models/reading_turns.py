@@ -8,8 +8,19 @@ from inference.frontend.clauses import clauses
 from inference.models.reading_dialogue import quoted, attribution, inverted_length
 from inference.models.reading_paragraphs import offsets
 from inference.models.reading_punctuation import sentence_pair
+from inference.frontend.text import WORD
 
 MARKS = (".", "!", "?")
+MIN_SECONDS = .12
+MAX_SECONDS = 2.2
+GAP_BINS = 27
+GAP_STEP = (MAX_SECONDS-MIN_SECONDS)/(GAP_BINS-1)
+
+PRONOUNS = frozenset("i you he she it we they me him her us them my your his its our their".split())
+CONNECTIVES = frozenset("and also but or yet so still however therefore nevertheless for nor".split())
+TIME_CUES = frozenset("after afterwards meanwhile presently later now then yesterday tomorrow next soon before finally".split())
+FUNCTION_WORDS = PRONOUNS | CONNECTIVES | frozenset(
+    "a an the this that these those as at by in of on out to from up with is was were are be been had has have".split())
 
 
 def seams(text, inside=False):
@@ -43,18 +54,44 @@ def eligible(row):
     return pair[0][1] in ("?", "!") and not (cues[3] or cues[7] or cues[8])
 
 
+def cohesion(pair):
+    (left, mark), (right, _) = pair
+    a = {w for w in left if WORD.fullmatch(w) and w not in FUNCTION_WORDS}
+    b = {w for w in right if WORD.fullmatch(w) and w not in FUNCTION_WORDS}
+    shared = a & b
+    first = right[0]
+    return [bool(shared), len(shared)/max(1, min(len(a), len(b))),
+            bool(shared.intersection(left[-6:]) & set(right[:6])),
+            first in PRONOUNS, first in CONNECTIVES, first in TIME_CUES,
+            first in ("this", "that", "these", "those", "such"),
+            first in ("yes", "no", "well", "oh", "why"),
+            mark == "?" and len(b) < 4,
+            "," in left[-7:], "," in right[:7]]
+
+
 def inputs(rows, mode, device):
     raw = [r[1] for r in rows]
     if mode == "semantic":
         from inference.models.reading_punctuation import features
         return features(raw, [r[2] for r in rows], device)
+    if mode == "cohesion":
+        raw = [features+cohesion(row[2]) for features, row in zip(raw, rows, strict=True)]
     x = torch.tensor(raw, device=device, dtype=torch.float32)
     return x[:, :4] if mode == "layout" else x
 
 
-def network(size, width):
+def network(size, width, bins=1):
     return nn.Sequential(nn.Linear(size, width), nn.SiLU(), nn.Dropout(.2),
-                         nn.Linear(width, 1))
+                         nn.Linear(width, bins))
+
+
+def gap_quantile(cdf, quantile):
+    """Interpolate within the first bin whose cumulative mass reaches the quantile."""
+    index = (cdf < quantile).sum(-1, keepdim=True).clamp(max=GAP_BINS-1)
+    high = cdf.gather(-1, index)
+    low = cdf.gather(-1, (index-1).clamp_min(0)).masked_fill(index == 0, 0)
+    position = index + ((quantile-low)/(high-low).clamp_min(1e-8)).clamp(0, 1) - .5
+    return (MIN_SECONDS+GAP_STEP*position.squeeze(-1)).clamp(MIN_SECONDS, MAX_SECONDS)
 
 
 @torch.inference_mode()
@@ -64,12 +101,17 @@ def predict(rows, config):
     mode = config["mode"]
     device = "cuda" if mode == "semantic" and torch.cuda.is_available() else "cpu"
     x = inputs(rows, mode, device).cpu()
-    net = network(x.size(1), config["width"]).eval()
+    ordinal = config.get("ordinal", False)
+    net = network(x.size(1), config["width"], GAP_BINS if ordinal else 1).eval()
     results = []
     for state in config["states"]:
         net.load_state_dict(state)
-        results.append(net(x).flatten())
-    return torch.stack(results).mean(0).clamp(.12, 2.2).tolist()
+        prediction = net(x)
+        results.append(prediction.softmax(-1).cumsum(-1) if ordinal else prediction[:, 0])
+    mean = torch.stack(results).mean(0)
+    if ordinal:
+        mean = gap_quantile(mean, config.get("quantile", .5))
+    return mean.clamp(MIN_SECONDS, MAX_SECONDS).tolist()
 
 
 def boundary(left, right, inside):
