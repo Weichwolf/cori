@@ -9,6 +9,39 @@ import numpy as np
 
 @unittest.skipUnless(find_spec("torch"), "Optional neural reader")
 class RetimeTests(unittest.TestCase):
+    def test_compose_rejects_changes_outside_the_acoustic_decoder(self):
+        from pathlib import Path
+        from tempfile import TemporaryDirectory
+        from unittest.mock import patch
+
+        import torch
+        from experiments.neural import acoustic_boundaries
+
+        parent = {"net": {"back.weight": torch.ones(2), "front.weight": torch.zeros(2)},
+                  "vocab": {"#": 1}, "roles": {"seed": ("fixed", 1)}}
+        pitch = dict(parent, word_accents={"bias": torch.ones(1)})
+        acoustic = dict(parent, net={**parent["net"], "back.weight": torch.zeros(2)},
+                        corpus_trial={"seed": 573})
+        with TemporaryDirectory() as directory:
+            files = Path(directory)
+            torch.save(parent, files/"parent.pt")
+            torch.save(pitch, files/"pitch.pt")
+            torch.save(acoustic, files/"acoustic.pt")
+            with patch.object(acoustic_boundaries, "PARENT", files/"parent.pt"):
+                output = files/"combined.pt"
+                acoustic_boundaries.compose(files/"acoustic.pt", files/"pitch.pt", output)
+                combined = torch.load(output, weights_only=True)
+                torch.testing.assert_close(combined["net"], acoustic["net"])
+                torch.testing.assert_close(combined["word_accents"], pitch["word_accents"])
+                written = output.read_bytes()
+                with self.assertRaises(FileExistsError):
+                    acoustic_boundaries.compose(files/"acoustic.pt", files/"pitch.pt", output)
+                self.assertEqual(output.read_bytes(), written)
+                acoustic["net"]["front.weight"] = torch.ones(2)
+                torch.save(acoustic, files/"acoustic.pt")
+                with self.assertRaisesRegex(ValueError, "acoustic decoder"):
+                    acoustic_boundaries.compose(files/"acoustic.pt", files/"pitch.pt", files/"wrong.pt")
+
     def test_periodicity_floor_uses_fractional_pitch_and_backpropagates(self):
         import torch
         from experiments.neural.acoustic_boundaries import lost_periodicity, periodicity

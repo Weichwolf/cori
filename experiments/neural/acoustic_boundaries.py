@@ -7,6 +7,7 @@ from itertools import chain
 import json
 from pathlib import Path
 import sys
+from tempfile import TemporaryDirectory
 import time
 
 import numpy as np
@@ -314,9 +315,45 @@ def select(fitting, output, pitch):
     print(picked, flush=True)
 
 
+def same_state(a, b):
+    """Compare CPU checkpoint metadata, including nested tensors."""
+    if type(a) is not type(b):
+        return False
+    if isinstance(a, torch.Tensor):
+        return a.dtype == b.dtype and torch.equal(a, b)
+    if isinstance(a, dict):
+        return a.keys() == b.keys() and all(same_state(a[key], b[key]) for key in a)
+    if isinstance(a, (tuple, list)):
+        return len(a) == len(b) and all(same_state(x, y) for x, y in zip(a, b, strict=True))
+    return a == b
+
+
+def compose(acoustic, pitch, output):
+    """Attach a word pitch head to a separately fitted acoustic decoder."""
+    parent = torch.load(PARENT, weights_only=True, map_location="cpu")
+    reader = torch.load(acoustic, weights_only=True, map_location="cpu")
+    accents = torch.load(pitch, weights_only=True, map_location="cpu")
+    word_accents = accents.pop("word_accents", None)
+    if word_accents is None or not same_state(accents, parent):
+        raise ValueError("Expected a word pitch variant of the parent checkpoint")
+    layers = ("condition.", "back.", "mel.")
+    metadata = {k: v for k, v in reader.items() if k not in {"net", "corpus_trial"}}
+    original = {k: v for k, v in parent.items() if k != "net"}
+    if (not same_state(metadata, original) or reader["net"].keys() != parent["net"].keys() or
+            any(t.shape != reader["net"][k].shape or t.dtype != reader["net"][k].dtype or
+                (not k.startswith(layers) and not torch.equal(t, reader["net"][k]))
+                for k, t in parent["net"].items())):
+        raise ValueError("Expected a continuation of the parent's acoustic decoder")
+    with TemporaryDirectory(dir=output.parent) as directory:
+        staged = Path(directory)/output.name
+        with staged.open("wb") as file:
+            torch.save(dict(reader, word_accents=word_accents), file)
+        output.hardlink_to(staged)
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("mode", choices=("prepare", "fit", "select"))
+    cli.add_argument("mode", choices=("prepare", "fit", "select", "compose"))
     cli.add_argument("input", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--pitch", type=Path)
@@ -327,7 +364,11 @@ if __name__ == "__main__":
         prepare(args.input, args.output)
     elif args.mode == "fit":
         fit(args.input, args.output, args.protect_periodicity)
-    else:
+    elif args.mode == "select":
         if args.pitch is None:
             cli.error("select requires the pitch checkpoint")
         select(args.input, args.output, args.pitch)
+    else:
+        if args.pitch is None:
+            cli.error("compose requires the pitch checkpoint")
+        compose(args.input, args.pitch, args.output)

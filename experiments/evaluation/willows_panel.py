@@ -50,6 +50,7 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--edition", choices=EDITIONS, default="willows")
     cli.add_argument("--protocol", type=Path, help="Use a predeclared development panel")
+    cli.add_argument("--vocoder", choices=("vocos", "hifi"), default="vocos")
     cli.add_argument("--model", action="append", nargs=2, metavar=("LABEL", "CHECKPOINT"),
                      required=True)
     args = cli.parse_args()
@@ -66,9 +67,10 @@ if __name__ == "__main__":
             raw = Path(path).read_bytes()
             models[name] = sha256(raw).hexdigest()
             state = torch.load(io.BytesIO(raw), weights_only=True, map_location="cpu")
-            state["vocoder"] = "vocos"
+            state["vocoder"] = args.vocoder
             streamed(state, data, args.output/name)
     files = [args.output/"text.json", *sorted(p for name in names for p in (args.output/name).iterdir())]
     manifest = {str(p.relative_to(args.output)): sha256(p.read_bytes()).hexdigest() for p in files}
-    (args.output/"frozen.json").write_text(json.dumps(dict(models=models, files=manifest), indent=2)+"\n")
+    (args.output/"frozen.json").write_text(
+        json.dumps(dict(vocoder=args.vocoder, models=models, files=manifest), indent=2)+"\n")
     print("Frozen", len(data), "passages and", len(names), "models", flush=True)
