@@ -14,7 +14,7 @@ import sqlite3
 from urllib.parse import urlsplit
 
 
-SCHEMA = """
+TRIAL_SCHEMA = """
 CREATE TABLE IF NOT EXISTS trial (
     number INTEGER PRIMARY KEY,
     id TEXT UNIQUE NOT NULL,
@@ -26,9 +26,11 @@ CREATE TABLE IF NOT EXISTS trial (
     a_wav BLOB NOT NULL,
     b_wav BLOB NOT NULL
 );
+"""
+VOTE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS vote (
     trial_id TEXT PRIMARY KEY REFERENCES trial(id),
-    choice TEXT NOT NULL CHECK(choice IN ('a', 'b', 'tie')),
+    choice TEXT NOT NULL CHECK(choice IN ('a', 'b', 'tie', 'both_bad')),
     submitted TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 """
@@ -54,7 +56,17 @@ def setup(path):
     path.parent.mkdir(parents=True, exist_ok=True)
     with connect(path) as db:
         db.execute("PRAGMA journal_mode = WAL")
-        db.executescript(SCHEMA)
+        db.execute("BEGIN IMMEDIATE")
+        if db.execute("PRAGMA user_version").fetchone()[0] == 0:
+            db.execute(TRIAL_SCHEMA)
+            previous = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vote'").fetchone()
+            if previous:
+                db.execute("ALTER TABLE vote RENAME TO vote_previous")
+            db.execute(VOTE_SCHEMA)
+            if previous:
+                db.execute("INSERT INTO vote SELECT trial_id, choice, submitted FROM vote_previous")
+                db.execute("DROP TABLE vote_previous")
+            db.execute("PRAGMA user_version = 1")
 
 
 def matched_waves(a, b):
@@ -133,16 +145,19 @@ def scores(path):
         ):
             key = (panel, *sorted((a, b)))
             results = counts.setdefault(
-                key, {"panel": panel, "wins": {a: 0, b: 0}, "ties": 0, "pending": 0}
+                key, {"panel": panel, "wins": {a: 0, b: 0}, "ties": 0, "both_bad": 0, "pending": 0}
             )
             if choice in ("a", "b"):
                 results["wins"][a if choice == "a" else b] += 1
             else:
-                results["ties" if choice == "tie" else "pending"] += 1
+                results[{"tie": "ties", "both_bad": "both_bad", None: "pending"}[choice]] += 1
         return list(counts.values())
 
 
 def handler(path):
+    assets = {endpoint: (Path(__file__).with_name(filename).read_bytes(), content_type)
+              for endpoint, (filename, content_type) in ASSETS.items()}
+
     class ListeningHandler(BaseHTTPRequestHandler):
         def reply(self, code, body, content_type):
             self.send_response(code)
@@ -158,9 +173,9 @@ def handler(path):
 
         def do_GET(self):
             endpoint = urlsplit(self.path).path
-            if endpoint in ASSETS:
-                filename, content_type = ASSETS[endpoint]
-                self.reply(200, Path(__file__).with_name(filename).read_bytes(), content_type)
+            if endpoint in assets:
+                body, content_type = assets[endpoint]
+                self.reply(200, body, content_type)
                 return
             with connect(path) as db:
                 if endpoint == "/api/next":
@@ -193,7 +208,7 @@ def handler(path):
                     raise ValueError("Invalid body length")
                 request = json.loads(self.rfile.read(length))
                 trial, choice = request["id"], request["choice"]
-                if not isinstance(trial, str) or choice not in ("a", "b", "tie"):
+                if not isinstance(trial, str) or choice not in ("a", "b", "tie", "both_bad"):
                     raise ValueError("Invalid option")
             except (ValueError, TypeError, KeyError):
                 self.json({"error": "Invalid vote"}, 400)

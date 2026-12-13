@@ -10,7 +10,9 @@ from urllib.request import Request, urlopen
 import numpy as np
 from scipy.io import wavfile
 
-from experiments.evaluation.listening_web.__main__ import enqueue, handler, scores, setup
+from experiments.evaluation.listening_web.__main__ import (
+    TRIAL_SCHEMA, VOTE_SCHEMA, connect, enqueue, handler, scores, setup,
+)
 
 
 class ListeningWeb(unittest.TestCase):
@@ -54,15 +56,34 @@ class ListeningWeb(unittest.TestCase):
                             return json.load(response)
 
                     finished = {"id": None, "total": 1, "remaining": 0}
-                    self.assertEqual(vote("tie"), finished)
+                    self.assertEqual(vote("both_bad"), finished)
                     self.assertEqual(vote("a"), finished)
                     self.assertEqual(json.loads(get("/api/next")), finished)
                     self.assertEqual(scores(db), [
-                        {"panel": "test", "wins": {"v1": 0, "v2": 0}, "ties": 1, "pending": 0},
+                        {"panel": "test", "wins": {"v1": 0, "v2": 0},
+                         "ties": 0, "both_bad": 1, "pending": 0},
                     ])
                 finally:
                     server.shutdown()
                     thread.join()
+
+    def test_legacy_vote_migrates_once_with_same_choice_and_timestamp(self):
+        with TemporaryDirectory() as tmp:
+            db_path = Path(tmp)/"existing.sqlite"
+            with connect(db_path) as db:
+                db.execute(TRIAL_SCHEMA)
+                db.execute(VOTE_SCHEMA.replace(", 'both_bad'", ""))
+                db.execute("INSERT INTO trial VALUES (1, 'old', 'f', 'panel', 'pair', 'v1', 'v2', X'00', X'01')")
+                db.execute("INSERT INTO vote VALUES ('old', 'tie', '2000-01-01 00:00:00')")
+            setup(db_path)
+            setup(db_path)
+            with connect(db_path) as db:
+                self.assertEqual(db.execute("SELECT * FROM vote").fetchall(),
+                                 [("old", "tie", "2000-01-01 00:00:00")])
+            self.assertEqual(scores(db_path), [
+                {"panel": "panel", "wins": {"v1": 0, "v2": 0},
+                 "ties": 1, "both_bad": 0, "pending": 0},
+            ])
 
 
 if __name__ == "__main__":

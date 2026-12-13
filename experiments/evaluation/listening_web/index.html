@@ -28,7 +28,10 @@
                     <button class="vote" type="button" data-choice="b">B wählen</button>
                 </article>
             </div>
-            <button class="tie" type="button" data-choice="tie">Unentschieden</button>
+            <div class="alternatives">
+                <button class="secondary" type="button" data-choice="tie">Unentschieden</button>
+                <button class="secondary" type="button" data-choice="both_bad"><span aria-hidden="true">👎</span> Beide schlecht</button>
+            </div>
         </section>
         <p id="status" role="status"></p>
     </main>
