@@ -1,0 +1,17 @@
+{
+  "purpose": "New text for testing coordinated emphasis, timing changes and changes of register.",
+  "cases": [
+    ["a", "I checked the screen, the cable, the plug and finally the switch."],
+    ["b", "For a moment nobody moved. Then every phone in the room started ringing."],
+    ["c", "The train was late again, but this time I was glad."],
+    ["d", "We need the little red button, not the big green one."],
+    ["e", "The lift stopped. Somewhere above us a child began to laugh."],
+    ["f", "Wait, did you just delete the entire folder?"],
+    ["g", "At first the map seemed perfectly clear, and then we turned the corner."],
+    ["h", "She had one small objection. The flat had no windows."],
+    ["i", "The quicker I typed, the further behind I fell."],
+    ["j", "I can walk home in the rain. I would much rather take the bus."],
+    ["k", "He read the message twice, very slowly, and handed me the phone."],
+    ["l", "It was an excellent plan, provided the neighbours were all deaf."]
+  ]
+}

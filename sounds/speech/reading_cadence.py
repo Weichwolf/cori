@@ -49,6 +49,9 @@ def predict(text, gaps, config):
     result = torch.stack(values).mean(0)*x.new_tensor(config["scale"])
     if config.get("ending"):
         result *= x[:, -1:]
+    if "coordination" in config:
+        from reading_coordination import predict as coordinated
+        return result.numpy()+coordinated(text, x, config["coordination"])
     return result.numpy()
 
 
@@ -58,7 +61,8 @@ def adjust(text, phones, counts, silence, config):
     pause = (words >= 0) & (phones[:, 2] == silence)
     gaps = np.bincount(words[pause], weights=counts[pause], minlength=words[-1]+1)
     changes = predict(text, gaps, config)
-    return apply(phones, counts, silence, changes[:, :3], "both" if config["scale"][0] else "pitch")
+    timing = config["scale"][0] or config.get("coordination", {}).get("scale", [0])[0]
+    return apply(phones, counts, silence, changes[:, :3], "both" if timing else "pitch")
 
 
 def gain(text, frames, config):
