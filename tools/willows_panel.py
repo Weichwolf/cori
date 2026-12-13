@@ -23,9 +23,10 @@ def paragraphs(chapter):
     return [" ".join(text.split()) for text in re.split(r"\n[ \t]*\n+", chapter) if text.strip()]
 
 
-def panel(book, edition="willows"):
+def panel(book, edition="willows", protocol_path=None):
     raw = book.read_bytes()
-    protocol = json.loads((ROOT/"protocol"/f"{edition}-development.json").read_bytes())
+    path = protocol_path or ROOT/"protocol"/f"{edition}-development.json"
+    protocol = json.loads(path.read_bytes())
     project, _, offset, development, _ = EDITIONS[edition]
     if protocol["project"] != project or sha256(raw).hexdigest() != protocol["text_sha256"]:
         raise ValueError("Expected the pinned edition of the book")
@@ -48,6 +49,7 @@ if __name__ == "__main__":
     cli.add_argument("book", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--edition", choices=EDITIONS, default="willows")
+    cli.add_argument("--protocol", type=Path, help="Use a predeclared development panel")
     cli.add_argument("--model", action="append", nargs=2, metavar=("LABEL", "CHECKPOINT"),
                      required=True)
     args = cli.parse_args()
@@ -55,7 +57,7 @@ if __name__ == "__main__":
     if len(set(names)) != len(names) or not all(re.fullmatch(r"[a-z0-9-]+", name) for name in names):
         cli.error("Model labels must be distinct lowercase identifiers")
     torch.set_num_threads(1)
-    data = panel(args.book, args.edition)
+    data = panel(args.book, args.edition, args.protocol)
     args.output.mkdir()
     (args.output/"text.json").write_text(json.dumps(data, ensure_ascii=False, indent=2)+"\n")
     models = {}

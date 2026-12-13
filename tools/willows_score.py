@@ -159,11 +159,15 @@ def score(root, data, models, clips, grids, output):
             values.append(measure(audio, w, active, rate, round(step*rate), len(times)))
         mel, pitch, duration, level = map(np.stack, zip(*values))
         shared = np.isfinite(pitch).all(0)
+        span = None
+        if shared.sum() >= 4:
+            cents = 1200*np.log2(pitch[:, shared])
+            span = np.diff(np.percentile(cents, [10, 90], axis=1), axis=0)[0].tolist()
         results.append(dict(key=key, mel=np.sqrt(np.mean((mel[1:]-mel[0])**2, axis=(2, 3))).tolist(),
                             pitch=abs(1200*np.log2(pitch[1:, shared]/pitch[0, shared])).tolist(),
                             duration=abs(duration[1:]-duration[0]).tolist(),
                             level=abs(level[1:]-level[0]).tolist(),
-                            voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist()))
+                            voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist(), pitch_span=span))
         # Keep the original first and randomize the model order at a common active RMS.
         order = np.random.default_rng(int(key.replace("-", ""))).permutation(models)
         start = max(0, round((times[0][0]-.08)*RATE))
@@ -179,6 +183,9 @@ def score(root, data, models, clips, grids, output):
                                                 indent=2, allow_nan=False)+"\n")
     print("Passages", len(results), "models", models)
     print("Voiced measurements incl reference", np.sum([r["voiced"] for r in results], axis=0))
+    pitch_spans = [r["pitch_span"] for r in results if r["pitch_span"] is not None]
+    if pitch_spans:
+        print("Passage pitch span P90–P10 incl reference", np.median(pitch_spans, axis=0).round(3))
     for field in ("mel", "pitch", "duration", "level"):
         x = np.concatenate([r[field] for r in results], 1)
         print(field, x.shape[1], np.median(x, axis=1).round(3))
@@ -190,13 +197,14 @@ if __name__ == "__main__":
     cli.add_argument("frozen", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--edition", choices=EDITIONS, default="willows")
+    cli.add_argument("--protocol", type=Path, help="Use the same protocol as the frozen render")
     reference = cli.add_mutually_exclusive_group(required=True)
     reference.add_argument("--whisper-model", type=Path)
     reference.add_argument("--aligned-reference", type=Path,
                            help="Reuse the aligned excerpts from a previous score of this panel")
     args = cli.parse_args()
     torch.set_num_threads(1)
-    data = panel(args.source/"book.txt", args.edition)
+    data = panel(args.source/"book.txt", args.edition, args.protocol)
     models = verified_render(args.frozen, data)
     if args.aligned_reference:
         args.output.mkdir()
