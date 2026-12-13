@@ -16,7 +16,7 @@ from training.corpus.prepare_willows import EDITIONS
 from training.corpus.screen_catalogue import CATALOGUE, archive_metadata, original
 from training.corpus.fetch_corpus import ARCHIVE, fetch, valid
 
-EBOOK = {"willows": 27805, "secret-agent": 974, "scarlet-letter": 33}
+EBOOK = {"willows": 27805, "secret-agent": 974, "scarlet-letter": 33, "seacole": 23031}
 
 
 def download(edition, output, selected, jobs):

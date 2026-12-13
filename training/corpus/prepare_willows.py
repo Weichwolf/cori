@@ -13,7 +13,10 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
-from training.corpus.corpus_split import SCARLET_LETTER_DEVELOPMENT, SCARLET_LETTER_OFFSET, SECRET_AGENT_DEVELOPMENT, SECRET_AGENT_OFFSET, WILLOWS_DEVELOPMENT, WILLOWS_OFFSET
+from training.corpus.corpus_split import (
+    SCARLET_LETTER_DEVELOPMENT, SCARLET_LETTER_OFFSET, SEACOLE_DEVELOPMENT, SEACOLE_OFFSET,
+    SECRET_AGENT_DEVELOPMENT, SECRET_AGENT_OFFSET, WILLOWS_DEVELOPMENT, WILLOWS_OFFSET,
+)
 from training.corpus.fetch_corpus import valid
 from training.corpus.prepare_corpus import ASR_RATE, WORD, clean, decode, process_track
 
@@ -24,6 +27,7 @@ EDITIONS = {
     "secret-agent": ("10425", "secretagent_1607_librivox", SECRET_AGENT_OFFSET, SECRET_AGENT_DEVELOPMENT, 15),
     "scarlet-letter": ("9288", "scarletletterver2_1501_librivox", SCARLET_LETTER_OFFSET,
                        SCARLET_LETTER_DEVELOPMENT, 27),
+    "seacole": ("7967", "adventures_mrsseacole_1407_librivox", SEACOLE_OFFSET, SEACOLE_DEVELOPMENT, 19),
 }
 
 
@@ -69,9 +73,24 @@ def scarlet_letter_sections(text):
     return [introduction.strip()]*3+chapters
 
 
+def seacole_sections(text):
+    text = text.split("\nTHE END.\n", 1)[0]
+    headings = list(re.finditer(r"^CHAPTER ([IVX]+)\.\n\n(?: {4}[^\n]+\n)+", text, re.MULTILINE))
+    expected = (*CHAPTERS, "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX")
+    if tuple(h[1] for h in headings) != expected:
+        raise ValueError("Expected nineteen consecutive chapter headings in Gutenberg 23031")
+    ends = [h.start() for h in headings[1:]]+[len(text)]
+    chapters = []
+    for heading, end in zip(headings, ends, strict=True):
+        body = text[heading.end():end]
+        body = re.sub(r"\[Illustration[^\]]*\]", "", body)
+        chapters.append(body.replace("--", " — ").strip())
+    return chapters
+
+
 def edition_sections(text, edition):
     return {"willows": sections, "secret-agent": secret_agent_sections,
-            "scarlet-letter": scarlet_letter_sections}[edition](text)
+            "scarlet-letter": scarlet_letter_sections, "seacole": seacole_sections}[edition](text)
 
 
 def whisper_words(model, tasks):

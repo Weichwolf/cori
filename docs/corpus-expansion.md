@@ -19,6 +19,11 @@ listed section credits Cori alone. [Project page](https://librivox.org/beyond-go
 | [The Wind in the Willows v5](https://librivox.org/the-wind-in-the-willows-by-kenneth-grahame-3/) (7304) | `wind_willows_1306_librivox` | Gutenberg 27805 | Sections 1–10 inventory candidate, 11–12 development |
 | [A Christmas Carol v7](https://librivox.org/a-christmas-carol-version-7-by-charles-dickens/) (9239) | `christmas_carol_7_1410_librivox` | Gutenberg 46 | Whole-book evaluation, all five staves held out |
 | [The Secret Agent v2](https://librivox.org/the-secret-agent-by-joseph-conrad-2/) (10425) | `secretagent_1607_librivox` | Gutenberg 974 | Sections 1–10 inventory, 11–15 development |
+| [Wonderful Adventures of Mrs. Seacole in Many Lands](https://librivox.org/wonderful-adventures-of-mrs-seacole-in-many-lands-by-mary-seacole/) (7967) | `adventures_mrsseacole_1407_librivox` | Gutenberg 23031 | Sections 1–14 inventory, 15–19 development |
+
+The [Seacole continuation](../experiments/reports/neural-seacole-inventory.md)
+tests this memoir as a second source of added acoustic targets with a
+matched update budget.
 
 The Wind in the Willows pilot adds character dialogue and descriptive
 narration. Match chapter MP3 names to the extended LibriVox section
