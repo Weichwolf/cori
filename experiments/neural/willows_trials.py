@@ -92,7 +92,7 @@ def reference_mix(mode, device):
 
 
 def train(state, old, new, output, steps, seed, edition="willows", selected_tracks=None,
-          *, periodic=None, periodicity_weight=0., target_mode=None):
+          *, periodic=None, periodicity_weight=0., target_mode=None, supplement=None):
     net = load_network(state).cuda().eval().requires_grad_(False)
     if hasattr(net, "prominence"):
         # Aligned sentence inputs have no text-inferred pitch correction channel.
@@ -113,6 +113,9 @@ def train(state, old, new, output, steps, seed, edition="willows", selected_trac
     start = time.monotonic()
     torch.cuda.reset_peak_memory_stats()
     x, target, training, validation = old
+    additions = [new] if new is not None else []
+    if supplement is not None:
+        additions.append(supplement[1])
     torch.manual_seed(320)
     samples = np.random.default_rng(320)
     held = [validation.sample(4096, samples) for _ in range(24)]
@@ -122,12 +125,13 @@ def train(state, old, new, output, steps, seed, edition="willows", selected_trac
     for step in range(steps+1):
         if step:
             old_batch = training.sample(4096, samples)
-            if new is not None and step%4 == 0:
+            if additions and step%4 == 0:
                 # Draw the same old-corpus batches in both arms.
+                extra_x, extra_targets, sampler, _ = additions[(step//4-1)%len(additions)]
                 with torch.random.fork_rng(devices=[torch.cuda.current_device()]):
                     torch.manual_seed(seed+step)
-                    extra = new[2].sample(4096, np.random.default_rng(seed+step))
-                values = loss(net, new[0], new[1], extra, spectral_target=spectral_target)
+                    extra = sampler.sample(4096, np.random.default_rng(seed+step))
+                values = loss(net, extra_x, extra_targets, extra, spectral_target=spectral_target)
             else:
                 values = loss(net, x, target, old_batch, spectral_target=spectral_target)
             opt.zero_grad(set_to_none=True)
@@ -152,6 +156,8 @@ def train(state, old, new, output, steps, seed, edition="willows", selected_trac
     weights = net.state_dict()
     trial = {"seed": seed, "steps": steps, "edition": edition if new is not None else None,
              "added_inventory_every": 4 if new is not None else 0, "selected_tracks": selected_tracks}
+    if supplement is not None:
+        trial["alternating_edition"] = supplement[0]
     if periodic is not None:
         trial["periodicity_weight"] = periodicity_weight
     if target_mode is not None:
@@ -167,6 +173,9 @@ if __name__ == "__main__":
                      help="Include the prepared additional inventory every fourth step")
     cli.add_argument("--edition", choices=EDITIONS, default="willows")
     cli.add_argument("--tracks", nargs="+", type=int, help="Restrict the additional inventory to these track IDs")
+    cli.add_argument("--supplement", nargs=2, metavar=("EDITION", "INVENTORY"),
+                     help="Alternate the additional batches between the primary and this inventory")
+    cli.add_argument("--parent", type=Path, default=WORK/"neural/neural.pt")
     cli.add_argument("--steps", type=int, default=300)
     cli.add_argument("--seeds", type=int, nargs="+", default=[573, 574])
     trials = cli.add_mutually_exclusive_group()
@@ -174,24 +183,32 @@ if __name__ == "__main__":
                         help="Compare weights 2 and 8 using frozen inventory text controls")
     trials.add_argument("--spectral-targets", action="store_true",
                         help="Compare plain and band-weighted targets from the recording and the parent")
+    trials.add_argument("--spectral-target", choices=("uniform", "upper", "lower"),
+                        help="Fit using a single weighting of recording and parent targets")
     args = cli.parse_args()
     if args.steps < 1 or len(args.seeds) != len(set(args.seeds)):
         cli.error("Expected positive steps and distinct seeds")
     if args.tracks and not args.inventory:
         cli.error("Track selection requires an additional inventory")
+    if args.supplement and (not args.inventory or args.supplement[0] not in EDITIONS):
+        cli.error("A supplemental edition requires a primary inventory and a known edition")
     args.output.mkdir()
     torch.set_num_threads(1)
     torch.set_float32_matmul_precision("high")
-    parent = torch.load(WORK/"neural/neural.pt", weights_only=True, map_location="cpu")
+    parent = torch.load(args.parent, weights_only=True, map_location="cpu")
     old = features(WORK/"dash-joins", parent, VALID)
     new = features(args.inventory, parent, None, args.edition, args.tracks) if args.inventory else None
+    supplement = None
+    if args.supplement:
+        edition, inventory = args.supplement
+        supplement = (edition, features(Path(inventory), parent, None, edition))
     periodic = periodicity_inventory(args.periodicity_controls, parent) if args.periodicity_controls else None
     if periodic is not None:
         runs = [(f"periodicity-{w:g}", w, None) for w in (2., 8.)]
     elif args.spectral_targets:
         runs = [("plain", 0., None), *((m, 0., m) for m in ("uniform", "upper", "lower"))]
     else:
-        runs = [("", 0., None)]
+        runs = [("", 0., args.spectral_target)]
     for label, weight, mode in runs:
         run = args.output/label
         run.mkdir(exist_ok=True)
@@ -199,4 +216,4 @@ if __name__ == "__main__":
             folder = run/str(seed)
             folder.mkdir()
             train(parent, old, new, folder, args.steps, seed, args.edition, args.tracks,
-                  periodic=periodic, periodicity_weight=weight, target_mode=mode)
+                  periodic=periodic, periodicity_weight=weight, target_mode=mode, supplement=supplement)
