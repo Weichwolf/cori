@@ -24,6 +24,7 @@ The [connected speech study](neural-link.md) tests discrete linkage, acoustic su
 The [acoustic representation study](neural-codec.md) compares mel, continuous and quantized residual prediction with reconstruction.
 The [predicted timing study](neural-retime.md) compares aligned and free phone clocks, voiced phase and waveform supervision.
 The [blind replication](neural-repeat.md) checks longer passages, identical controls, reversals and harmonicity.
+The [delivery study](neural-delivery.md) compares shared and separate predictors of dialogue prosody and pause energy.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

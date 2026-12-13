@@ -70,6 +70,10 @@ class Style(nn.Module):
 
 @torch.inference_mode()
 def predict(text, config, inside=False):
+    if "delivery" in config:
+        from reading_delivery import predict as delivery
+        rows, values = delivery(text, inside, config["delivery"])
+        return rows, values[:, :5]
     if "narration" in config:
         from reading_narration import predict as narrate
         return narrate(text, config["narration"], inside)

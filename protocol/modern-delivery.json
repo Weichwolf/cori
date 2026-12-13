@@ -1,0 +1,13 @@
+{
+  "purpose": "Check urgent and intimate dialogue, reporting clauses and changes of speaker.",
+  "cases": [
+    ["a", "“Leave the lights off,” she whispered. “The baby has only just gone to sleep.”"],
+    ["b", "“Stop the train!” yelled the guard. “There's a bike on the line!”"],
+    ["c", "“Did you send it?” he asked. “Yes,” I said. “Check your phone.”"],
+    ["d", "“Is that really you?” she murmured. The screen went dark again."],
+    ["e", "“Get out now!” she shouted. He dropped the charger and ran."],
+    ["f", "“I can hear you,” he whispered. “You can take the headphones off.”"],
+    ["g", "She closed the laptop. “What did you tell them?” she asked."],
+    ["h", "“Now?” asked the driver. “Yes, now!”"]
+  ]
+}
