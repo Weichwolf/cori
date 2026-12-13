@@ -93,8 +93,8 @@ The added inventory improves word spectra across both books. Longer
 training yields a small additional spectral gain in the ten-chapter arm.
 The loss of harmonicity on both books and the higher F0 error on the
 independent book make the endpoints comparison checkpoints. Keep the
-existing reader as the deployed voice. Future runs can combine inventory
-coverage with [waveform periodicity supervision](neural-decoder-periodicity.md).
+existing reader as the deployed voice. The [periodicity follow-up](neural-inventory-periodicity.md)
+combines the ten-chapter inventory with waveform supervision.
 
 The four- and ten-chapter checkpoints both produced valid standalone
 22.05 kHz mono WAVs on CPU. The modern comparisons were rendered in blinded,

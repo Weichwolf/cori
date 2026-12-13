@@ -132,24 +132,29 @@ def periodicity(waveform, hz):
     return torch.nn.functional.cosine_similarity(first, second, dim=-1, eps=1e-6)
 
 
-@torch.no_grad()
-def periodicity_targets(rows, wave):
-    """Extract pitch and periodicity from the frozen inventory reader only."""
+def waveform_periodicity_target(generated, active):
+    """Measure a frozen reader's periodicity on clearly voiced frames."""
     from experiments.neural.inflection_ceiling import track
     from experiments.neural.vocoder_resolution import hnr
 
+    times = (np.arange(len(active))+.5)*STEP/RATE
+    pcm = generated.detach().cpu().numpy()
+    f0 = track(pcm, RATE, times, 485)
+    strong = (f0 > 0) & (hnr(pcm, times) >= 10.)
+    hz = generated.new_tensor(f0)
+    expected = periodicity(generated, hz)
+    mask = active & (expected >= .55) & torch.from_numpy(strong).to(active.device)
+    mask[:4] = mask[-4:] = False
+    return hz, expected, mask
+
+
+@torch.no_grad()
+def periodicity_targets(rows, wave):
+    """Extract pitch and periodicity from the frozen inventory reader only."""
     targets = []
     for _, mel, _, active, _ in rows:
         generated = wave(move_centres(mel[None]).transpose(1, 2))[0]
-        times = (np.arange(len(mel))+.5)*STEP/RATE
-        pcm = generated.cpu().numpy()
-        f0 = track(pcm, RATE, times, 485)
-        strong = (f0 > 0) & (hnr(pcm, times) >= 10.)
-        hz = generated.new_tensor(f0)
-        expected = periodicity(generated, hz)
-        mask = active & (expected >= .55) & torch.from_numpy(strong).to(active.device)
-        mask[:4] = mask[-4:] = False
-        targets.append((hz, expected, mask))
+        targets.append(waveform_periodicity_target(generated, active))
     return targets
 
 
