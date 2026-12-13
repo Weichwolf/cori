@@ -16,6 +16,21 @@ from tools.transition_playback import paired, word_clock, reference, STEP, RATE
 from tools.parallel_audit import measurements, FLOORS
 
 
+def movement(values, valid, group):
+    """Measure contrast on the same words for every speaker and reading."""
+    available = valid.any(1)
+    pitch = (values*valid).sum(2)/valid.sum(1).clip(min=1)
+    delta = pitch[1:]-pitch[0]
+    adjacent = available[1:] & available[:-1]
+    steps = abs(np.diff(delta)[:, adjacent])
+    centred = []
+    for indices in np.split(np.arange(len(available)), np.cumsum([len(r[4]) for r in group])[:-1]):
+        part = delta[:, indices[available[indices]]]
+        if part.shape[1] >= 2:
+            centred.append(abs(part-part.mean(1, keepdims=True)))
+    return {"step": steps, "clause": np.concatenate(centred, 1) if centred else steps[:, :0]}
+
+
 def compare(root, names):
     panel = sample(False)
     for key in panel:
@@ -49,7 +64,9 @@ def compare(root, names):
                 continue
             mae = abs(pitch[1:]-pitch[0]).mean(1)
             spread = pitch.std(1)
-            results.append(dict(key=key, floor=floor, halves=int(valid.sum()), original=float(spread[0]),
+            local = movement(x[:, h, :, 1:3], valid, group)
+            extra = {k: dict(zip(names, v.mean(1))) if v.shape[1] else {} for k, v in local.items()}
+            results.append(dict(**extra, key=key, floor=floor, halves=int(valid.sum()), original=float(spread[0]),
                                 pitch=dict(zip(names, mae)), spread=dict(zip(names, spread[1:])),
                                 error=dict(zip(names, abs(spread[1:]-spread[0])))))
     (root/"scores.json").write_text(json.dumps(results, indent=2))
@@ -61,6 +78,11 @@ def compare(root, names):
             print(field, np.mean([list(r[field].values()) for r in rows], 0).round(2))
             if field != "spread":
                 print([paired(rows, field, names[0], m) for m in names[1:]])
+        for field in ("step", "clause"):
+            sub = [r for r in rows if r[field]]
+            if sub:
+                print(field, len(sub), np.mean([list(r[field].values()) for r in sub], 0).round(2),
+                      [paired(sub, field, names[0], m) for m in names[1:]])
         if "plain" in names:
             for m in names:
                 if m not in ("plain", names[0]):

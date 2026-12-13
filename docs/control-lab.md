@@ -7,6 +7,7 @@ See the [dialogue experiments](neural-narration.md) for the latest context and l
 The [repeated clause study](neural-parallel.md) also checks sensitivity to pitch tracking settings.
 The [confidence experiment](neural-reliability.md) compares training losses on the full sentence inventory.
 The [pitch response experiment](neural-response.md) measures transfer through the acoustic model and vocoder.
+The [word prosody study](neural-oracle.md) separates training reconstruction from text-only prediction.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild
