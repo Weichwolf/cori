@@ -1,0 +1,17 @@
+{
+  "purpose": "Contemporary sentences with changes in focus, rhythm and register.",
+  "cases": [
+    ["lights", "At half past six, the lights came on all along the river."],
+    ["cancel", "“You cancelled the booking?” she asked. “Why?”"],
+    ["local", "The library now lends out tools, sewing machines and even electric bikes."],
+    ["name", "I know the password. It's the name of the account I've forgotten."],
+    ["flat", "After three weeks of waiting, the new boiler arrived on a warm April morning."],
+    ["time", "If the last train leaves at ten, how are we going to get home?"],
+    ["lost", "“Oh, there you are!” she cried. “I thought I'd lost you.”"],
+    ["bus", "We watched the bus go past, quite slowly, without stopping."],
+    ["fog", "For a moment the fog lifted, and there, at the end of the road, was the sea."],
+    ["market", "There's a small market in the square on Fridays."],
+    ["code", "The code arrived on my phone just as the battery died."],
+    ["news", "The good news is that we've found the leak. The bad news is where it is."]
+  ]
+}
