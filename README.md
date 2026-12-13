@@ -16,7 +16,8 @@ pauses inside unpunctuated clauses. Two [word ending models](docs/neural-cadence
 adjust pitch and level before internal pauses. A [sentence context model](docs/neural-punctuation.md)
 predicts comma durations and [pauses before reporting clauses](docs/neural-dialogue.md)
 after quoted questions and exclamations. The [reporting voice model](docs/neural-relative.md)
-learns how much quieter to read phrases such as “she asked” after direct speech.
+learns how much quieter to read “she asked” after direct speech. A separate
+[model for inverted word order](docs/neural-reactions.md) handles “said the driver” and “said he”.
 A [phone timing model](docs/neural-segments.md)
 uses word stress and sentence context to adjust the duration of each sound.
 A frozen neural vocoder

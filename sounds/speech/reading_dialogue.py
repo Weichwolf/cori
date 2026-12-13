@@ -70,6 +70,18 @@ def adjust(text, padded, valid, scores, config, inside=False):
     return scores+torch.stack(outputs).mean(0)
 
 
+def inverted_length(words, *, partial=False):
+    """Limit a verb-first reporting phrase to the verb and a short subject."""
+    if len(words) < 2 or words[0] not in {"said", "cried", "replied", "continued", "shouted",
+                                        "exclaimed", "asked"}:
+        return 0
+    if words[1] in {"the", "a", "an", "my", "his", "her", "our", "their", "your"}:
+        return 3 if partial or len(words) >= 3 else 0
+    if words[1] in {"to", "in", "with", "at", "that", "for", "of", "by", "on", "from"}:
+        return 0
+    return 2
+
+
 def attribution(words):
     return (len(words) >= 2 and words[0] in {"i", "he", "she", "they", "we", "it"}
             and words[1] in {"said", "asked", "called", "answered", "replied", "cried",

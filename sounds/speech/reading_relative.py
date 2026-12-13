@@ -6,11 +6,11 @@ import torch
 from torch import nn
 
 from control_clause import clauses
-from reading_dialogue import attribution, quoted
+from reading_dialogue import attribution, inverted_length, quoted
 from vocoder import STEP, RATE
 
 
-def spans(text, inside=False):
+def spans(text, inside=False, *, inverted=False):
     flags, _ = quoted(text, inside)
     if not any(flags):
         return
@@ -29,6 +29,13 @@ def spans(text, inside=False):
         start = k-2 if k >= 2 and flags[k-2] else k-1
         tag = attribution(words[k:end])
         mark = marks.get(k)
+        if inverted:
+            length = inverted_length(words[k:end]) if mark in (",", "!", "?") else 0
+            if length:
+                yield start, k, k+length, [True, mark == ",", mark == "?", mark == "!",
+                                           length == 2, words[k+1] in ("i", "he", "she", "we", "they"),
+                                           words[k] == "said", length/6]
+            continue
         yield start, k, end, [tag, mark == ",", mark in ("?", "!"), mark == ".",
                               end-k == 2, words[k] in ("i", "he", "she", "we", "they"),
                               k+1 < end and words[k+1] == "said", (end-k)/6]
@@ -58,9 +65,13 @@ def reporting_levels(segments, config):
 
 def envelope(text, frames, config, inside=False):
     segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
-    if not segments and "cadence" not in config:
+    inverted = list(spans(text, inside, inverted=True)) if "inverted" in config else []
+    if not segments and not inverted and "cadence" not in config:
         return None
-    values = reporting_levels(segments, config) if segments else []
+    values = list(reporting_levels(segments, config)) if segments else []
+    if inverted:
+        segments.extend(inverted)
+        values.extend(reporting_levels(inverted, config["inverted"]))
     f = frames[0].cpu().numpy()
     onset = (f[:, -1] < -1+2/(7*np.exp(f[:, -2]))) & (f[:, 7] == 1)
     starts = np.r_[np.flatnonzero(onset), len(f)]*STEP

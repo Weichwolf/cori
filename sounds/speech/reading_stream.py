@@ -31,7 +31,7 @@ def trailing_frames(text, predicted, lead):
     return max(1, max(low, min(high, round(predicted)+lead))-lead)
 
 
-def cut(text, limit, *, tag_gaps=False):
+def cut(text, limit, *, tag_gaps=False, inverted=False):
     """Wait for whitespace after punctuation and protect split words and titles."""
     stop = len(text)
     for match in BOUNDARY.finditer(text):
@@ -40,13 +40,14 @@ def cut(text, limit, *, tag_gaps=False):
         if tag_gaps and match.group()[0] in "?!" and match.group()[-1] in '"”':
             # Keep the reporting clause with its quotation. Wait for up to
             # two complete words, bounded by a newline or 32 characters.
-            from reading_dialogue import attribution
+            from reading_dialogue import attribution, inverted_length
             tail = text[match.end():match.end()+32]
             line = tail.partition("\n")[0]+(" " if "\n" in tail else "")
             words = re.findall(r"[a-z]+(?=[^a-z])", line.lower())
             if len(words) < 2 and len(tail) < 32 and "\n" not in tail:
                 break
-            if attribution(words):
+            # Two words suffice to defer the cut. Confirm the subject on the full clause.
+            if attribution(words) or (inverted and inverted_length(words, partial=True)):
                 continue
         stop = match.end()
         break
@@ -58,7 +59,7 @@ def cut(text, limit, *, tag_gaps=False):
     return stop if stop < len(text) or text.endswith("\n") else None
 
 
-def sentences(stream, limit=48, *, tag_gaps=False, paragraphs=False, layout=False):
+def sentences(stream, limit=48, *, tag_gaps=False, paragraphs=False, layout=False, inverted=False):
     if limit < 1:
         raise ValueError("Invalid word limit")
     decode = codecs.getincrementaldecoder("utf-8")()
@@ -68,7 +69,7 @@ def sentences(stream, limit=48, *, tag_gaps=False, paragraphs=False, layout=Fals
     while True:
         raw = read(4096)
         pending += decode.decode(raw, final=not raw)
-        while (end := cut(pending, limit, tag_gaps=tag_gaps)) is not None:
+        while (end := cut(pending, limit, tag_gaps=tag_gaps, inverted=inverted)) is not None:
             raw_piece, pending = pending[:end], pending[end:]
             piece = raw_piece.strip()
             if WORD.search(chunks(piece)):

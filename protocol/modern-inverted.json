@@ -1,0 +1,19 @@
+{
+  "purpose": "Verb-first attribution, interleaved quotation and ordinary speech controls.",
+  "cases": [
+    ["signal", "“We have a signal,” said the driver."],
+    ["room", "“I left it in your room,” said my sister."],
+    ["weather", "“It may rain,” said John, “but we can still go.”"],
+    ["ticket", "“Is this your ticket?” asked the guard."],
+    ["late", "“It's too late!” cried the boy."],
+    ["code", "“The code,” continued the man, “will change every minute.”"],
+    ["box", "“It's an empty box,” said he."],
+    ["safe", "“I think we're safe,” replied the stranger."],
+    ["coffee", "“Another coffee?” asked Mary."],
+    ["turn", "“Turn it off!” shouted the woman."],
+    ["paint", "“The paint is still wet,” said the girl, pointing at the door."],
+    ["street", "“The street was empty,” said she, “and the lights were out.”"],
+    ["control", "“Are you all right?” he asked."],
+    ["plain", "The woman said the train had already left."]
+  ]
+}

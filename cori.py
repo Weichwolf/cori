@@ -313,6 +313,9 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         shift = shift+local_pitch
     if "cadence" in state:
         shift = shift+cadence_pitch
+    if "expression" in state and ("?" in text or "!" in text):
+        from reading_expression import shift as expression_shift
+        shift = shift+expression_shift(text, features, counts, vocab[SILENCE], state["expression"], inside)
     frames = expand(features, counts)
     if "prominence" in state:
         frames = np.column_stack([frames[:, :-2], shift.astype(np.float32), frames[:, -2:]])
@@ -354,7 +357,8 @@ def stream_audio(source, lexicon, state):
     inside = False
     previous = None
     for sentence in sentences(source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state,
-                              layout="layout" in state.get("paragraphs", {})):
+                              layout="layout" in state.get("paragraphs", {}),
+                              inverted="inverted" in state.get("relative", {})):
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside, previous=previous)
             if "paragraphs" in state:

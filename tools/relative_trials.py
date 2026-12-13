@@ -17,7 +17,7 @@ from tools.relative_levels import energies, records, WORK, VALID
 from reading_relative import spans, Relative
 
 
-def examples(folder, silence):
+def examples(folder, silence, *, inverted=False):
     work = WORK/"dash-joins"
     rows = []
     for key, record in records(work, False).items():
@@ -27,13 +27,13 @@ def examples(folder, silence):
         dev = hashlib.sha256(name.encode()).digest()[0] < 51
         pred, real = energies(work, record, folder, key, silence)
         error = real-pred
-        for start, k, end, cues in spans(text):
+        for start, k, end, cues in spans(text, inverted=inverted):
             target = error[k:end]-error[start:k].mean()
             rows.append([*cues, dev, end-k, *np.pad(target, (0, 6-len(target)))])
     return torch.tensor(np.array(rows), dtype=torch.float32, device="cuda")
 
 
-def fit(data, width, seed, full, tags):
+def fit(data, width, seed, full, tags, steps=100):
     torch.manual_seed(seed)
     net = Relative(width).cuda()
     optimizer = torch.optim.AdamW(net.parameters(), lr=.015)
@@ -45,13 +45,13 @@ def fit(data, width, seed, full, tags):
         train = train & (data[:, :1] == 1)
         test = tagged
     curve = []
-    for epoch in range(101):
+    for epoch in range(steps+1):
         pred = net(data[:, :8])
         error = smooth_l1_loss(pred, data[:, 10:], beta=2, reduction="none")
         if epoch in (0, 10, 25, 50, 100):
             delta = (pred.detach().clamp(max=0)-data[:, 10:]).abs()
             curve.append(torch.stack([(delta*m).sum()/m.sum() for m in (train, test, tagged)]))
-        if epoch == 100:
+        if epoch == steps:
             break
         optimizer.zero_grad(set_to_none=True)
         ((error*train).sum()/train.sum()).backward()
