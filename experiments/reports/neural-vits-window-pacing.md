@@ -144,3 +144,12 @@ Queue five new-text comparisons of the two continuations and four
 new-text comparisons of raw versus calibrated length from the same
 checkpoint. Each pair uses randomized order and matched active levels.
 Personal audio input remains unavailable in this session.
+
+One listener completed both rounds. The long window won two of five
+pairs, the short window won one, and two tied. The original rate won
+three of four comparisons with the calibrated rate. The one slower
+preference came on the cooking instructions. Its duration change was
+similar to changes on two prompts that favored the original rate.
+The result led to a second blind round with a 1.15 length scale, close
+to halfway between 1.0 and 1.326 on a logarithmic scale. These new
+prompts cover instructions, a question, narration and an update.

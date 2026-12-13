@@ -186,4 +186,6 @@ class Reading(Melody):
             mel = mel+x[..., -4:-3]*ramp*(math.log(10)/20)
         if hasattr(self, "upper"):
             mel = self.upper(mel, pitch, voice)
+        if hasattr(self, "mel_scales"):
+            mel = self.mel_scales(h, mel, x, valid)
         return mel, duration.float(), pitch, voice, energy

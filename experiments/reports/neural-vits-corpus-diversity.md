@@ -114,10 +114,23 @@ rises from 7.88 to 8.15 dB. Median absolute word-duration error rises
 by 10 ms on Scarlet Letter and Secret Agent. Voicing coverage improves
 in each set.
 
-A second matched run at seed 419 checks whether the relative gains
-replicate. A listening preference for the expanded model is still open.
-Cori + Vocos has the lowest pooled median mel distance, pitch error and
-word timing error on all three sets.
+The matched seed-419 replication shows a smaller and less consistent
+benefit. The table shows pooled medians on the same reference words
+using the same alignment run for both seeds.
+
+| Set | Seed | F0 cents, small to large | Mel dB, small to large | Timing ms, small to large |
+| --- | ---: | ---: | ---: | ---: |
+| Scarlet Letter | 418 | 138.57 → 134.97 | 6.04 → 5.97 | 40 → 50 |
+| Scarlet Letter | 419 | 142.37 → 134.27 | 5.90 → 6.03 | 40 → 40 |
+| Seacole | 418 | 121.11 → 111.73 | 5.72 → 5.79 | 40 → 40 |
+| Seacole | 419 | 116.23 → 116.76 | 5.77 → 5.84 | 40 → 40 |
+| Secret Agent | 418 | 131.55 → 115.46 | 5.96 → 5.83 | 40 → 50 |
+| Secret Agent | 419 | 121.11 → 130.23 | 5.97 → 5.91 | 40 → 50 |
+
+Scarlet Letter pitch and Secret Agent mel improve at both seeds.
+Timing worsens at both seeds on Secret Agent. The expanded inventory
+effect varies by seed and passage set. Cori + Vocos has the lowest
+pooled median F0, mel and timing errors in the seed-418 comparison.
 
 ## CPU playback and blind comparisons
 
@@ -126,5 +139,7 @@ prompts in 2.16 seconds on CPU including model load. The smaller inventory
 model generated 19.97 seconds in the same time. The expanded export
 returned PCM after 1.56 seconds while the text pipe stayed open. All
 510,136 bytes agreed with the same input sent in one call.
-The passages are queued as level-matched, randomly ordered comparisons
-between the two continuations. This session has no direct audio input.
+One listener completed the four level-matched, randomly ordered pairs.
+The seed-418 expanded model won two, the smaller model won one, and
+one tied. The pairs compare the two trained checkpoints on those
+prompts. This session has no direct audio input.

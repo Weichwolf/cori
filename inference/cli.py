@@ -245,6 +245,12 @@ def load_network(state):
         if params.get("releases"):
             net.register_buffer("release_ids", torch.tensor([vocab[p] for p in ("p", "t", "k", "b", "d", "ɡ")]))
             net.release_silence = vocab[SILENCE]
+    if reading and "mel_scales" in state:
+        from inference.models.reading_mel_scales import MelScales
+        config = state["mel_scales"]
+        net.mel_scales = MelScales(state["width"], config["width"], vocab[SILENCE],
+                                   config["hierarchic"], config["limit"])
+        net.mel_scales.load_state_dict(config["weights"])
     if reading and "detail" in state:
         from inference.models.reading_detail import Detail
         net.detail = Detail(state["detail_width"])
