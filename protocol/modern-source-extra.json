@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent balance comparison with conversational and narrative texts.",
+  "cases": [
+    ["home", "I'll send you the address when I get home."],
+    ["stairs", "The stairs were steep, and the hall was very narrow."],
+    ["store", "The shop closes at six, so we'd better hurry."],
+    ["tree", "Through the trees we could see the first lights of the town."],
+    ["island", "It was the only school on the island."],
+    ["front", "Who left those boxes by the front door?"],
+    ["bike", "She pushed her bicycle across the square."],
+    ["question", "I thought for a moment before answering his question."],
+    ["water", "The water was deep enough to swim in."],
+    ["meeting", "They changed the date of the meeting twice."],
+    ["snow", "Snow had fallen on the hills during the night."],
+    ["number", "I wrote the number on the back of my hand."]
+  ]
+}

@@ -38,6 +38,10 @@ DIPHTHONGS = {
     "cafes": (("k", "ɑ", "f", "ɛ", "s"), ("k", "a", "f", "ej", "z")),
     "ballet": (("b", "a", "l", "i"), ("b", "a", "l", "ej")),
 }
+LEXICON_REPAIRS = {
+    **DIPHTHONGS,
+    "reuben": (("ɹ", "iː", "j", "ʉː", "b", "ɛ", "n"), ("ɹ", "ʉː", "b", "ə", "n")),
+}
 # The UK dictionary defaults to reduced vowels for these noun readings.
 DETERMINERS = {"a", "an", "the", "no", "any", "every", "some", "this", "that"}
 NOUN_VOWELS = {
@@ -96,8 +100,8 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             onset.append(0)
         phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
         word_index += 1
-        if clauses and token in DIPHTHONGS and phones == DIPHTHONGS[token][0]:
-            phones = DIPHTHONGS[token][1]
+        if clauses and token in LEXICON_REPAIRS and phones == LEXICON_REPAIRS[token][0]:
+            phones = LEXICON_REPAIRS[token][1]
         # Equal UK dictionary weights can put the strong ending first.
         if (clauses and token in {"affectionate", "compassionate", "proportionate"}
                 and token not in (variants or {}) and word_index-1 not in choices

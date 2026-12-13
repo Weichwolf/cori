@@ -194,6 +194,7 @@ The [junction trials](neural-junctions.md) add pitch, level and pause activity t
 The [dialogue trials](neural-dialogue.md) select contextual pauses before reporting clauses.
 The [paragraph timing model](neural-paragraphs.md) uses blank lines and adjacent clause lengths.
 The [phonation trials](neural-phonation.md) compare spectral and waveform changes for whispered speech.
+The [source balance trials](neural-source.md) measure harmonic energy and identify a pronunciation error in Reuben.
 The [reporting voice model](neural-relative.md) learns how far to lower the voice after direct speech.
 The [quotation boundary trials](neural-transitions.md) repair lost separators and compare pitch and timing changes at switches.
 
