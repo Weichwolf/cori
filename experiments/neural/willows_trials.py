@@ -19,6 +19,50 @@ from training.fit.reading_net import loss
 from training.corpus.prepare_willows import EDITIONS
 
 
+def text_waveform(net, wave, frames):
+    from inference.models.vocos_decoder import move_centres
+
+    valid = torch.ones(frames.shape[:2], device=frames.device, dtype=torch.bool)
+    mel = net(frames, valid)[0]
+    return wave(move_centres(mel).transpose(1, 2))[0]
+
+
+@torch.no_grad()
+def periodicity_inventory(source, state):
+    from experiments.neural.acoustic_boundaries import waveform_periodicity_target
+    from experiments.neural.retime_freeze import panel, split
+    from inference.models.vocos_decoder import VocosDecoder
+
+    expected = {key: (name, parts) for key, name, parts, _, _ in panel()}
+    frozen = {}
+    for shard in range(3):
+        for key, name, parts, frames in torch.load(source/f"x{shard}.pt", map_location="cpu", weights_only=True):
+            if key in frozen or expected.get(key) != (name, parts):
+                raise ValueError(f"Unexpected inventory controls for {key}")
+            frozen[key] = frames[None].cuda()
+    if frozen.keys() != expected.keys():
+        raise ValueError("Incomplete frozen inventory controls")
+
+    parent = load_network(state).cuda().eval().requires_grad_(False)
+    wave = VocosDecoder("cuda").network.requires_grad_(False)
+    groups = [[], []]
+    held = [key for key, (name, _) in expected.items() if split(name) == 1]
+    validation = set(held[::4])
+    silence = state["vocab"]["#"]
+    for key, (name, _) in expected.items():
+        fold = split(name)
+        if fold == 1 and key not in validation:
+            continue
+        frames = frozen[key]
+        signal = text_waveform(parent, wave, frames)
+        target = waveform_periodicity_target(signal, frames[0, :, 2] != silence)
+        groups[fold].append((frames, target))
+    for fold, group in enumerate(groups):
+        print("Periodicity", fold, len(group), "passages",
+              sum(int(target[-1].sum()) for _, target in group), "frames", flush=True)
+    return wave, groups[0], groups[1]
+
+
 def features(root, state, validation, edition="willows", selected_tracks=None):
     units = root/"clause-units.json"
     if validation is None:
@@ -34,13 +78,22 @@ def features(root, state, validation, edition="willows", selected_tracks=None):
                 selected_tracks=selected_tracks)[1:]
 
 
-def train(state, old, new, output, steps, seed, edition="willows", selected_tracks=None):
+def train(state, old, new, output, steps, seed, edition="willows", selected_tracks=None,
+          *, periodic=None, periodicity_weight=0.):
     net = load_network(state).cuda().eval().requires_grad_(False)
     if hasattr(net, "prominence"):
         # Aligned sentence inputs have no text-inferred pitch correction channel.
         del net.prominence
     for part in (net.condition, net.back, net.mel):
         part.requires_grad_(True)
+    if periodic is not None:
+        from experiments.neural.acoustic_boundaries import lost_periodicity
+
+        wave, fitting, inner = periodic
+        # The second view keeps the text-time input layout, including pitch accents.
+        reader = load_network(state).cuda().eval().requires_grad_(False)
+        reader.condition, reader.back, reader.mel = net.condition, net.back, net.mel
+        text_samples = np.random.default_rng(seed+800)
     params = [p for p in net.parameters() if p.requires_grad]
     opt = torch.optim.AdamW(params, lr=5e-5, fused=True)
     start = time.monotonic()
@@ -64,7 +117,12 @@ def train(state, old, new, output, steps, seed, edition="willows", selected_trac
             else:
                 values = loss(net, x, target, old_batch)
             opt.zero_grad(set_to_none=True)
-            (values[0]+.35*values[1]).backward()
+            error = values[0]+.35*values[1]
+            if periodic is not None and step%4 == 0:
+                frames, expected = fitting[text_samples.integers(len(fitting))]
+                waveform = text_waveform(reader, wave, frames)
+                error = error+periodicity_weight*lost_periodicity(waveform, expected)
+            error.backward()
             torch.nn.utils.clip_grad_norm_(params, 1.)
             opt.step()
         if step in {0, 50, steps} or step%100 == 0:
@@ -72,9 +130,16 @@ def train(state, old, new, output, steps, seed, edition="willows", selected_trac
                 metrics = torch.stack([loss(net, x, target, batch) for batch in held]).mean(0)
             print(seed, step, metrics[:2].tolist(), round(time.monotonic()-start, 2),
                   round(torch.cuda.max_memory_allocated()/2**20), "MiB", flush=True)
+        if periodic is not None and step in {0, 300, 1200, steps}:
+            with torch.no_grad():
+                measured = torch.stack([lost_periodicity(text_waveform(reader, wave, frames), target)
+                                        for frames, target in inner]).mean()
+            print("Periodicity validation", seed, step, round(float(measured), 6), flush=True)
     weights = net.state_dict()
     trial = {"seed": seed, "steps": steps, "edition": edition if new is not None else None,
              "added_inventory_every": 4 if new is not None else 0, "selected_tracks": selected_tracks}
+    if periodic is not None:
+        trial["periodicity_weight"] = periodicity_weight
     model = dict(state, net={key: weights[key].cpu() for key in state["net"]}, corpus_trial=trial)
     torch.save(model, output/"neural.pt")
 
@@ -88,6 +153,8 @@ if __name__ == "__main__":
     cli.add_argument("--tracks", nargs="+", type=int, help="Restrict the additional inventory to these track IDs")
     cli.add_argument("--steps", type=int, default=300)
     cli.add_argument("--seeds", type=int, nargs="+", default=[573, 574])
+    cli.add_argument("--periodicity-controls", type=Path,
+                     help="Compare weights 2 and 8 using frozen inventory text controls")
     args = cli.parse_args()
     if args.steps < 1 or len(args.seeds) != len(set(args.seeds)):
         cli.error("Expected positive steps and distinct seeds")
@@ -99,7 +166,12 @@ if __name__ == "__main__":
     parent = torch.load(WORK/"neural/neural.pt", weights_only=True, map_location="cpu")
     old = features(WORK/"dash-joins", parent, VALID)
     new = features(args.inventory, parent, None, args.edition, args.tracks) if args.inventory else None
-    for seed in args.seeds:
-        folder = args.output/str(seed)
-        folder.mkdir()
-        train(parent, old, new, folder, args.steps, seed, args.edition, args.tracks)
+    periodic = periodicity_inventory(args.periodicity_controls, parent) if args.periodicity_controls else None
+    for weight in (2., 8.) if periodic is not None else (0.,):
+        run = args.output/f"periodicity-{weight:g}" if periodic is not None else args.output
+        run.mkdir(exist_ok=True)
+        for seed in args.seeds:
+            folder = run/str(seed)
+            folder.mkdir()
+            train(parent, old, new, folder, args.steps, seed, args.edition, args.tracks,
+                  periodic=periodic, periodicity_weight=weight)

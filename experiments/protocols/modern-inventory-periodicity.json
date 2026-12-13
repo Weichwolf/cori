@@ -1,0 +1,20 @@
+{
+  "cases": [
+    [
+      "tram",
+      "The last tram leaves at midnight. If the board is blank, check the sign by the steps."
+    ],
+    [
+      "review",
+      "Was the review postponed, or did the invitation simply go to the wrong address?"
+    ],
+    [
+      "torch",
+      "I packed a torch, not a lantern. The lantern is still in the shed."
+    ],
+    [
+      "clock",
+      "The old clock stopped in the night. In the silence, she could hear the rain against the glass."
+    ]
+  ]
+}
