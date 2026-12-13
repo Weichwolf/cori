@@ -24,6 +24,7 @@ The [hierarchy experiment](../experiments/reports/neural-hierarchy.md) tests cla
 The [coordination study](../experiments/reports/neural-coordination.md) compares joint and independent timing, pitch and level prediction.
 The [phrase pace study](../experiments/reports/neural-phrase-pace.md) measures rounded durations across the larger inventory.
 The [sentence pause study](../experiments/reports/neural-turns.md) measures dialogue and narration gaps in full and streamed playback.
+The [live waveform pause study](../experiments/reports/neural-live-waveform-pauses.md) measures sentence timing while preserving the parent's speech samples.
 The [sentence onset study](../experiments/reports/neural-sentence-resets.md) compares joint timing, pitch and intensity in complete and streamed readings.
 The [trajectory study](../experiments/reports/neural-mixture.md) compares one, three and six possible pitch contours per sentence.
 The [rhythm study](../experiments/reports/neural-rhythm.md) tests joint pitch and duration and calibrates the metrics on repeated readings.
