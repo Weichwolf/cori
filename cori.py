@@ -443,6 +443,11 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
                 or not state.get("relative", {}).get("reset_level")):
             raise ValueError("Sentence resets require the prominence clock and reset level envelope")
         frames = adjust_resets(net, frames, vocab[SILENCE], text, inside, state["resets"], reset_history)
+    if "quote_pitch" in state:
+        from reading_quote_pitch import project
+        if "prominence" not in state:
+            raise ValueError("Quote pitch requires a prominence channel")
+        frames = project(net, frames, text, inside, state["quote_pitch"])
     if "projection" in state:
         from reading_upper import project
         if "prominence" not in state:
