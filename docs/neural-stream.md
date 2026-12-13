@@ -54,6 +54,38 @@ A little hiss and flat questions remain. In a separate batch comparison
 the same substitution changed median mel error from 5.59 to 5.60 dB and
 pitch from 109.38 to 109.96 cents. Keep it confined to streaming by default.
 
+## CPU and GPU timing with Inverted
+
+Measure the default neural reader on the Intel Core i5-10400 and RTX 3060
+in the same host, using four PyTorch CPU threads for both paths. Each
+reading uses normal sentence streaming. Warm readings start after the
+short first reading in the same Python process, with the vocoder and
+text encoder cached. Times exclude audio device buffering.
+
+| Live stream measurement | CPU | RTX 3060 |
+|---|---:|---:|
+| First PCM after fresh CLI launch | 3.97 s | 4.32 s |
+| Wall time for the same 39.10 s stream | 23.00 s | 7.33 s |
+| First block on a warm 12.23 s dialogue | 0.377 s | 0.155 s |
+| Render time for that dialogue | 5.64 s | 0.78 s |
+| Render time for 60.65 s of warm narration | 27.89 s | 2.87 s |
+
+The cold test sends “The sea was quiet.” over an open pipe, waits for PCM,
+then sends nine more sentences. The warm dialogue starts “When I got
+home, there was a message on my phone.” The input was already available
+in both warm tests. Each delivered subsequent blocks before the prior
+audio duration was exhausted. These single runs describe this host and
+checkpoint. The one-thread lab environment took 9.84 s to emit 5.93 s of
+audio in its first in-process stream. Use four threads for CPU playback on
+this host if sourcing the lab environment.
+
+To benchmark both devices with the standard prompt panel, run
+
+```sh
+CUDA_VISIBLE_DEVICES='' OMP_NUM_THREADS=4 python tools/stream_trials.py local/stream-cpu
+OMP_NUM_THREADS=4 python tools/stream_trials.py local/stream-cuda
+```
+
 ## Does joining clauses improve the voice?
 
 Warm-start the contour model with its trained comma predictor retained.
