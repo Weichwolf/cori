@@ -16,13 +16,14 @@ from torch.nn.utils.rnn import pad_sequence
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from experiments.neural.retime_data import WORK, load_network, matches, panel, reference, split
 from experiments.neural.spectral_clock import average, centred, digest, envelope
-from inference.models.vocoder import spectrum
+from inference.models.vocoder import RATE, STEP, spectrum
 from inference.models.vocos_decoder import VocosDecoder, move_centres
 
 PARENT = WORK/"neural/neural.pt"
 STEPS = (40, 120, 240, 480)
 SEEDS = (873, 874)
 SELECT = (1., .35, .20, .18)
+PERIODICITY_MARGIN = .04
 
 
 def align_targets(frames, labels, onset, actual, mel, idx, silence):
@@ -113,6 +114,62 @@ def errors(output, target, active, joins):
     return torch.stack((raw, shape, seam))
 
 
+def periodicity(waveform, hz):
+    """Measure normalized waveform correlation one local pitch period apart."""
+    width = 512
+    center = torch.arange(len(hz), device=hz.device)*STEP+STEP//2
+    origin = center[:, None]+torch.arange(width, device=hz.device)-width//2
+    lag = RATE/hz.clamp_min(85.)
+    shift = lag.long()
+    offset = origin+shift[:, None]
+    end = waveform.numel()-1
+    first = waveform[origin.clamp(0, end)]
+    second = torch.lerp(waveform[offset.clamp(0, end)], waveform[(offset+1).clamp(0, end)],
+                        (lag-shift)[:, None])
+    window = torch.hann_window(width, device=hz.device).sqrt()
+    first = (first-first.mean(-1, keepdim=True))*window
+    second = (second-second.mean(-1, keepdim=True))*window
+    return torch.nn.functional.cosine_similarity(first, second, dim=-1, eps=1e-6)
+
+
+@torch.no_grad()
+def periodicity_targets(rows, wave):
+    """Extract pitch and periodicity from the frozen inventory reader only."""
+    from experiments.neural.inflection_ceiling import track
+    from experiments.neural.vocoder_resolution import hnr
+
+    targets = []
+    for _, mel, _, active, _ in rows:
+        generated = wave(move_centres(mel[None]).transpose(1, 2))[0]
+        times = (np.arange(len(mel))+.5)*STEP/RATE
+        pcm = generated.cpu().numpy()
+        f0 = track(pcm, RATE, times, 485)
+        strong = (f0 > 0) & (hnr(pcm, times) >= 10.)
+        hz = generated.new_tensor(f0)
+        expected = periodicity(generated, hz)
+        mask = active & (expected >= .55) & torch.from_numpy(strong).to(active.device)
+        mask[:4] = mask[-4:] = False
+        targets.append((hz, expected, mask))
+    return targets
+
+
+def lost_periodicity(waveform, target):
+    hz, expected, mask = target
+    difference = expected-periodicity(waveform, hz)
+    return average((difference-PERIODICITY_MARGIN).clamp_min(0), mask)
+
+
+@torch.no_grad()
+def assess_periodicity(model, wave, examples):
+    checks = []
+    for row, target in examples:
+        h, _, _, _, _, valid, _ = pack([row])
+        output = decoder_output(model, h, valid)
+        audio = wave(move_centres(output).transpose(1, 2))[0]
+        checks.append(lost_periodicity(audio, target))
+    return float(torch.stack(checks).mean())
+
+
 @torch.no_grad()
 def evaluate(model, packs):
     scores = []
@@ -123,7 +180,7 @@ def evaluate(model, packs):
     return torch.stack(scores).mean(0)
 
 
-def train_arm(state, fitting, inner, wave, mode, seed):
+def train_arm(state, fitting, inner, wave, mode, seed, steps=STEPS, periodic=None):
     torch.manual_seed(seed)
     rng = np.random.default_rng(seed)
     model = load_network(state).cuda().eval().requires_grad_(False)
@@ -137,15 +194,17 @@ def train_arm(state, fitting, inner, wave, mode, seed):
     best = float("inf")
     start = time.monotonic()
     torch.cuda.reset_peak_memory_stats()
-    for step in range(1, STEPS[-1]+1):
-        batch = [fitting[i] for i in rng.integers(len(fitting), size=4)]
+    periodic_curve = {}
+    for step in range(1, steps[-1]+1):
+        indices = rng.integers(len(fitting), size=4)
+        batch = [fitting[i] for i in indices]
         hidden, base, target, active, joins, valid, lengths = pack(batch)
         out = decoder_output(model, hidden, valid)
         raw, shape, seam = errors(out, target, active, joins)
         difference = (out-base).square().mean(-1)
         hold = .26*average(difference, valid)+.8*average(difference, valid & ~active)
         loss = raw+.30*shape+hold
-        if mode == "join":
+        if mode in ("join", "periodicity"):
             loss = loss+.45*seam
             if step%4 == 0:
                 length = lengths[0]
@@ -155,13 +214,20 @@ def train_arm(state, fitting, inner, wave, mode, seed):
                 mask[:, :4] = mask[:, -4:] = False
                 actual_error = errors(decoded, target[:1, :length], mask, joins[:1, :length])
                 loss = loss+.25*(actual_error @ actual_error.new_tensor([.6, .3, .5]))
+                if mode == "periodicity":
+                    loss = loss+2*lost_periodicity(waveform[0], periodic[0][indices[0]])
         opt.zero_grad(set_to_none=True)
         loss.backward()
         torch.nn.utils.clip_grad_norm_(params, 1.)
         opt.step()
-        if step in STEPS:
+        if step in steps:
             score = evaluate(model, inner)
             metric = float(score @ score.new_tensor(SELECT))
+            if periodic is not None:
+                measured = assess_periodicity(model, wave, periodic[1])
+                periodic_curve[step] = measured
+                metric += .8*measured
+                print(mode, seed, step, "periodicity", round(measured, 6), flush=True)
             if not np.isfinite(metric):
                 raise ValueError("Nonfinite selection error")
             marks[step] = score.tolist()
@@ -174,10 +240,12 @@ def train_arm(state, fitting, inner, wave, mode, seed):
                 choice = dict(step=step, weights=weights)
     report = dict(curve=marks, step=choice["step"], parameters=sum(x.numel() for x in params),
                   seconds=time.monotonic()-start, peak_mib=torch.cuda.max_memory_allocated()//2**20)
+    if periodic_curve:
+        report["periodicity"] = periodic_curve
     return choice, report
 
 
-def fit(source, output):
+def fit(source, output, protect_periodicity=False):
     cache = torch.load(source, weights_only=True, map_location="cpu")
     if cache["parent"] != digest(PARENT):
         raise ValueError("Cache belongs to a different reader")
@@ -191,9 +259,22 @@ def fit(source, output):
     report = dict(parent=evaluate(None, packs).tolist(), fits={})
     print("parent", report["parent"], flush=True)
     output.mkdir()
-    for mode in ("head", "back", "join"):
+    if protect_periodicity:
+        # Keep the complete fitting passages and a deterministic inner sample for waveform checks.
+        waveform_inner = inner[::4]
+        training_targets = periodicity_targets(fitting, wave)
+        inner_targets = periodicity_targets(waveform_inner, wave)
+        periodic = (training_targets, tuple(zip(waveform_inner, inner_targets, strict=True)))
+        modes, steps = ("join", "periodicity"), (120, 240, 480, 720)
+        report["periodic_frames"] = [sum(int(mask.sum()) for _, _, mask in group)
+                                     for group in (training_targets, inner_targets)]
+        print("periodicity frames", report["periodic_frames"], flush=True)
+    else:
+        periodic = None
+        modes, steps = ("head", "back", "join"), STEPS
+    for mode in modes:
         for seed in SEEDS:
-            choice, result = train_arm(state, fitting, packs, wave, mode, seed)
+            choice, result = train_arm(state, fitting, packs, wave, mode, seed, steps, periodic)
             label = f"{mode}-{seed}"
             torch.save(dict(parent=cache["parent"], **choice), output/(label+".pt"))
             report["fits"][label] = result
@@ -211,8 +292,10 @@ def select(fitting, output, pitch):
         raise ValueError("Expected a pitch variant of the fitting checkpoint")
     output.mkdir()
     picked = {}
-    for mode in ("head", "back", "join"):
+    modes = dict.fromkeys(name.rpartition("-")[0] for name in trial)
+    for mode in modes:
         scores = {k: np.dot(v["curve"][str(v["step"])], SELECT)
+                  +.8*v.get("periodicity", {}).get(str(v["step"]), 0.)
                   for k, v in trial.items() if k.startswith(mode+"-")}
         key = min(scores, key=scores.get)
         choice = torch.load(fitting/(key+".pt"), weights_only=True, map_location="cpu")
@@ -232,12 +315,13 @@ if __name__ == "__main__":
     cli.add_argument("input", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--pitch", type=Path)
+    cli.add_argument("--protect-periodicity", action="store_true", help="Compare Join with a periodicity floor")
     args = cli.parse_args()
     torch.set_num_threads(1)
     if args.mode == "prepare":
         prepare(args.input, args.output)
     elif args.mode == "fit":
-        fit(args.input, args.output)
+        fit(args.input, args.output, args.protect_periodicity)
     else:
         if args.pitch is None:
             cli.error("select requires the pitch checkpoint")

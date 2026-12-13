@@ -11,7 +11,7 @@ import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from experiments.neural.register_render import WORK, SEEDS, targets, fit, freeze, records, alternatives, layout
-from tools import inflection_trials as trial
+from experiments.neural import inflection_trials as trial
 
 MODELS = ("direct", "shape", "span")
 

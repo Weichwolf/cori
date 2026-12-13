@@ -9,6 +9,29 @@ import numpy as np
 
 @unittest.skipUnless(find_spec("torch"), "Optional neural reader")
 class RetimeTests(unittest.TestCase):
+    def test_periodicity_floor_uses_fractional_pitch_and_backpropagates(self):
+        import torch
+        from experiments.neural.acoustic_boundaries import lost_periodicity, periodicity
+        from inference.models.vocoder import RATE, STEP
+
+        pitch = 227.
+        times = torch.arange(20*STEP)/RATE
+        tone = torch.sin(2*torch.pi*pitch*times)
+        hz = torch.full((20,), pitch)
+        mask = torch.zeros(20, dtype=torch.bool)
+        mask[4:-4] = True
+        expected = periodicity(tone, hz)
+        self.assertGreater(float(expected[mask].min()), .99)
+        target = (hz, expected, mask)
+        self.assertEqual(float(lost_periodicity(.7*tone, target)), 0.)
+
+        detuned = torch.sin(2*torch.pi*170.*times).requires_grad_()
+        loss = lost_periodicity(detuned, target)
+        self.assertGreater(float(loss.detach()), .75)
+        loss.backward()
+        self.assertTrue(torch.isfinite(detuned.grad).all())
+        self.assertGreater(float(detuned.grad.norm()), 0.)
+
     def test_discard_whole_mismatch_preserve_repeats(self):
         from experiments.neural.retime_data import matches
         predicted = np.zeros((7, 8))
