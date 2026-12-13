@@ -92,6 +92,12 @@ def enabled(row, config):
     return not config.get("selective") or eligible(row)
 
 
+def duration_frames(baseline, seconds, config):
+    from inference.models.vocoder import RATE, STEP
+    weight = config.get("weight", 1.)
+    return round((1-weight)*baseline + weight*seconds*RATE/STEP)
+
+
 def adjust(text, inside, internal, counts, config, previous=None, following="", *, streaming=False):
     """Allocate a sentence gap before and after a streamed seam."""
     from inference.models.vocoder import RATE, STEP
@@ -108,15 +114,12 @@ def adjust(text, inside, internal, counts, config, previous=None, following="", 
     candidates = rows + ([leading] if leading else []) + ([trailing] if trailing else [])
     values = iter(predict(candidates, config))
 
-    def mix(baseline, seconds):
-        return round((1-weight)*baseline+weight*seconds*RATE/STEP)
-
     for index, _, _ in rows:
         phone = internal[index]
-        counts[phone] = mix(counts[phone], next(values))
+        counts[phone] = duration_frames(counts[phone], next(values), config)
     if leading:
         tail = previous[1]
-        counts[0] = max(counts[0], mix(counts[0]+tail, next(values))-tail)
+        counts[0] = max(counts[0], duration_frames(counts[0]+tail, next(values), config)-tail)
     if streaming and config.get("deferred"):
         parts = list(clauses(text, complete=True))
         if parts and parts[-1][1] in MARKS:
