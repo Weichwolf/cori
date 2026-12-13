@@ -104,10 +104,10 @@ def apply(phones, counts, silence, adjustments, mode, vowels=None):
 
 
 @torch.inference_mode()
-def predict(text, phones, counts, silence, config, *, inside=False, base=None):
+def predict(text, phones, counts, silence, config, *, inside=False, base=None, history=None):
     from vocoder import RATE, STEP
     parts = []
-    previous = ""
+    previous = history.get("mark", "") if history is not None and config.get("history") else ""
     for words, mark in clauses(text, complete=True):
         parts.append((words, mark, previous))
         previous = mark
@@ -117,6 +117,12 @@ def predict(text, phones, counts, silence, config, *, inside=False, base=None):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     d = torch.as_tensor(milliseconds, dtype=torch.float32, device=device)
     rows = inputs(parts, d, config["semantic"], joined=config.get("joined", False)).cpu()
+    if config.get("history"):
+        from reading_history import predict as predict_history
+        scores = predict_history(rows, parts, base, config, history)
+        if history is not None:
+            history["mark"] = previous
+        return apply(phones, counts, silence, scores.numpy(), config["mode"])
     if config.get("conditioned"):
         rows = condition(rows, base)
     sentence = "depth" in config

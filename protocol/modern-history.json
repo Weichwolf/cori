@@ -1,0 +1,17 @@
+{
+  "purpose": "Hear the same response after contrasting events in new prose.",
+  "cases": [
+    ["a", "The message said she'd won a trip to Rome. “I can't believe it.”"],
+    ["b", "Her phone had wiped every photograph. “I can't believe it.”"],
+    ["c", "The last train had gone. We walked home in the rain."],
+    ["d", "It was our first evening together in years. We walked home in the rain."],
+    ["e", "A tiny hand appeared on the screen. “There you are!”"],
+    ["f", "The police found him behind the bins. “There you are!”"],
+    ["g", "The nurse smiled and put the kettle on. It was over."],
+    ["h", "She read his final email twice. It was over."],
+    ["i", "He had just ordered a third pizza. “Are you sure?”"],
+    ["j", "He wanted to give her his kidney. “Are you sure?”"],
+    ["k", "A green light flashed on the router. We could start again."],
+    ["l", "They had finally lifted the evacuation order. We could start again."]
+  ]
+}
