@@ -8,6 +8,9 @@ The existing numerical code is CPU-based.
 
 ## Corpus
 
+See the [solo catalogue and expansion plan](corpus-expansion.md) for
+the additional Cori projects and the reserved whole-book evaluation.
+
 Use a separate environment for Montreal Forced Aligner 3.3.10. Put its
 `mfa` executable and FFmpeg on PATH alongside curl. The alignment frontend
 uses Vosk and the small English US 0.15 model to locate text in recordings.
