@@ -16,8 +16,8 @@ listed section credits Cori alone. [Project page](https://librivox.org/beyond-go
 
 | LibriVox project | Archive item | Text edition | Assignment |
 |---|---|---|---|
-| [The Wind in the Willows v5](https://librivox.org/the-wind-in-the-willows-by-kenneth-grahame-3/) (7304) | `wind_willows_1306_librivox` | Gutenberg 27805 | Sections 1–10 inventory candidate, 11–12 development |
-| [A Christmas Carol v7](https://librivox.org/a-christmas-carol-version-7-by-charles-dickens/) (9239) | `christmas_carol_7_1410_librivox` | Gutenberg 46 | Whole-book evaluation, all five staves held out |
+| [The Wind in the Willows v5](https://librivox.org/the-wind-in-the-willows-by-kenneth-grahame-3/) (7304) | `wind_willows_1306_librivox` | Gutenberg 27805 | Whispered reading. Sections 1–10 for whisper research, 11–12 for whispered development. |
+| [A Christmas Carol v7](https://librivox.org/a-christmas-carol-version-7-by-charles-dickens/) (9239) | `christmas_carol_7_1410_librivox` | Gutenberg 46 | Whispered whole-book evaluation, all five staves held out |
 | [The Secret Agent v2](https://librivox.org/the-secret-agent-by-joseph-conrad-2/) (10425) | `secretagent_1607_librivox` | Gutenberg 974 | Sections 1–10 inventory, 11–15 development |
 | [Wonderful Adventures of Mrs. Seacole in Many Lands](https://librivox.org/wonderful-adventures-of-mrs-seacole-in-many-lands-by-mary-seacole/) (7967) | `adventures_mrsseacole_1407_librivox` | Gutenberg 23031 | Sections 1–14 inventory, 15–19 development |
 
@@ -25,8 +25,12 @@ The [Seacole continuation](../experiments/reports/neural-seacole-inventory.md)
 tests this memoir as a second source of added acoustic targets with a
 matched update budget.
 
-The Wind in the Willows pilot adds character dialogue and descriptive
-narration. Match chapter MP3 names to the extended LibriVox section
+In the Willows edition, Cori deliberately whispers the entire book.
+Use it to study whispered delivery and keep its results separate from
+voiced narration. The low level and sparse F0 measurements in the pilot
+reflect that delivery. [LibriVox production notes](https://librivox.org/the-wind-in-the-willows-by-kenneth-grahame-3/)
+
+Match chapter MP3 names to the extended LibriVox section
 feed and check file size and MD5 against Internet Archive metadata.
 Keep the original MP3s, exact e-book and manifest under
 `local/cori-speech/catalog-92/sources/wind-willows-v5`.
@@ -35,10 +39,9 @@ Align the pilot separately and check its text coverage before using
 the inventory sections for fitting. Compare a short pilot against
 the current four-book training recipe before scaling.
 
-Keep the Dickens book outside fitting, adaptation and model selection.
-Use its text to define and freeze an audiobook-length test and
-shorter dialogue excerpts. Render the chosen candidate before opening
-the reference audio. Keep the text under
+Use the Dickens book for an audiobook-length whispered evaluation and
+shorter whispered dialogue excerpts. Hold out all five staves. Render
+the chosen candidate before opening the reference audio. Keep the text under
 `local/cori-speech/catalog-92/sources/christmas-carol-v7`.
 
 ## Willows pilot
@@ -183,7 +186,7 @@ as controls. Use inventory recordings for the screen.
 | The Secret Agent v2 | 41–43% | −21.3 to −21.1 | 47–50% |
 | The Scarlet Letter v2 | 53–57% | −22.0 to −20.5 | 48–50% |
 | Wonderful Adventures of Mrs. Seacole | 45–47% | −22.4 to −21.5 | 50–52% |
-| Willows v5 | 1.6–2.1% | −41.6 to −41.4 | 2–4% |
+| Willows v5, whispered | 1.6–2.1% | −41.6 to −41.4 | 2–4% |
 
 The full screen includes 13 projects. Select The Secret Agent for its
 substantial dialogue and narration, clean transcript mapping, and
