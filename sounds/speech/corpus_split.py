@@ -9,7 +9,9 @@ RESERVED = {
     "war-of-the-worlds": (203, 218),
     "black-beauty": (305, 337),
 }
-EXCLUDED = HOLDOUT.union(*RESERVED.values())
+WILLOWS_OFFSET = 400
+WILLOWS_DEVELOPMENT = frozenset({411, 412})
+EXCLUDED = HOLDOUT.union(*RESERVED.values(), WILLOWS_DEVELOPMENT)
 
 
 def source_role(book, track):

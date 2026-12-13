@@ -1,0 +1,174 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-only
+"""Locate and align the reserved references after verifying frozen render hashes."""
+
+import argparse
+from difflib import SequenceMatcher
+from hashlib import sha256
+import json
+import os
+from pathlib import Path
+import subprocess
+import sys
+
+import numpy as np
+import torch
+from scipy.io import wavfile
+from scipy.signal import resample_poly
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from tools.prepare_willows import sections, whisper_words
+from tools.willows_panel import panel, paragraphs
+from tools.turn_score import spans
+from tools.oracle_score import measure
+from tools.listening_pairs import normalize
+from build_bank import read_tier
+from corpus_split import WILLOWS_OFFSET
+from fetch_corpus import valid
+from prepare_corpus import ASR_RATE, WORD, clean, decode, export_wav
+from vocoder import RATE
+
+
+def verified_render(root, data):
+    frozen = json.loads((root/"frozen.json").read_bytes())
+    models = list(frozen["models"])
+    expected = {"text.json"}
+    expected.update(f"{m}/{key}{ext}" for m in models for key in data
+                    for ext in (".wav", ".npy", ".gain.npy"))
+    if not models or set(frozen["files"]) != expected:
+        raise ValueError("Incomplete frozen render")
+    for path, digest in frozen["files"].items():
+        if sha256((root/path).read_bytes()).hexdigest() != digest:
+            raise ValueError(f"Frozen data changed: {path}")
+    if json.loads((root/"text.json").read_bytes()) != {key: list(row) for key, row in data.items()}:
+        raise ValueError("Frozen text differs from the reserved panel")
+    return models
+
+
+def references(source, data, work, whisper):
+    work = work.resolve()
+    book = sections((source/"book.txt").read_text(encoding="utf-8-sig"))
+    tracks = {row["track"]+WILLOWS_OFFSET: row
+              for row in json.loads((source/"corpus.json").read_bytes())["tracks"]}
+    selected = sorted({track for track, *_ in data.values()})
+    for n in selected:
+        row = tracks[n]
+        if (row["role"] != "development" or Path(row["name"]).name != row["name"] or
+                not valid(source/"audio"/row["name"], row)):
+            raise ValueError(f"Unverified development recording for track {n}")
+    clips = work/"clips/cori"
+    clips.mkdir(parents=True, exist_ok=True)
+    (work/"isolated-words").mkdir(exist_ok=True)
+    tasks = [(dict(tracks[n], track=n), None, source, work, "ffmpeg") for n in selected]
+    whisper_words(whisper, tasks)
+    for track in selected:
+        path = source/"audio"/tracks[track]["name"]
+        blocks = [WORD.findall(clean(s)) for s in paragraphs(book[track-WILLOWS_OFFSET-1])]
+        offsets = np.cumsum([0]+list(map(len, blocks)))
+        printed = [word for block in blocks for word in block]
+        heard = json.loads((work/"isolated-words"/f"{track}.json").read_bytes())
+        links = {i+k: j+k for i, j, n in SequenceMatcher(
+            None, printed, [w["word"] for w in heard], autojunk=False).get_matching_blocks()
+                 for k in range(n)}
+        native = decode("ffmpeg", path, RATE)
+        for key, (t, index, _, words) in data.items():
+            if track != t:
+                continue
+            lo, hi = map(int, offsets[index:index+2])
+            if lo not in links or hi-1 not in links:
+                print(key, "could not locate a text endpoint", flush=True)
+                continue
+            left, right = links[lo], links[hi-1]
+            matched = sum(k in links for k in range(lo, hi))
+            if matched/max(hi-lo, right-left+1) < .87:
+                print(key, "low text anchor coverage", flush=True)
+                continue
+            begin, end = heard[left]["start"], heard[right]["end"]
+            previous = heard[left-1]["end"] if left else 0.
+            next_word = heard[right+1]["start"] if right+1 < len(heard) else end+.2
+            a = round((begin-min(.15, max(0., begin-previous)/2))*RATE)
+            b = round((end+min(.15, max(0., next_word-end)/2))*RATE)
+            export_wav(clips/(key+".wav"), native[2*a:2*b], RATE)
+            (clips/(key+".lab")).write_text(" ".join(words)+"\n")
+    grids = work/"grids"
+    env = dict(os.environ)
+    env.pop("PYTHONPATH", None)
+    subprocess.run(["mfa", "align", clips.parent, "english_uk_mfa", "english_mfa",
+                    grids, "--num_jobs", "2", "--single_speaker",
+                    "--temporary_directory", work/"mfa", "--clean"], check=True, env=env)
+    return clips, grids/"cori"
+
+
+def score(root, data, models, clips, grids, output):
+    results = []
+    for key, (*_, expected) in data.items():
+        grid = grids/(key+".TextGrid")
+        if not grid.exists():
+            continue
+        times = [(a, b, w) for a, b, w in read_tier(grid, "words") if w]
+        if [w for a, b, w in times] != expected:
+            print(key, "reference word alignment differs", flush=True)
+            continue
+        source = clips/(key+".wav")
+        # Match active levels before spectral analysis so quiet references
+        # do not encounter the analysis floor more often than syntheses.
+        signal = resample_poly(.1*normalize(source), 320, 441)
+        hop = ASR_RATE//100
+        clock = (np.arange(len(signal)//hop)+.5)/100
+        words = np.searchsorted([b for a, b, w in times], clock).clip(max=len(times)-1)
+        active = (clock >= np.array([a for a, b, w in times])[words]) & (clock < times[-1][1])
+        try:
+            reference = measure(signal, words, active, ASR_RATE, hop, len(times))
+        except ValueError:
+            print(key, "reference word too short on the evaluation clock", flush=True)
+            continue
+        values = [reference]
+        for model in models:
+            w, active, _, rate, step = spans(root/model, key, 1)
+            audio = .1*normalize(root/model/(key+".wav"))
+            values.append(measure(audio, w, active, rate, round(step*rate), len(times)))
+        mel, pitch, duration, level = map(np.stack, zip(*values))
+        shared = np.isfinite(pitch).all(0)
+        results.append(dict(key=key, mel=np.sqrt(np.mean((mel[1:]-mel[0])**2, axis=(2, 3))).tolist(),
+                            pitch=abs(1200*np.log2(pitch[1:, shared]/pitch[0, shared])).tolist(),
+                            duration=abs(duration[1:]-duration[0]).tolist(),
+                            level=abs(level[1:]-level[0]).tolist(),
+                            voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist()))
+        # Keep the original first and randomize the model order at a common active RMS.
+        order = np.random.default_rng(int(key.replace("-", ""))).permutation(models)
+        audio = [normalize(source), *[normalize(root/name/(key+".wav")) for name in order]]
+        pair = np.concatenate([item for x in audio for item in (x, np.zeros(RATE//2))])
+        wavfile.write(output/(key+"-listen.wav"), RATE,
+                      np.rint(30000*pair/abs(pair).max()).astype(np.int16))
+        results[-1]["order"] = order.tolist()
+    if not results:
+        raise ValueError("No usable reserved references")
+    (output/"scores.json").write_text(json.dumps(dict(models=models, results=results),
+                                                indent=2, allow_nan=False)+"\n")
+    print("Passages", len(results), "models", models)
+    print("Voiced measurements incl reference", np.sum([r["voiced"] for r in results], axis=0))
+    for field in ("mel", "pitch", "duration", "level"):
+        x = np.concatenate([r[field] for r in results], 1)
+        print(field, x.shape[1], np.median(x, axis=1).round(3))
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("source", type=Path)
+    cli.add_argument("frozen", type=Path)
+    cli.add_argument("output", type=Path)
+    reference = cli.add_mutually_exclusive_group(required=True)
+    reference.add_argument("--whisper-model", type=Path)
+    reference.add_argument("--aligned-reference", type=Path,
+                           help="Reuse the aligned excerpts from a previous score of this panel")
+    args = cli.parse_args()
+    torch.set_num_threads(1)
+    data = panel(args.source/"book.txt")
+    models = verified_render(args.frozen, data)
+    if args.aligned_reference:
+        args.output.mkdir()
+        clips = args.aligned_reference/"clips/cori"
+        grids = args.aligned_reference/"grids/cori"
+    else:
+        clips, grids = references(args.source, data, args.output, args.whisper_model)
+    score(args.frozen, data, models, clips, grids, args.output)

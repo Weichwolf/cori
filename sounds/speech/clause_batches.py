@@ -47,14 +47,15 @@ def reading_ranges(spans, lengths, sentences):
 
 
 def load(folder, units, device, validation, mels=None, stress=None, sentences=False, join_validation=False,
-         revise=None):
+         revise=None, *, vocabulary=None):
     from control_net import context, expand
-    vocab = {SILENCE: 1}
     records = json.loads(units.read_bytes())
+    vocab = {SILENCE: 1} if vocabulary is None else vocabulary
+    validation_tracks = () if validation is None else validation
     for name in sorted(records):
         track = int(name.split("-")[0])
         check(dict(track=track, id=name, role="inventory"))
-        if track not in validation:
+        if vocabulary is None and track not in validation_tracks:
             with np.load(folder/(name+".npz")) as row:
                 for p in row["labels"].tolist():
                     if p != "?":
@@ -63,7 +64,7 @@ def load(folder, units, device, validation, mels=None, stress=None, sentences=Fa
     offset = 0
     xs, audio = [], []
     for name, spans in sorted(records.items()):
-        held = int(name.split("-")[0]) in validation
+        held = int(name.split("-")[0]) in validation_tracks
         group = groups[held]
         lengths = []
         with np.load(folder/(name+".npz")) as row:
@@ -108,4 +109,6 @@ def load(folder, units, device, validation, mels=None, stress=None, sentences=Fa
     print("intact units", [sum(map(len, g.values())) for g in groups], offset, "frames", flush=True)
     def tensor(values):
         return torch.from_numpy(np.concatenate(values)).to(device)
-    return vocab, tensor(xs), tensor(audio).view(-1, HOP if mels is None else 80), *(Batches(g, device) for g in groups)
+    train = Batches(groups[0], device)
+    held = Batches(groups[1], device) if validation is not None else None
+    return vocab, tensor(xs), tensor(audio).view(-1, HOP if mels is None else 80), train, held

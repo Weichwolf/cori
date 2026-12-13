@@ -27,6 +27,18 @@ class LabData(unittest.TestCase):
         with self.assertRaises(ValueError):
             attach("Why now?", [0, 1, 0])
 
+    @unittest.skipUnless(find_spec("vosk"), "Optional corpus locator")
+    def test_bounded_text_anchors(self):
+        from prepare_corpus import spans
+        words = "someone left early mister hare took the small boat".split()
+        heard = [{"word": w, "start": i*.55, "end": i*.55+.45} for i, w in enumerate(words)]
+        text = "The rat left early. Mister Hare took the small boat;"
+        clips = list(spans(text, heard, bounded=True))
+        self.assertEqual([row[2] for row in clips], ["mister hare took the small boat;"])
+        words = "the fox met mr hare at home".split()
+        heard = [{"word": w, "start": i*.75, "end": i*.75+.55} for i, w in enumerate(words)]
+        self.assertEqual(list(spans("The fox met Mr. Hare at home", heard, bounded=True)), [])
+
     def test_stress(self):
         from control_clause import stress_features
         x = stress_features(["return"], ["#", "ɹ", "ɪ", "t", "ɜː", "n", "#"],
