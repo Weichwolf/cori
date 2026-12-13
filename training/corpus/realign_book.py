@@ -50,7 +50,7 @@ def extend(dictionary,words,folder,run,aliases):
     return path
 
 
-def realign(runs,dictionary,output,models,aliases):
+def realign(runs,dictionary,output,models,aliases,*,score=True):
     output.mkdir(parents=True,exist_ok=False)
     with TemporaryDirectory(dir=output) as tmp:
         scratch = Path(tmp)
@@ -87,8 +87,9 @@ def realign(runs,dictionary,output,models,aliases):
             grid = grids/path.with_suffix(".TextGrid").name
             if any(p in ("spn","<unk>","unk") for _,_,p in read_tier(grid,"phones")):
                 raise ValueError(f"Unresolved phones in {grid.name}")
-        subprocess.run([sys.executable,"-m","experiments.evaluation.compare_book",
-                        clips,grids,output/"result"],check=True)
+        if score:
+            subprocess.run([sys.executable,"-m","experiments.evaluation.compare_book",
+                            clips,grids,output/"result"],check=True)
         shutil.copytree(grids,output/"grids")
         if len(runs)==1 and all((runs[0]/(case+".mid")).exists() for case in texts):
             for case in texts:
