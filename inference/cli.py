@@ -393,7 +393,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from inference.models.reading_turns import adjust as adjust_turns
         prior = (*previous, previous_inside) if streaming and previous else None
         adjust_turns(text, inside, [i for i in pauses if i not in (0, len(counts)-1)],
-                     counts, state["turns"], prior, following)
+                     counts, state["turns"], prior, following, streaming=streaming)
     if streaming or state.get("silence_edges"):
         # The acoustic model needs silence as the neighbour beyond a recording edge.
         # Zero is the padding index and can induce voiced tails on sustained pauses.

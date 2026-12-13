@@ -98,6 +98,30 @@ class TurnTests(unittest.TestCase):
         self.assertEqual(full[2], round((35+RATE/STEP)/2))
         self.assertEqual(stream[0]+30, full[2])
 
+    def test_deferred_stream_gap_can_be_shorter_than_the_old_tail(self):
+        from inference.models.reading_turns import adjust
+        from inference.models.vocoder import RATE, STEP
+
+        left = np.array([6, 10, 70])
+        right = np.array([6, 11, 70])
+        config = dict(deferred=True, within_paragraph=True)
+        with patch("inference.models.reading_turns.predict", side_effect=[[], [.36]]):
+            adjust("He waited.", False, [], left, config, streaming=True)
+            adjust("Nobody came.", False, [], right, config, previous=("He waited.", left[-1], False),
+                   streaming=True)
+        self.assertEqual(left[-1], 6)
+        self.assertEqual(left[-1]+right[0], round(.36*RATE/STEP))
+
+    def test_deferred_pauses_preserve_layout_and_unmarked_cuts(self):
+        from inference.models.reading_turns import adjust
+
+        counts = np.array([90, 15, 30])
+        with patch("inference.models.reading_turns.predict", return_value=[]) as estimate:
+            adjust("\n\nIt was getting", False, [], counts, dict(deferred=True, within_paragraph=True),
+                   previous=("The rain began.", 6, False), streaming=True)
+        self.assertEqual(estimate.call_args.args[0], [])
+        np.testing.assert_array_equal(counts, [90, 15, 30])
+
     def test_training_cache_rejects_development(self):
         from unittest.mock import Mock
         from experiments.neural.turn_data import training_data

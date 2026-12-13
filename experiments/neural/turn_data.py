@@ -31,6 +31,39 @@ def training_data(path):
     return rows
 
 
+def secret_agent_data(root):
+    """Collect aligned sentence gaps from the ten approved inventory chapters."""
+    from inference.frontend.clauses import clauses
+    from inference.frontend.text import WORD
+    from training.corpus.alignment_io import read_tier
+    from training.corpus.corpus_split import SECRET_AGENT_OFFSET, SECRET_AGENT_DEVELOPMENT
+
+    first = SECRET_AGENT_OFFSET+1
+    end = min(SECRET_AGENT_DEVELOPMENT)
+    result = []
+    for clip in json.loads((root/"clips.json").read_bytes()):
+        check(clip)
+        if not first <= clip["track"] < end:
+            raise ValueError("Expected Secret Agent inventory chapters")
+        path = root/"textgrids"/(clip["id"]+".TextGrid")
+        if not path.is_file():
+            continue
+        aligned = [(a, b, w) for a, b, w in read_tier(path, "words") if WORD.fullmatch(w)]
+        text = clip["text"].replace('"?', '?"').replace('"!', '!"')
+        parts = list(clauses(text, complete=True))
+        if [word for group, _ in parts for word in group] != [w for _, _, w in aligned]:
+            continue
+        if not any(mark in (".", "?", "!") for _, mark in parts[:-1]):
+            continue
+        gaps = []
+        index = 0
+        for words, _ in parts[:-1]:
+            index += len(words)
+            gaps.append(max(0, round(1000*(aligned[index][0]-aligned[index-1][1]))))
+        result.append((clip["id"], text, gaps))
+    return result
+
+
 def collect():
     rows = []
     for name, group, text, _ in panel(True):
