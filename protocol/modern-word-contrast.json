@@ -1,0 +1,17 @@
+{
+  "purpose": "New readings with explicit and implicit contrasts, plus plain narration.",
+  "cases": [
+    ["keys", "I found the keys, but I still can't find the car."],
+    ["tuesday", "“Tuesday?” she said. “I thought you meant today.”"],
+    ["bike", "I asked for a bike, not a bus ticket."],
+    ["work", "He works from home now, and she works just down the road."],
+    ["slow", "At first the message spread slowly, then all at once."],
+    ["quiet", "Only the kitchen light was on when I got home."],
+    ["wrong", "She had opened the right file on the wrong computer."],
+    ["window", "A pair of sparrows had made a nest just above the window."],
+    ["wait", "“Wait for me!” he shouted from the far end of the platform."],
+    ["water", "The water was cold, the sand was hot, and the beach was almost empty."],
+    ["charge", "The battery was fully charged when I left the house."],
+    ["promise", "I didn't say it would be easy. I said it would be worth it."]
+  ]
+}

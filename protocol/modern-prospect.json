@@ -1,0 +1,9 @@
+{
+  "purpose": "Check the first vowel of the noun prospect in contemporary sentences.",
+  "cases": [
+    ["work", "The prospect of working from home appealed to her."],
+    ["power", "Is there any prospect of getting the power back tonight?"],
+    ["jobs", "A shorter commute was an exciting prospect."],
+    ["story", "He smiled at the prospect of another video call."]
+  ]
+}

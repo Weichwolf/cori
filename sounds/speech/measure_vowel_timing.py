@@ -23,12 +23,13 @@ def aligned(path):
 
 
 def measure(folder,variant):
+    grids = folder/"audit/grids" if (folder/"audit/grids").is_dir() else folder/"grids"
     groups = defaultdict(list)
     total = 0
     for lab in sorted((folder/"synth/cori").glob(f"*--{variant}.lab")):
         case = lab.stem.split("--")[0]
-        actual = aligned(folder/"grids"/f"{lab.stem}.TextGrid")
-        original = aligned(folder/"grids"/f"{case}--original.TextGrid")
+        actual = aligned(grids/f"{lab.stem}.TextGrid")
+        original = aligned(grids/f"{case}--original.TextGrid")
         words = [(word,i==len(tokens)-1) for part in phrase_parts(lab.read_text())
                  if (tokens:=WORD.findall(part)) for i,word in enumerate(tokens)]
         for (word,end),(source,left),(spoken,right) in zip(words,original,actual,strict=True):

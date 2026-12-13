@@ -45,7 +45,8 @@ INTERNAL_TIMING_TOLERANCE = .095
 
 
 def read_lexicon(path, *, aspirated=None):
-    lexicon = {}
+    from labial import Pronunciations
+    lexicon = Pronunciations()
     weights = {}
     for line in path.read_text(encoding="utf-8-sig").splitlines():
         fields = line.strip().split()
@@ -61,6 +62,11 @@ def read_lexicon(path, *, aspirated=None):
         if labels and weight > weights.get(word, -1):
             lexicon[word] = labels
             weights[word] = weight
+            if "ʷ" in line:
+                source = [p for p in fields[first_phone:] if phone(p) not in (None,SILENCE)]
+                lexicon.rounded[word] = tuple(i for i,p in enumerate(source) if "ʷ" in p)
+            elif word in lexicon.rounded:
+                del lexicon.rounded[word]
             if aspirated is not None:
                 if "ʰ" in fields[first_phone]:
                     aspirated.add(word)
@@ -117,8 +123,19 @@ def prepare_lexicon(text, dictionary, g2p):
             new = folder / "new.dict"
             call = ["mfa", "g2p", str(words), g2p, str(new), "--num_jobs", "1", "--quiet"]
             environment = {key:value for key,value in os.environ.items() if key != "PYTHONPATH"}
+            # MFA extracts and removes its G2P symbol table during a run.
+            # Share downloaded archives but isolate each compiler's workspace.
+            if root := environment.get("MFA_ROOT_DIR"):
+                archives = Path(root)/"pretrained_models"
+                if archives.is_dir():
+                    scratch = folder/"mfa"
+                    scratch.mkdir()
+                    (scratch/"pretrained_models").symlink_to(archives.resolve(),target_is_directory=True)
+                    environment["MFA_ROOT_DIR"] = str(scratch)
             subprocess.run(call, check=True, timeout=120, env=environment)
-            lexicon.update(read_lexicon(new))
+            additions = read_lexicon(new)
+        lexicon.update(additions)
+        lexicon.rounded.update(additions.rounded)
         missing = sorted(set(missing) - set(lexicon))
     if missing:
         raise ValueError(f"No pronunciation for {', '.join(missing)}. Enable the UK MFA G2P model.")
@@ -170,7 +187,7 @@ def pitch_distance(a, b):
 def cost(unit, previous, start_pitch, end_pitch, duration):
     fit = TARGET_PITCH_WEIGHT*(pitch_distance(unit["pitch_start"],start_pitch)
                               + pitch_distance(unit["pitch_end"],end_pitch))
-    fit += unit.get("closure_cost",0.)
+    fit += unit.get("closure_cost",0.) + unit.get("instability_cost",0.)
     elapsed = unit["stop"]-unit["start"]
     fit += TARGET_DURATION_WEIGHT*abs(math.log(elapsed/max(1,duration)))
     # Prefer quiet boundaries over a truncated syllable at a phrase edge.
@@ -255,11 +272,36 @@ def span_cost(parts,elapsed,goals,word):
     return penalty,elapsed
 
 
+def unreachable(unit,goals,start,end):
+    """Charge one point per 100 cents of residual error over 100 ms."""
+    loss = 0.
+    for offset,low,high in unit.get("pitch_limits",()):
+        goal = goals[min(start+offset,end)]
+        if goal is not None:
+            loss += max(0.,goal-high) if unit.get("reach_up") else max(0.,low-goal,goal-high)
+    return loss*.0008
+
+
 def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, link_weight=0.,
-                  span_weight=0.,targets=None,join_cost=None):
+                  span_weight=0.,targets=None,join_cost=None,repeat_cost=0.,lateral_cost=0.,
+                  dental_cost=0.,dental_release=0.,register=None,extra_join_cost=0.):
     # The path keeps its last sample, since join cost depends on both sides.
     choices = [dict() for _ in phones]
     choices[0][None] = (0.0, [], 0.)
+    if not math.isfinite(extra_join_cost) or extra_join_cost<0:
+        raise ValueError("Expected nonnegative extra join cost")
+    if not math.isfinite(dental_cost) or dental_cost<0:
+        raise ValueError("Expected a nonnegative dental cost")
+    if not math.isfinite(dental_release) or dental_release<0:
+        raise ValueError("Expected a nonnegative dental release weight")
+    if dental_cost:
+        from dental import penalty as dental_penalty,targets_for,release_positions
+        releases = release_positions(phones,words) if dental_release else ()
+        dental = targets_for(phones,words)
+    if not math.isfinite(lateral_cost) or lateral_cost<0:
+        raise ValueError("Expected a nonnegative lateral cost")
+    if not math.isfinite(repeat_cost) or repeat_cost < 0:
+        raise ValueError("Expected nonnegative repetition cost")
     if not math.isfinite(span_weight) or span_weight<0:
         raise ValueError("Expected nonnegative word duration weight")
     if span_weight:
@@ -303,11 +345,43 @@ def choose_phrase(phones, inventory, pitch, durations, words=(), lexical=None, l
             options.extend((index+1,(left,right),True) for left in halves[0] for right in halves[1])
         if span_weight:
             fragments = [word_spans(units,index,end,targets,edges) for end,units,_ in options]
+        if lateral_cost and "l" in phones[index:index+18]:
+            from lateral import mismatch
+            penalties = [lateral_cost*mismatch(units[0],phones,index,boundaries)
+                         if not fallback and units[0].get("laterals") else 0.
+                         for end,units,fallback in options]
+        else:
+            penalties = None
+        if dental_cost and "d" in phones[index:index+18]:
+            if penalties is None:
+                penalties = [0.]*len(options)
+            for option,(_,units,fallback) in enumerate(options):
+                if not fallback and units[0].get("dentals"):
+                    penalties[option] += dental_cost*dental_penalty(units[0],dental,index,releases,dental_release)
+        if register is not None:
+            pitch_goals,weight = register
+            if penalties is None:
+                penalties = [0.]*len(options)
+            for option,(end,units,_) in enumerate(options):
+                penalties[option] += weight*sum(unreachable(u,pitch_goals,index,end) for u in units)
         for rank,path,elapsed in choices[index].values():
             previous = path[-1][0] if path else None
+            if repeat_cost:
+                recent = set()
+                age = 0
+                for past, _ in reversed(path):
+                    age += past["stop"]-past["start"]
+                    if age > .6*RATE:
+                        break
+                    recent.add(past["file"])
             for option,(end,units,fallback) in enumerate(options):
                 suggested = accumulated[end]-accumulated[index]
                 next_rank = rank + JOIN_COST + (1.7 if fallback else 0)
+                next_rank += extra_join_cost*len(units)
+                if penalties is not None:
+                    next_rank += penalties[option]
+                if repeat_cost and any(u["file"] in recent for u in units):
+                    next_rank += repeat_cost
                 if boundaries and not fallback and end-index>=3:
                     # Both adjacent phones must lie strictly inside this take.
                     links = sum(j in boundaries for j in range(index+1,end-1))
@@ -421,7 +495,7 @@ class Voice:
                 raise ValueError("Phrase pitch requires a dedicated bank with a supported bend range")
             self.expression = Expression(bank,bank["directory"])
         self.parse_clause = None
-        if any(bank.get("phrase_model",{}).get(k) for k in ("breath_group","breath_choice")):
+        if any(bank.get("phrase_model",{}).get(k) for k in ("breath_group","breath_choice","comma_context")):
             from clause_syntax import parser
             self.parse_clause = parser(bank["directory"]/"english.udpipe")
         self.clause_net = None
@@ -432,16 +506,54 @@ class Voice:
         if network := bank.get("phrase_model",{}).get("phrase_net"):
             from phrase_net import unpack
             from lexical_stress import load
-            self.phrase_net = network,unpack(network["layers"]),load(bank["directory"]/"stress.dict")
+            stress = self.expression.stress
+            if stress is None:
+                stress = load(bank["directory"]/"stress.dict")
+            self.phrase_net = network,unpack(network["layers"]),stress
         self.inventory = defaultdict(list)
         self.lexical = defaultdict(list)
         self.inhalations = []
-        for unit in playback_zones(bank):
+        dark = bank.get("phrase_model",{}).get("dark_l")
+        if dark is None and bank.get("phrase_model",{}).get("lateral_cost"):
+            raise ValueError("Lateral selection requires source labels")
+        dental = bank.get("phrase_model",{}).get("dental_d")
+        if dental is None and bank.get("phrase_model",{}).get("dental_cost"):
+            raise ValueError("Dental selection requires source labels")
+        self.bend_variants = None
+        if bank.get("phrase_model",{}).get("bend_variants",{}).get("enabled"):
+            from bend_variants import index
+            self.bend_variants = index(bank["units"])
+        instability = bank.get("phrase_model",{}).get("instability_weight",0.)
+        self.reach = bank.get("phrase_model",{}).get("reach_weight",0.)
+        if not math.isfinite(self.reach) or self.reach<0:
+            raise ValueError("Invalid pitch reach weight")
+        if not math.isfinite(instability) or instability<0:
+            raise ValueError("Invalid pitch instability weight")
+        for position,unit in enumerate(playback_zones(bank)):
+            if "variant" in unit:
+                continue
+            if dental is not None and "d" in unit["phones"]:
+                mask = dental.get(str(position),0)
+                unit = dict(unit,dentals=[(j,bool(mask & (1<<j)))
+                            for j,p in enumerate(unit["phones"]) if p=="d"])
+            if dark is not None and "l" in unit["phones"]:
+                mask = dark.get(str(position),0)
+                unit = dict(unit,laterals=[(j,bool(mask & (1<<j)))
+                            for j,p in enumerate(unit["phones"]) if p=="l"])
             if unit.get("inhale"):
                 self.inhalations.append(unit)
                 continue
             if unit.get("nucleus") or unit.get("aspirated") or unit.get("held_take"):
                 continue
+            if self.reach:
+                from expressive_midi import pitch_limits
+                limits = pitch_limits(unit,*self.expression.contour(unit["file"]),self.expression.bend_range)
+                unit = dict(unit,pitch_limits=limits,reach_up=self.expression.model.get("reach_up",False))
+            if instability:
+                from expressive_midi import pitch_instability
+                risk = pitch_instability(*self.expression.contour(unit["file"]))
+                if risk:
+                    unit = dict(unit,instability_cost=instability*risk)
             if lexemes := unit.get("lexemes"):
                 self.lexical[tuple(lexemes)].append(unit)
             elif not unit.get("word"):
@@ -497,10 +609,17 @@ class Voice:
 
     def plan(self, text, *, observe_word=None, observe_pace=None, observe_target=None,
              continuing=False, next_word=None, observe_clause=None, previous_mark="."):
-        inferred = set()
+        inferred = {}
+        comma_model = self.bank.get("phrase_model",{}).get("comma_context")
+        right_context = {}
+        if comma_model:
+            from comma_context import contexts
+            preview = next_word if isinstance(next_word,tuple) else ((next_word,) if next_word else ())
+            next_word = preview[0] if preview else None
+            right_context = contexts(text,self.bank["phrase_model"],preview)
         if self.parse_clause and self.bank["phrase_model"].get("breath_group"):
-            from breath_group import locate,PAUSE_MS
-            text,inferred = locate(text,self.parse_clause,self.bank["phrase_model"]["breath_group"])
+            from breath_group import plan_breaks
+            text,inferred = plan_breaks(text,self.parse_clause,self.bank["phrase_model"]["breath_group"])
         word_count = 0
         links = self.bank.get("phrase_model",{}).get("linked_commas",())
         trailing = self.bank.get("phrase_model",{}).get("trailing_commas",())
@@ -540,7 +659,10 @@ class Voice:
                         if part[-1]=="." and pause is not None and PARAGRAPH.match(tail):
                             pause += reading.get("paragraph",0)
                 if part=="," and word_count in inferred:
-                    pause = PAUSE_MS
+                    pause = inferred[word_count]
+                elif part=="," and clause_words and word_count in right_context:
+                    from comma_context import predict as comma_gap
+                    pause = comma_gap(comma_model,*right_context[word_count],self.parse_clause,pause)
                 if pause is not None:
                     extra = max(0,pause/1000-2*CLAUSE_EDGE_SECONDS)
                 else:
@@ -596,6 +718,9 @@ class Voice:
                 pronunciation = contextual or preferred[position] or self.choose_pronunciation(
                     word,pronunciation,prior,following or ())
                 pronunciation = self.link_vowels(word, pronunciation, following)
+                if self.bank.get("phrase_model",{}).get("labial_glides") and "w" in self.available:
+                    from labial import expand
+                    pronunciation = expand(word,pronunciation,self.lexicon,self.inventory)
                 pronounced = []
                 for label in pronunciation:
                     actual = label if label in self.available else PHONE_EQUIVALENTS.get(label,"ə")
@@ -660,6 +785,12 @@ class Voice:
                 if reading := self.bank["phrase_model"].get("reading_register"):
                     from reading_register import adjust as adjust_reading
                     word_targets = adjust_reading(reading,words,mark,word_targets)
+                if weights := self.bank["phrase_model"].get("stress_clock"):
+                    from stress_clock import adjust as adjust_stress
+                    if not self.phrase_net:
+                        raise ValueError("Stress timing requires the stress-aware phrase network")
+                    lengths = adjust_stress(words, desired, word_ranges, lengths,
+                                            self.phrase_net[2], weights)
                 if observe_clause is not None:
                     observe_clause(words, mark, desired, word_ranges, lengths, word_targets)
                 if weight := self.bank["phrase_model"].get("selection_pitch"):
@@ -670,19 +801,55 @@ class Voice:
             if budget := self.bank.get("phrase_model",{}).get("breath_choice"):
                 from breath_choice import pace
                 lengths = pace(words,word_ranges,lengths,self.parse_clause,budget)
+            opening = repeat_ms = None
+            if (mark=="," and word_count not in inferred
+                    and (boundary := self.bank.get("phrase_model",{}).get("boundary_time"))):
+                from boundary_time import adjust
+                from reading_pause import predict as reading_gap
+                token = WORD.search(parts[index+2]) if index+2<len(parts) else None
+                after = token.group() if token else next_word
+                reading = self.bank["phrase_model"]["reading_pause"]
+                gap = reading_gap(reading,mark,words,after,None)
+                if gap is not None:
+                    a,b,_ = word_ranges[-1]
+                    opening = boundary.get("open_ms")
+                    repeat_ms = boundary.get("repeat_ms")
+                    lengths[a:b+1] = adjust(
+                        boundary,words,after,desired[a:b+1],lengths[a:b+1],gap)
             if observe_target is not None:
                 for position,(start,last,_) in enumerate(word_ranges):
                     observe_target(words,position,desired[start:last+1],mark,lengths[start:last+1])
+            if self.expression and "reading_rate" in self.bank["phrase_model"]:
+                from reading_rate import scale
+                lengths = scale(self.bank["phrase_model"]["reading_rate"],lengths)
             targets = lengths
             if self.expression:
                 lengths = self.expression.source_lengths(lengths,word_ranges,word_targets,desired)
             flank_cost = None
             if self.expression and self.bank["phrase_model"].get("flank_weight"):
                 flank_cost = self.expression.flank_cost
+            register = None
+            if self.reach:
+                goals = [None]*len(desired)
+                for (lo,hi,_),(_,hz) in zip(word_ranges,word_targets,strict=True):
+                    goals[lo:hi+1] = [1200*math.log2(hz/214)]*(hi-lo+1)
+                register = goals,self.reach
             selected = choose_phrase(desired,self.selection,pitches,lengths,word_ranges,self.lexical,
-                                     link_weight,self.bank.get("phrase_model",{}).get("span_weight",0.),targets,flank_cost)
+                                     link_weight,self.bank.get("phrase_model",{}).get("span_weight",0.),targets,flank_cost,
+                                     self.bank.get("phrase_model",{}).get("repeat_cost",0.),
+                                     self.bank.get("phrase_model",{}).get("lateral_cost",0.),
+                                     self.bank.get("phrase_model",{}).get("dental_cost",0.),
+                                     self.bank.get("phrase_model",{}).get("dental_release",0.),register,
+                                     self.bank.get("phrase_model",{}).get("extra_join_cost",0.))
             if self.expression:
-                annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),targets)
+                if opening is not None:
+                    if not 0<opening<=250:
+                        raise ValueError("Invalid final vowel opening threshold")
+                    selected = self.expression.open_vowels(
+                        selected,lengths,opening,{end for _,end,_ in word_ranges[:-1]},
+                        first=word_ranges[-1][0])
+                annotated = self.expression.annotate(selected,desired,lengths,word_ranges,iter(word_targets),
+                                                     targets,repeat_ms=repeat_ms)
             else:
                 annotated = ((unit,fallback,None) for unit,fallback in selected)
             if self.bank.get("phrase_model",{}).get("word_clock"):
@@ -699,7 +866,7 @@ class Voice:
                 if "loop" in unit:
                     from vowel_loop import LEAD
                     articulation[-1].update(loop=unit["loop"],gate=unit["stop"]-LEAD)
-                for field in ("energy_targets","pitch_shape","accent_targets","direction_targets","word_cuts","recorded_stop"):
+                for field in ("max_gate","energy_targets","pitch_shape","accent_targets","direction_targets","word_cuts","recorded_stop"):
                     if field in unit:
                         articulation[-1][field] = unit[field]
                 if targets is not None:
@@ -917,6 +1084,15 @@ def compile_voice(text, voice, bank_directory, *, continuing=False, next_word=No
         if radius := voice.bank["phrase_model"].get("phase_chain_frames"):
             from phase_chain import refine
             refine(score["messages"],voice.bank,voice.expression.load,radius)
+    if scale := voice.bank.get("phrase_model",{}).get("cc_scale"):
+        from breath import scale_controllers
+        scale_controllers(score["messages"],scale)
+    if model := voice.bank.get("phrase_model",{}).get("bend_filter"):
+        from bend_filter import correct
+        correct(score,voice.expression,model)
+    if voice.expression and voice.bend_variants:
+        from bend_variants import route
+        route(score,voice.bend_variants,voice.expression.bend_range)
     return score
 
 
@@ -953,11 +1129,17 @@ def read_blocks(stream,links=(),trailing=(), *, lookahead=False,paragraphs=False
                         break
                 if lookahead and mark.strip()=="," and "\n" not in mark:
                     tail = chunks(pending[candidate.end():].split("\n",1)[0])
-                    token = WORD.search(tail)
-                    if "\n" not in pending[candidate.end():] and (
-                            not token or tail[token.end():] in ("","'")):
-                        break
-                    next_word = token.group() if token else None
+                    if lookahead>1:
+                        from comma_context import preview_words
+                        next_word = preview_words(tail,lookahead,"\n" in pending[candidate.end():])
+                        if next_word is None:
+                            break
+                    else:
+                        token = WORD.search(tail)
+                        if "\n" not in pending[candidate.end():] and (
+                                not token or tail[token.end():] in ("","'")):
+                            break
+                        next_word = token.group() if token else None
                 match = candidate
                 break
             words = list(WORD.finditer(pending))
@@ -984,6 +1166,23 @@ def read_blocks(stream,links=(),trailing=(), *, lookahead=False,paragraphs=False
 
 
 def stream_midi(voice, directory):
+    if voice.expression:
+        # Cache the shared sustain spectra before accepting the first text block.
+        for choices in voice.expression.nuclei.values():
+            for unit in choices:
+                voice.expression.flank(unit,True)
+                voice.expression.flank(unit,False)
+        # Cache per-unit pitch estimates before accepting the first block
+        # for configurations with little remaining delivery headroom.
+        if (voice.expression.model.get("wheel_residual",{}).get("steady")
+                or voice.expression.model.get("final_hold")
+                or voice.expression.model.get("bend_variants")):
+            for file in voice.expression.units:
+                voice.expression.contour(file)
+        if filter_model := voice.expression.model.get("bend_filter"):
+            from bend_filter import options
+            options(tuple(voice.expression.parallel_bp12),voice.expression.model["balance_depth"],
+                    filter_model["limit"])
     print(json.dumps({"sample_rate":RATE,"format":"timed MIDI channel messages"}),flush=True)
     cursor = round(PRELUDE*RATE)
     links = voice.bank.get("phrase_model",{}).get("linked_commas",())
@@ -991,7 +1190,8 @@ def stream_midi(voice, directory):
     model = voice.bank.get("phrase_model",{})
     reading = model.get("reading_pause",{})
     paragraph = reading.get("paragraph",0)
-    lookahead = bool(model.get("comma_duration") or "," in reading.get("weights",{}))
+    lookahead = model.get("comma_context",{}).get("width") or bool(
+        model.get("comma_duration") or "," in reading.get("weights",{}))
     previous_mark = "."
     for block in read_blocks(sys.stdin.buffer,links,trailing,lookahead=lookahead,paragraphs=bool(paragraph)):
         if block is None:

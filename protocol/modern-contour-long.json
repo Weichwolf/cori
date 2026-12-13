@@ -1,0 +1,13 @@
+{
+  "purpose": "Additional multi-sentence narrative to check pitch changes across clause and sentence boundaries.",
+  "cases": [
+    ["rain", "It had been raining since breakfast. By noon, the water was halfway up the garden wall."],
+    ["book", "I recognised the cover at once. Inside, in my father's handwriting, was the date of my birth."],
+    ["late", "There was no reply. She tried the number again, but this time the line was busy."],
+    ["train", "The last train left at midnight. If we missed it, we would have to walk all the way home."],
+    ["light", "When the lights came on, the room was empty. Even the chairs had gone."],
+    ["tea", "He set the kettle on the stove. Tea, he said, was the only sensible answer."],
+    ["car", "The car stopped outside our house. I heard a door slam, and then a knock."],
+    ["mouse", "Something moved behind the curtain. It was only a mouse, but I jumped all the same."]
+  ]
+}

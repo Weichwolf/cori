@@ -1,0 +1,17 @@
+{
+  "purpose": "Independent whispered passages for lower-strength playback tests.",
+  "cases": [
+    ["baby", "“Don't wake the baby,” she whispered."],
+    ["phone", "“Turn off your phone,” he whispered."],
+    ["away", "“I think he's gone,” I whispered."],
+    ["wait", "“Wait for me,” she whispered."],
+    ["breath", "“Take a deep breath,” he whispered."],
+    ["down", "“Keep your head down,” I whispered."],
+    ["home", "“Let's go home,” she whispered."],
+    ["bag", "“It's in the bag,” he whispered."],
+    ["answer", "“What did they say?” I whispered."],
+    ["alone", "“Are we alone?” she whispered."],
+    ["sound", "“I heard something,” he whispered."],
+    ["cold", "“Your hands are cold,” I whispered."]
+  ]
+}

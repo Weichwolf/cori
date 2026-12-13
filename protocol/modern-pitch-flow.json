@@ -1,0 +1,15 @@
+{
+  "purpose": "Independent contemporary prompts for pitch tracking and expressive transitions.",
+  "cases": [
+    ["photo", "Is that really your first photo of the moon?"],
+    ["bus", "I watched the last electric bus disappear round the corner."],
+    ["noise", "When the music stopped, I could hear the fan in my laptop."],
+    ["window", "You left the kitchen window open all night!"],
+    ["mail", "The email said Friday, but the booking was for Thursday."],
+    ["wrong", "Oh dear, I've sent the invitation to the wrong person."],
+    ["bag", "Where did you put the bag with the spare batteries?"],
+    ["screen", "A little yellow circle appeared in the middle of the screen."],
+    ["train", "The train was already moving when my ticket finally loaded."],
+    ["water", "For a moment, all we could see on the live stream was water."]
+  ]
+}

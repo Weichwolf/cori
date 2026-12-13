@@ -1,0 +1,17 @@
+{
+  "purpose": "Fresh English sentences for vowel duration, stress placement and changes of focus.",
+  "cases": [
+    ["delay", "The delay was annoying, but the silence was worse."],
+    ["refund", "They promised a refund before the end of the week."],
+    ["meeting", "Did you really cancel the meeting at the last minute?"],
+    ["card", "I left my bank card in the machine again!"],
+    ["coffee", "I'd ordered a coffee for myself and a tea for my sister."],
+    ["noise", "Somewhere above the station, a helicopter was circling."],
+    ["quiet", "Once the dishwasher stopped, the flat was wonderfully quiet."],
+    ["driver", "The driver apologised, turned round and took the next exit."],
+    ["bike", "She bought a second hand bicycle with a bright yellow basket."],
+    ["station", "At the new charging station, every single socket was broken."],
+    ["school", "Why is the school sending us another reminder?" ],
+    ["travel", "We could travel on Saturday, or wait until Monday morning."]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "purpose": "Dialogue tags, consecutive sentences, paragraph breaks and returns to narration.",
+  "cases": [
+    ["a", "“Are we too late?” The station clock had stopped."],
+    ["b", "“You paid how much?” she asked."],
+    ["c", "The lights went out. Nobody said a word."],
+    ["d", "“Look out!” A bicycle shot across the pavement."],
+    ["e", "I could hear a faint click. Then the screen went black."],
+    ["f", "“Did you lock the door?” “I thought you had.”"],
+    ["g", "“Absolutely not!” said the woman at the desk."],
+    ["h", "Could the train really have gone? There was no sign of it."],
+    ["i", "The parcel arrived on Friday.\n\nBy Monday the shop had closed."],
+    ["j", "“Wait!” he cried. The lift was already moving."],
+    ["k", "“We can walk. It only takes a minute.”"],
+    ["l", "What a relief! At last I could put the phone down."]
+  ]
+}

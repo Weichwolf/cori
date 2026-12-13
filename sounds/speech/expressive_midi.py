@@ -23,6 +23,27 @@ HOP = round(.004*RATE)
 MARGIN = .017*RATE
 
 
+def pitch_instability(times,hz):
+    """Score large register jumps within a contiguous voiced region."""
+    if len(hz)<2:
+        return 0.
+    jumps = abs(1200*np.diff(np.log2(hz)))
+    adjacent = np.diff(times)<=.017*RATE
+    return float(np.clip((np.max(jumps[adjacent],initial=0.)-280)/500,0,1))
+
+
+def pitch_limits(unit,times,hz,bend_range):
+    """Estimate the reachable log pitch interval on each voiced source frame."""
+    from phone_envelope import anchors_for
+
+    marks = np.array(anchors_for(unit))
+    nearest = abs(times[:,None]-marks).argmin(1)
+    distance = np.minimum(times,unit["stop"]-times)*1000/RATE
+    margin = np.clip(45+10*(distance-5),45,bend_range*75)
+    cents = 1200*np.log2(hz/214)
+    return list(zip(nearest.tolist(),(cents-margin).tolist(),(cents+margin).tolist()))
+
+
 def sampled_pitch(signal,times):
     """Batch the 30 ms autocorrelations used by build_bank.level_and_pitch."""
     if not len(times):
@@ -75,6 +96,8 @@ class Expression:
         self.transitions = defaultdict(list)
         self.releases = {}
         for unit in self.units.values():
+            if "variant" in unit:
+                continue
             if unit.get("held_take"):
                 self.held_takes[tuple(unit["phones"])].append(unit)
             elif unit.get("nucleus"):
@@ -99,6 +122,7 @@ class Expression:
                 raise ValueError("Word clock requires pitch feedback and depth in (0,1]")
         self.stress = None
         if (self.model.get("accent") or self.model.get("context_pitch") or self.model.get("focus_ms")
+                or self.model.get("stress_clock")
                 or self.model.get("breath",{}).get("context_levels")):
             from lexical_stress import load
             self.stress = load(directory/"stress.dict")
@@ -152,6 +176,8 @@ class Expression:
         length = self.nucleus_length(unit,deficit)
         field = "local_gate_weight" if multisyllabic else "single_gate_weight"
         weight = self.model.get(field,0.)
+        if final and multisyllabic:
+            weight = self.model.get("final_gate_weight", weight)
         if final and not multisyllabic and self.model.get("keep_final_gate"):
             return length
         if not weight or "loop" not in unit:
@@ -216,7 +242,7 @@ class Expression:
                 best, winner = rank, parts
         return winner
 
-    def open_vowels(self, sequence, durations, threshold, boundaries=()):
+    def open_vowels(self, sequence, durations, threshold, boundaries=(), *, first=0):
         """Expose a short internal vowel only when both replacement halves exist."""
         result = []
         offset = 0
@@ -226,7 +252,7 @@ class Expression:
             goal = sum(durations[offset:end+1])-.5*(durations[offset]+durations[end])
             actual = unit["stop"]-unit["start"]
             winner = None
-            if len(labels)>2 and goal-actual > threshold*RATE/1000:
+            if offset>=first and len(labels)>2 and goal-actual > threshold*RATE/1000:
                 best = 9.
                 for k,label in enumerate(labels[1:-1],1):
                     if any(offset<j and j+1<end and offset+k in (j,j+1) for j in boundaries):
@@ -349,6 +375,10 @@ class Expression:
             # At a phrase ending, favor a locally short vowel over a cheaper
             # insertion into a vowel that already meets its duration target.
             weight = self.model.get("final_vowel_weight",0.) if last==len(phones)-2 else 0.
+            tail = self.model.get("final_hold") if multisyllabic and last==len(phones)-2 else None
+            if tail:
+                from final_hold import bonus
+                last_vowel = max(i for i in range(start,last+1) if phones[i][0] in VOWELS)
             best = 6
             winner = None
             for i in range(start,last+1):
@@ -381,6 +411,9 @@ class Expression:
                     # threshold independent of the requested vocal register.
                     if goals is not None:
                         cost += self.sustain_penalty(unit,goals[i])
+                    if tail and i==last_vowel:
+                        added = self.local_gate(unit,deficit,missing,True,final=True)
+                        cost -= bonus(tail,phones[i],measured[i],self.residual_gate(unit,added,deficit))
                     if winner is None or cost < best:
                         best, winner = cost, (j,unit,missing)
             if winner:
@@ -463,7 +496,7 @@ class Expression:
                 result[i] += bonus
         return result
 
-    def annotate(self, sequence, phones, durations, words, predictions, planned=None):
+    def annotate(self, sequence, phones, durations, words, predictions, planned=None, *, repeat_ms=None):
         goal = [0.]
         for start,last,word in words:
             label,value = next(predictions)
@@ -476,10 +509,17 @@ class Expression:
             from focus_duration import focus_lengths
             durations = focus_lengths(phones, durations, words, self.stress, allowance)
         sequence = self.lengthen(sequence,phones,durations,words,goal)
+        if weight := self.model.get("syllable_recovery"):
+            from syllable_time import recover
+            sequence = recover(self,sequence,phones,words,
+                               planned if planned is not None else durations,goal,weight)
         if "gate_margin_ms" in self.model:
             from word_clock import trim_gates
             sequence = trim_gates(sequence,words,planned if planned is not None else durations,
                                   self.model["gate_margin_ms"])
+        if repeat_ms is not None:
+            from boundary_time import limit_repeats
+            sequence = limit_repeats(sequence,words[-1][0],repeat_ms)
         if limit := self.model.get("held_take_ms"):
             from held_takes import collapse
             sequence = collapse(sequence,words,self.held_takes,limit)
@@ -498,6 +538,10 @@ class Expression:
                                     self.model.get("context_pitch"),self.model.get("long_slope",0.),
                                     self.model.get("slope_onset_ms",85),direction,
                                     self.model.get("direction_blend",1.))
+        if register := self.model.get("vowel_register"):
+            from vowel_register import adjust
+            goal = adjust(register,words,phones,planned if planned is not None else durations,
+                          goal,self.stress)
         for unit,fallback in sequence:
             if fallback:
                 if unit["phones"][0] == SILENCE:
@@ -635,6 +679,11 @@ class Expression:
                     else:
                         fitted = smooth_voice(*args)
                     bends = np.rint(fitted/scale).astype(int)
+                residual = self.model.get("wheel_residual")
+                capture = getattr(self,"observe_wheel",None)
+                if residual or capture:
+                    from wheel_residual import correct
+                    correct(self,score,times,initial,bends,pitch,residual,capture)
                 if depth := self.model.get("word_clock"):
                     from word_clock import correct
                     correct(bends,pitch,score["events"],HOP,self.detune,self.bend_range,depth,

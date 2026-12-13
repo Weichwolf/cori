@@ -1,0 +1,29 @@
+{
+  "purpose": "Additional development listening only. No reference recordings.",
+  "cases": [
+    [
+      "count",
+      "Between twelve and twenty people were waiting outside."
+    ],
+    [
+      "time",
+      "Twice a week the twins walk home together."
+    ],
+    [
+      "quiet",
+      "The square was quiet. A single squirrel crossed the road."
+    ],
+    [
+      "twist",
+      "The path twisted and turned between the trees."
+    ],
+    [
+      "water",
+      "The reservoir was almost empty."
+    ],
+    [
+      "new",
+      "At a quarter past twelve, we crossed the square and queued outside the theatre."
+    ]
+  ]
+}

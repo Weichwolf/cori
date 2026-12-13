@@ -1,0 +1,21 @@
+{
+  "purpose": "Longer unseen passages for blinded replication of the predicted duration experiment.",
+  "cases": [
+    ["a", "The car park was almost empty when we got there. Only a small yellow van stood beside the ticket machine, its windows white with frost."],
+    ["b", "“You're not going to believe this,” said Alice. She laid the phone on the kitchen table and turned the screen towards me."],
+    ["c", "I could hear a train in the distance, but there was no sign of it yet. The rails curved away behind a row of tall trees."],
+    ["d", "The moment I touched the handle, the light went out. I stood quite still, listening for the sound of footsteps on the stairs."],
+    ["e", "We used to go swimming here after school. In those days there was a little wooden bridge across the stream, just below the mill."],
+    ["f", "“What do you mean, it's gone?” I asked. He pointed to the empty space where the blue bicycle had been only a minute before."],
+    ["g", "There was no need to hurry. She finished her tea, put the cup back on its saucer and picked up the morning paper."],
+    ["h", "The first message was short and rather formal. The second, which arrived less than a minute later, consisted of a single word."],
+    ["i", "By the time the rain stopped, our shoes were soaked through. We took them off and walked the last few yards in our socks."],
+    ["j", "“Keep your voice down,” she whispered. “If the dog hears us, he'll wake the whole street.” It was already too late."],
+    ["k", "The bread was still warm. As I pulled the first slice away, a thin curl of steam rose in the cold air."],
+    ["l", "He'd been waiting at the wrong gate for nearly an hour. When the announcement finally came, he was too tired to be angry."],
+    ["m", "Out on the river, the last of the little boats had turned for home. We watched until its white sail disappeared from view."],
+    ["n", "I left the letter on the desk beside his glasses. It seemed a better place for it than the pocket of my coat."],
+    ["o", "“That's odd,” said my sister, turning the key a second time. “I'm quite sure I locked this door before we went out.”"],
+    ["p", "At the end of the path we found a small stone bench. Someone had left a bunch of fresh flowers on the seat."]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "purpose": "New direct speech passages for the corrected inventory.",
+  "cases": [
+    ["bag", "“It's not mine,” he said, setting the bag down."],
+    ["map", "“Are you quite sure?” I asked, turning the map round."],
+    ["silence", "“Listen!” she whispered. The room fell silent."],
+    ["lift", "The lift stopped. “This is our floor,” said my father."],
+    ["house", "As we passed the last house, she said, “I used to live there.”"],
+    ["queue", "“You were here first,” he said, stepping out of the queue."],
+    ["lost", "“Lost?” she repeated. “I thought you had it!”"],
+    ["laugh", "My sister laughed. “That's exactly what you said last time.”"],
+    ["market", "“Would you mind,” he began, “if we went back to the market?”"],
+    ["price", "“How much did you say?” she asked in disbelief."],
+    ["late", "I checked the time. “Oh no, we're late again!”"],
+    ["light", "“Leave the light on,” she said. “I'll be back in a moment.”"]
+  ]
+}

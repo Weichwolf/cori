@@ -1,0 +1,17 @@
+{
+  "purpose": "Fresh single and multi-sentence English for listening to contextual timing and stress.",
+  "cases": [
+    ["blue", "I wanted the blue folder. You sent me the red one."],
+    ["ticket", "If you booked your ticket online, you can go straight to the gate."],
+    ["clock", "At exactly six in the morning the alarm went off again."],
+    ["table", "She put her glasses on the table, right next to mine."],
+    ["listen", "Can you hear that? Listen carefully."],
+    ["letter", "He held the envelope up to the light, but there was nothing inside."],
+    ["only", "It was the only copy of the photograph we had left."],
+    ["miles", "We walked for miles and miles without seeing another soul."],
+    ["return", "Nobody expected her to come back. And yet, there she was."],
+    ["garden", "A single yellow flower had appeared in the middle of the garden."],
+    ["sorry", "I'm sorry, did you say Thursday or Friday?"],
+    ["charge", "I plugged the cable in and waited for the light to turn green."]
+  ]
+}

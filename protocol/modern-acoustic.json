@@ -1,0 +1,17 @@
+{
+  "purpose": "Novel speech with stop releases, fricatives, breathing and abrupt changes in register.",
+  "cases": [
+    ["a", "Please switch off the kitchen light."],
+    ["b", "The train slid past the last few houses."],
+    ["c", "“It's gone!” she cried. “It was here a moment ago.”"],
+    ["d", "The message arrived just after midnight."],
+    ["e", "For a second, she held her breath."],
+    ["f", "I could hear the soft buzz of his phone."],
+    ["g", "“Do you really mean it?” I asked."],
+    ["h", "She pushed the thick glass door shut."],
+    ["i", "Across the water, a single red light flashed."],
+    ["j", "We left the keys in the box downstairs."],
+    ["k", "At first I thought it was the wind, but then I heard footsteps."],
+    ["l", "“Hush,” he whispered. “She's asleep.”"]
+  ]
+}

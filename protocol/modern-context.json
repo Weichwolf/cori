@@ -1,0 +1,39 @@
+{
+  "purpose": "Pronunciation development pairs. Each label lists the intended reading of ambiguous tokens in order.",
+  "cases": [
+    ["book", "I read your email yesterday. I'll read it again tonight."],
+    ["feed", "I read the news every morning. Have you read today's headline?"],
+    ["past", "She read the instructions carefully before she switched it on."],
+    ["request", "Could you read the last line on the screen?"],
+    ["broadcast", "We live near the studio. The interview is live."],
+    ["music", "There will be live music in the garden where they live."],
+    ["family", "My brother lives in Bristol. Our lives are very different."],
+    ["safety", "The doctors saved three lives. One of them lives next door."],
+    ["phone", "The use of mobile phones is restricted. Please use the front desk."],
+    ["battery", "Can we use this battery? It's no use to me."],
+    ["window", "Please close the window. The station is close to the hotel."],
+    ["eyes", "If you stand too close, the doors won't close."],
+    ["clock", "The wind was getting stronger. I forgot to wind the clock."],
+    ["cable", "Wind the cable around the handle before the wind picks up."],
+    ["bandage", "She wound a clean bandage around the wound."],
+    ["test", "I object to the decision. A strange object appeared on the video."],
+    ["award", "They will present the award. It was a birthday present."],
+    ["rules", "We reviewed the code of conduct. They plan to conduct a survey."],
+    ["paths", "We need separate rooms. Can you separate the two orders?"],
+    ["bins", "They refuse to collect the refuse on Fridays."],
+    ["late", "Please excuse the delay. There was no excuse for it."],
+    ["audio", "Could you record the interview? She broke the club record."],
+    ["display", "The project is ready. We can project the map onto the wall."],
+    ["sand", "They crossed the desert. I would never desert my friends."],
+    ["size", "Wait a minute. I can see a minute crack in the glass."]
+  ],
+  "labels": {
+    "book": "past bare", "feed": "bare past", "past": "past", "request": "bare",
+    "broadcast": "verb other", "music": "other verb", "family": "verb other", "safety": "other verb",
+    "phone": "other verb", "battery": "verb other", "window": "verb other", "eyes": "other verb",
+    "clock": "other verb", "cable": "verb other", "bandage": "verb other", "test": "verb other",
+    "award": "verb other", "rules": "other verb", "paths": "other verb", "bins": "verb other",
+    "late": "verb other", "audio": "verb other", "display": "other verb", "sand": "other verb",
+    "size": "noun modifier"
+  }
+}

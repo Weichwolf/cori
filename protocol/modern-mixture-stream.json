@@ -1,0 +1,17 @@
+{
+  "purpose": "New multi-sentence prompts for incremental pitch trajectory playback.",
+  "cases": [
+    ["a", "“You sent it to the entire office?” He stared at the screen. “Oh, brilliant.”"],
+    ["b", "The bus was empty. Even the driver had disappeared."],
+    ["c", "“It's a picture of a cat.” “It's our cat!”"],
+    ["d", "She paused the recording. Somewhere behind the music, a child was counting."],
+    ["e", "Please keep the receipt. Without it, we can't give you a refund."],
+    ["f", "“Why today?” he asked. “Why, of all days, today?”"],
+    ["g", "The train was on time. We were at the wrong station."],
+    ["h", "“I haven't lost the keys.” She lowered her voice. “I've lost the car.”"],
+    ["i", "We could hear the sea. Was the microphone outside?"],
+    ["j", "“No signal,” she muttered. “Try the window.”"],
+    ["k", "The shop had closed early.\n\nAt half past six the first parcel arrived."],
+    ["l", "“You remembered!” For the first time that morning, he smiled."]
+  ]
+}

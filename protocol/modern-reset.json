@@ -1,0 +1,13 @@
+{
+  "purpose": "Unseen changes of register across punctuation, including short clauses.",
+  "cases": [
+    ["battery", "The battery was full when we left, but now the screen is black."],
+    ["call", "If the call drops again, stay where you are."],
+    ["keys", "There was only one problem: the keys were still inside."],
+    ["train", "By the time we reached the platform, the last train had gone."],
+    ["coat", "It was warm in the kitchen, so I left my coat by the door."],
+    ["cafe", "At the end of the street, just beyond the little cafe, a woman was waving."],
+    ["rain", "I thought it was raining, but it was only the sound of the shower."],
+    ["blue", "No, the blue one, please."]
+  ]
+}

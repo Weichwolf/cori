@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: GPL-3.0-only
+"""Check that acoustic supervision never crosses phones or padding."""
+
+from importlib.util import find_spec
+import unittest
+
+import numpy as np
+
+
+@unittest.skipUnless(find_spec("torch"), "Optional neural reader")
+class RetimeTests(unittest.TestCase):
+    def test_discard_whole_mismatch_preserve_repeats(self):
+        from tools.retime_data import matches
+        predicted = np.zeros((7, 8))
+        predicted[:, 2] = [1, 2, 3, 1, 2, 2, 1]
+        predicted[[1, 4], 7] = 1
+        onset = np.array([1, 0, 0, 1, 0])
+        ids = np.array([2, 4, 1, 2, 2])
+        labels = np.array(["a", "b", "#", "a", "a"])
+        self.assertEqual(list(matches(predicted, ids, onset, labels, 1)), [(4, 3), (5, 4)])
+
+    def test_voiced_ranks_and_missing_support(self):
+        from tools.retime_data import map_phase
+        pred = np.array([False, True, True, False])
+        ref = np.array([True, True, False, False])
+        ids, keep = map_phase(pred, ref)
+        self.assertEqual(ids.tolist(), [0, 0, 1, 3])
+        self.assertEqual(keep.tolist(), [False, True, True, True])
+        _, keep = map_phase(pred, np.zeros(3, bool))
+        self.assertEqual(keep.tolist(), [True, False, False, True])
+
+    def test_keep_predicted_shifts_and_unmatched_lengths(self):
+        from control_net import expand
+        from tools.retime_data import retime
+        features = np.zeros((3, 11))
+        features[:, 2] = [1, 4, 5]
+        x = expand(features, np.array([3, 4, 5]))
+        x[:, -3] = np.arange(len(x))
+        clocks, spans = retime(x, [(1, 0)], np.array([-1, 0, 0, 1]))
+        self.assertEqual(spans, [(1, slice(1, 3))])
+        z, ends = clocks[1]
+        self.assertEqual(ends.tolist(), [0, 3, 5, 10])
+        self.assertEqual(z[:, -3].tolist(), [0, 1, 2, 4, 6, 7, 8, 9, 10, 11])
+
+    def test_release_gate(self):
+        import torch
+        from reading_codec import release_gate
+        x = torch.zeros(1, 16, 10)
+        valid = torch.arange(16)[None] < 15
+        x[0, :, 2] = 4
+        x[0, 4:9, 8] = 1
+        x[0, 13:, 3] = 1
+        g = release_gate(x, valid, torch.tensor([4]), 1)
+        self.assertEqual(g[0, 6, 0], 1)
+        self.assertEqual(g[0, 1, 0], 0)
+        self.assertGreater(g[0, 13, 0], 0)
+        self.assertEqual(g[0, 15, 0], 0)
+        self.assertEqual(release_gate(x, valid, torch.tensor([5]), 1).sum(), 0)
+
+    def test_padding_is_excluded_from_statistics(self):
+        import torch
+        from tools.retime_trials import motion, average
+        x = torch.randn(1, 18, 80)
+        y = x.clone()
+        y[:, -3:] = 100
+        valid = torch.arange(18)[None] < 15
+        self.assertEqual(average(x-y, valid), 0)
+        self.assertEqual(motion(x, y, valid), 0)

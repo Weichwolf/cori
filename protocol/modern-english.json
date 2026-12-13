@@ -1,0 +1,15 @@
+{
+  "purpose": "Development listening only. Newly written English with no target recordings.",
+  "cases": [
+    ["message", "I sent you the link this morning. Did it open on your phone?"],
+    ["contrast", "I asked you to mute the microphone, not the whole meeting."],
+    ["train", "The app says the train is on time. The board says it's been cancelled."],
+    ["directions", "Leave the parcel by the blue recycling bin, just behind the gate."],
+    ["charging", "By the time we found a charging point, the battery was down to three per cent."],
+    ["question", "You backed up the photos before you reset the tablet, didn't you?"],
+    ["home", "When the video froze, I could still hear my daughter laughing in the kitchen."],
+    ["dialogue", "Is the camera on? No, she whispered. That's a picture of me from yesterday."],
+    ["narrative", "The last bus had gone. Ellie stood under the shelter, watching a tiny blue dot move slowly across the map on her screen."],
+    ["wifi", "If the Wi-Fi drops out again, I'll call you back from the garden."]
+  ]
+}

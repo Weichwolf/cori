@@ -1,0 +1,17 @@
+{
+  "purpose": "Test register changes, contrast and short questions on new text.",
+  "cases": [
+    ["a", "I saved the draft, but you sent the email."],
+    ["b", "Did the robot really ask for a day off?"],
+    ["c", "The battery was full when we left, and empty when we arrived."],
+    ["d", "No, I ordered the blue one."],
+    ["e", "For once, the quietest voice in the video call was mine."],
+    ["f", "If the screen goes dark, wait for the second beep."],
+    ["g", "She put her phone away. Nobody else did."],
+    ["h", "Why would a kettle need a password?"],
+    ["i", "Outside the station, a little drone hovered over the last taxi."],
+    ["j", "We can move the meeting, or we can cancel it."],
+    ["k", "It was the camera that failed, not the microphone."],
+    ["l", "At midnight the update arrived. By morning the message had vanished."]
+  ]
+}

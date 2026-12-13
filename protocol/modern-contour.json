@@ -1,0 +1,15 @@
+{
+  "purpose": "New English prose for listening to pitch movement over long and short phrases.",
+  "cases": [
+    ["turn", "She put the phone away, turned to the window, and smiled."],
+    ["wrong", "I said the blue one, not the green one."],
+    ["really", "You walked all the way here in the rain?"],
+    ["quiet", "For a moment, even the traffic seemed to fall silent."],
+    ["return", "By the time the power came back, everyone had gone to bed."],
+    ["list", "All I need is a charger, a ticket, and a little luck."],
+    ["double", "Was it worth the wait? Oh, absolutely."],
+    ["platform", "The train was already leaving as I ran down the steps to the platform."],
+    ["repair", "It worked yesterday. Why won't it work now?"],
+    ["soft", "Somewhere in the distance a dog began to bark, and then the whole street woke up."]
+  ]
+}

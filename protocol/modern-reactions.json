@@ -1,0 +1,21 @@
+{
+  "purpose": "Questions, surprise, hesitation and loss with neutral narration controls.",
+  "cases": [
+    ["tickets", "“You bought tickets for all of us?” I asked."],
+    ["back", "“What are you doing back here?” she asked."],
+    ["empty", "The room was empty. Where had everybody gone?"],
+    ["lost", "“Oh no! I've lost the only copy of the file!”"],
+    ["car", "“Wait! There's a car coming!” he shouted."],
+    ["sure", "“Are you sure you want to do this?”"],
+    ["faint", "I could hear a faint sound. Was it coming from the kitchen?"],
+    ["again", "“How am I supposed to start all over again?”"],
+    ["return", "“But you said you would be home by six!”"],
+    ["miss", "“I thought, I really thought she would be here. How could I have missed her?”"],
+    ["ring", "“Did you find it?” she whispered. “My mother's ring?”"],
+    ["nothing", "“What do you mean, there's nothing more you can do?”"],
+    ["home", "“I miss him,” she said. “I still look for him when I come home.”"],
+    ["note", "She put the note on the table and went back to her room."],
+    ["tea", "After a while, I went downstairs and made us both a cup of tea."],
+    ["call", "He put the phone down. I waited for him to speak."]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "purpose": "Whispered quotations with more context and intervening narration.",
+  "cases": [
+    ["hall", "We stood in the hall. “Don't make a sound,” she whispered."],
+    ["stairs", "“I can hear them on the stairs,” he whispered, reaching for my arm."],
+    ["child", "“The little one is asleep,” I whispered, closing the door behind me."],
+    ["library", "“This is a library,” she whispered. I put my phone away."],
+    ["lamp", "“Shall I turn the lamp off?” he whispered."],
+    ["late", "“We'll be late if we wait any longer,” I whispered."],
+    ["awake", "She sat up in bed. “Are you awake?” she whispered."],
+    ["steps", "“There's a light at the end of the path,” he whispered."],
+    ["page", "“Turn the page,” I whispered, pointing at the book."],
+    ["music", "“I know that music,” she whispered. The room fell silent."],
+    ["lost", "“I think we've lost them,” he whispered, looking back."],
+    ["secret", "“You must never tell anyone about this,” I whispered."]
+  ]
+}

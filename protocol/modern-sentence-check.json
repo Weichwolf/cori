@@ -1,0 +1,15 @@
+{
+  "purpose": "Additional development listening on the selected sentence pitch candidate.",
+  "cases": [
+    ["sea", "If the sea is so calm, why has the ferry been cancelled?"],
+    ["shop", "By the time we found the repair shop, it was closed for lunch."],
+    ["gift", "It wasn't a birthday present. It was an apology."],
+    ["line", "Can you hear me now? The line went dead."],
+    ["roof", "A pigeon was sitting on the roof of the new sports centre."],
+    ["photo", "That's the trouble with a photograph. You never see what happened next."],
+    ["parcel", "The driver had left a note, a map, and a very small parcel."],
+    ["list", "I put milk on the shopping list three times, and still forgot it."],
+    ["museum", "The museum was free, but the guidebook cost a fortune."],
+    ["meal", "She turned the phone over on the table and went on with her meal."]
+  ]
+}

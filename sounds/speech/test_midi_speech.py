@@ -940,6 +940,22 @@ class WordClock(unittest.TestCase):
         with self.assertRaises(ValueError):
             correct(bends,pitch,events,hop,96,3,1.1)
 
+    def test_pitch_power_is_independent_of_batch_size(self):
+        from pitch_feedback import contour
+
+        t = np.arange(RATE//10)/RATE
+        for amplitude in (100.,250.):
+            pcm = amplitude*np.sin(2*np.pi*200*t)
+            centre = RATE//20
+            pitch,level = contour(pcm,[centre])
+            repeated,levels = contour(pcm,[centre]*128)
+            np.testing.assert_allclose(levels,level[0])
+            np.testing.assert_allclose(repeated,pitch[0])
+            half = round(.012*RATE)
+            expected = 10*np.log10(1+np.var(pcm[centre-half:centre+half]))
+            self.assertAlmostEqual(level[0],expected,places=9)
+            self.assertEqual(np.isfinite(pitch[0]),amplitude==250.)
+
     def test_upper_band_energy_reuses_the_pitch_spectrum(self):
         from pitch_feedback import contour
 
@@ -2378,10 +2394,12 @@ class BendEnvelope(unittest.TestCase):
         from measure_bend_spectrum import neutral
 
         score = dict(events=[dict(at=50,gate=80,frames=100)],wheel=[(0,3000)],
-                     breath=[(40,95)],frames=200)
+                     breath=[(40,95)],balance=[(70,12)],filter_changes=[(65,80,100)],frames=200)
         replay = neutral(score,2*PHASE_ONE*np.arange(200))
         self.assertEqual(replay["events"],[dict(at=100,gate=160,frames=180)])
         self.assertEqual(replay["breath"],[(80,95)])
+        self.assertEqual(replay["balance"],[(140,12)])
+        self.assertEqual(replay["filter_changes"],[(130,80,100)])
         self.assertEqual(replay["wheel"],[])
         self.assertEqual(score["events"][0]["gate"],80)
 
@@ -3685,6 +3703,14 @@ class SustainClock(unittest.TestCase):
         self.assertEqual(events[0]["direction_targets"],[(100,10800,2)])
         self.assertEqual(events[4]["at"],10300)
         self.assertEqual((score["frames"],score["advance"]),(14800,13800))
+
+    def test_precomma_repeat_limit_survives_clock_recovery(self):
+        from word_clock import sustain_words
+        for budget,gate in [(3300,3300),(4199,3300),(4200,4200)]:
+            score = self.score()
+            score["events"][3]["max_gate"] = budget
+            sustain_words(score,[0,13000],[0,0],3,55)
+            self.assertEqual(score["events"][3]["gate"],gate)
 
     def test_bend_and_cap_control_period_count(self):
         from word_clock import sustain_words

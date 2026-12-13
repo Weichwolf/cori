@@ -52,7 +52,7 @@ def render(corpus,source,output,count):
         to_midi(score,midi)
         wave = output/"synth/cori"/(name+".wav")
         direct_render(source,performance(midi,bank,PRELUDE),wave,-1)
-        wave.with_suffix(".lab").write_text(row["text"])
+        wave.with_suffix(".lab").write_text(" ".join(WORD.findall(chunks(row["text"])))+"\n")
         shutil.copyfile(wave,output/"clips"/wave.name)
         ref = row["id"]+"--original"
         samples = load_pcm(corpus/"decoded",row["track"],cache)

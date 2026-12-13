@@ -1,0 +1,13 @@
+{
+  "purpose": "New English for listening to emphasis, narration, questions and dialogue. Development only.",
+  "cases": [
+    ["ticket", "You bought a ticket for tonight? I thought we were going tomorrow."],
+    ["contrast", "I said the green button, not the grey one. Oh, what have you done?"],
+    ["notice", "The notice on the door was perfectly clear. The museum would open again in September."],
+    ["answer", "Are you coming with us? She shook her head. I have to stay here."],
+    ["window", "A little after midnight, the light in the upstairs window went out."],
+    ["alert", "The battery is almost flat. Can you get the charger from my bag?"],
+    ["list", "There was a receipt, a broken pencil, and a photograph of a little boy."],
+    ["surprise", "You sent it to everyone? Even the people who left last year?"]
+  ]
+}

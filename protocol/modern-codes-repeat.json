@@ -1,0 +1,17 @@
+{
+  "purpose": "New dialogue and connected narration for repeat checkpoints in streaming mode.",
+  "cases": [
+    ["a", "“Stop!” The delivery van missed the gate by an inch."],
+    ["b", "At first we blamed the weather. Then the engineer showed us the cable."],
+    ["c", "“Is it really you?” Her voice dropped. “I thought you were in Spain.”"],
+    ["d", "I ordered a lamp. They delivered a trampoline."],
+    ["e", "She clicked twice, waited, and slowly pushed the laptop away."],
+    ["f", "“That,” she said, “is the last time I lend you my car.”"],
+    ["g", "He wanted the old number back. It was the only one his father knew."],
+    ["h", "“Look at the time! Why didn't you wake me?”"],
+    ["i", "The house was quiet apart from the hum of the fridge."],
+    ["j", "“No signal?” He climbed another six steps."],
+    ["k", "The first train was late, the second was packed, and the third was cancelled."],
+    ["l", "When the call came, she was standing in the frozen food aisle."]
+  ]
+}

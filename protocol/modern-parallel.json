@@ -1,0 +1,17 @@
+{
+  "purpose": "Repeated openings in fresh prose, lists and speech, with three controls.",
+  "cases": [
+    ["train", "The train was late, the platform was empty, and the screen was blank."],
+    ["photo", "I saved the photo, I sent the link, and I closed the app."],
+    ["morning", "Every morning she checked the forecast, and every morning it was wrong."],
+    ["local", "We need more buses, we need safer roads, and we need them now."],
+    ["missed", "“You missed the call,” she said, “you missed the whole thing.”"],
+    ["before", "Before you pay, before you even open the link, check the address."],
+    ["where", "Where is the key, and where is the spare?"],
+    ["both", "Partly because it was raining, and partly because my phone was dead, I walked home."],
+    ["queue", "One queue for tickets, one queue for bags, one queue for coffee."],
+    ["flat", "She left the flat and walked to the station."],
+    ["period", "We stayed at home. We watched the rain."],
+    ["break", "He looked up,\n\nhe turned away."]
+  ]
+}

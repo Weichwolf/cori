@@ -4,6 +4,7 @@
 
 import argparse
 import asyncio
+from io import BytesIO
 import json
 import numpy as np
 from pathlib import Path
@@ -13,7 +14,7 @@ from time import perf_counter
 from bank import RATE
 from book_cases import early_releases
 from midi_speech import performance, play_notes
-from speech import PRELUDE, direct_render, read_voice, to_midi
+from speech import PRELUDE, direct_render, read_blocks, read_voice, to_midi
 
 TEXT = ("Good evening.",
         "I left my headphones on the train this morning.",
@@ -46,7 +47,27 @@ LONG_FIRST = ("The ignorance of the early philosophers on these and several othe
               "served to decrease their credit with me.")
 
 
+COMMAS = ("On a cold and windy morning, the first train came into view.",
+          "The last passenger, however, was still fast asleep.",
+          "She packed a warm coat, a pair of gloves, and a small blue umbrella.",
+          "When the clouds lifted, we could see the whole valley below.")
+
+
+def blocks(sentence,model):
+    reading = model.get("reading_pause",{})
+    ahead = model.get("comma_context",{}).get("width") or bool(
+        model.get("comma_duration") or "," in reading.get("weights",{}))
+    stream = BytesIO((sentence+"\n").encode())
+    for block in read_blocks(stream,model.get("linked_commas",()),model.get("trailing_commas",()),
+                             lookahead=ahead,paragraphs=bool(reading.get("paragraph"))):
+        if block is not None:
+            yield (block[0] if ahead else block).strip()
+
+
 async def capture(source,sentences=TEXT):
+    path = source/"phrase-model.json"
+    model = json.loads(path.read_bytes()) if path.exists() else {}
+    inputs = [(sentence,list(blocks(sentence,model))) for sentence in sentences]
     start = perf_counter()
     proc = await asyncio.create_subprocess_exec(
         sys.executable,str(Path(__file__).with_name("speech.py")),"--bank",str(source),"--stream",
@@ -60,30 +81,32 @@ async def capture(source,sentences=TEXT):
             raise ValueError("Unexpected speech sample rate")
         end = 0
         ready = perf_counter()
-        for sentence in sentences:
+        for sentence,clauses in inputs:
             start = perf_counter()
             proc.stdin.write((sentence+"\n").encode())
             await proc.stdin.drain()
-            count = len(messages)
-            while True:
-                event = json.loads(await proc.stdout.readline())
-                if "buffer_end" in event:
-                    # Require the full block before its scheduled start. This includes
-                    # serialization and pipe delivery as seen by the MIDI consumer.
-                    received = perf_counter()
-                    deadline = (end/RATE if end else PRELUDE)
-                    margin = 1000*(deadline-(received-ready))
-                    end = event["buffer_end"]
-                    if len(messages)==count or messages[-1][0]>=end:
-                        raise ValueError("Invalid MIDI buffer boundary")
-                    timings.append(dict(text=sentence,compile_ms=event["compile_ms"],
-                                        elapsed_ms=round(1000*(received-start),3),
-                                        margin_ms=round(margin,3)))
-                    break
-                frame = event["frame"]
-                if frame<end or (messages and frame<messages[-1][0]):
-                    raise ValueError("MIDI events out of order")
-                messages.append((frame,event["midi"]))
+            for clause in clauses:
+                count = len(messages)
+                while True:
+                    event = json.loads(await proc.stdout.readline())
+                    if "buffer_end" in event:
+                        # Require the full block before its scheduled start. This includes
+                        # serialization and pipe delivery as seen by the MIDI consumer.
+                        received = perf_counter()
+                        deadline = (end/RATE if end else PRELUDE)
+                        margin = 1000*(deadline-(received-ready))
+                        end = event["buffer_end"]
+                        if len(messages)==count or messages[-1][0]>=end:
+                            raise ValueError("Invalid MIDI buffer boundary")
+                        timings.append(dict(text=clause,compile_ms=event["compile_ms"],
+                                            elapsed_ms=round(1000*(received-start),3),
+                                            margin_ms=round(margin,3)))
+                        break
+                    frame = event["frame"]
+                    if frame<end or (messages and frame<messages[-1][0]):
+                        raise ValueError("MIDI events out of order")
+                    messages.append((frame,event["midi"]))
+                start = received
         proc.stdin.close()
         if await proc.stdout.read() or await proc.wait():
             raise ValueError("Unexpected stream termination")
@@ -126,10 +149,13 @@ if __name__ == "__main__":
                         help="Begin with an uninterrupted 19-word development clause")
     parser.add_argument("--repeat",type=int,default=1,help="Repeat modern text blocks")
     parser.add_argument("--prose",action="store_true",help="Use twenty distinct new sentences")
+    parser.add_argument("--commas",action="store_true",help="Append multi-clause streaming probes")
     args = parser.parse_args()
     if args.repeat < 1:
         parser.error("Expected a positive repetition count")
     sentences = PROSE if args.prose else TEXT
+    if args.commas:
+        sentences = (*sentences,*COMMAS)
     if args.long_first:
         sentences = (LONG_FIRST,*sentences)
     if args.repeat > 1:

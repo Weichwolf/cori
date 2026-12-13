@@ -1,0 +1,17 @@
+{
+  "purpose": "Second listening set for reporting clauses.",
+  "cases": [
+    ["bag", "“Is this your bag?” I asked."],
+    ["bus", "“There's the bus!” he called, pointing across the street."],
+    ["wrong", "“What's wrong?” she whispered."],
+    ["break", "“Give me a break!” I cried."],
+    ["ticket", "“Where did you put the tickets?” he asked."],
+    ["tea", "“Would you like some tea?” she asked, reaching for the kettle."],
+    ["ready", "“We're ready!” they shouted."],
+    ["rain", "“In this rain?” I repeated."],
+    ["price", "“That's ridiculous!” she exclaimed."],
+    ["work", "“Does it still work?” he asked, picking up the phone."],
+    ["stay", "“Stay there!” she shouted, and ran back into the house."],
+    ["bagel", "“What on earth is a bagel?” he asked."]
+  ]
+}

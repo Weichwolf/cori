@@ -1,0 +1,17 @@
+{
+  "purpose": "Replication on reporting clauses and ordinary narration after direct speech.",
+  "cases": [
+    ["tea", "“More tea?” she asked, lifting the pot."],
+    ["bag", "“That's my bag,” I said, reaching for it."],
+    ["news", "“Have you seen the news?” he asked me."],
+    ["rain", "“It's raining again,” she said with a sigh."],
+    ["seat", "“That seat is taken,” he replied."],
+    ["window", "“Don't open the window!” she cried."],
+    ["street", "“I know this street.” The car came to a stop."],
+    ["call", "“I'll call you back.” There was no answer."],
+    ["home", "“We're home!” My brother ran ahead."],
+    ["screen", "“Try it now.” The screen went black."],
+    ["river", "“Look at that!” A boat was coming up the river."],
+    ["breath", "“I'm fine.” She took a deep breath."]
+  ]
+}

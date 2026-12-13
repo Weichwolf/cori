@@ -1,0 +1,17 @@
+{
+  "purpose": "Unseen streamed exchanges and contrasting narrative pace.",
+  "cases": [
+    ["a", "“Quick, the doors are closing!” We squeezed into the lift just in time."],
+    ["b", "It was a short message. I read it slowly, one word at a time."],
+    ["c", "“Do you take cash?” The boy looked up. “What's cash?”"],
+    ["d", "There was a knock. Then another, much louder this time."],
+    ["e", "“No rush,” she said. “The plane doesn't leave for another three minutes.”"],
+    ["f", "I switched on the torch. At the bottom of the stairs lay a single white glove."],
+    ["g", "The camera rolled, the crowd fell silent, and the dog sneezed. We had to start again."],
+    ["h", "“Are you still there?” A faint voice answered. “Only just.”"],
+    ["i", "It took three buses and a very long walk to get there. Coming back took ten minutes."],
+    ["j", "“You can keep the change.” She paused. “All of it?”"],
+    ["k", "The email arrived on Friday.\n\nBy Monday morning the whole village knew."],
+    ["l", "“I know that tune!” He was halfway across the room before I could stop him."]
+  ]
+}

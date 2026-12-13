@@ -1,0 +1,17 @@
+{
+  "purpose": "Connected speech, lists, breaths and short dialogue on new text.",
+  "cases": [
+    ["a", "She was, in fact, the only one online."],
+    ["b", "“Look, I can see your screen now.”"],
+    ["c", "It was a cold, wet morning in June."],
+    ["d", "I think, on the whole, we'd better walk."],
+    ["e", "After the last train had gone, we sat down on our bags and waited."],
+    ["f", "“Right,” said Tom, “who's got the keys?”"],
+    ["g", "If you've already paid, please ignore this message."],
+    ["h", "She tried the door, turned the handle, and stepped inside."],
+    ["i", "I know, I know, I should have called."],
+    ["j", "There were three small, quite ordinary houses beside the park."],
+    ["k", "It is, I believe, still on the website."],
+    ["l", "He took a long breath, then began again."]
+  ]
+}

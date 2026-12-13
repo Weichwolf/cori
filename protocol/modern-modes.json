@@ -1,0 +1,13 @@
+{
+  "purpose": "Check the same quoted words with contrasting reporting verbs.",
+  "cases": [
+    ["a", "“Get out now!” she shouted."],
+    ["b", "“Get out now!” she whispered."],
+    ["c", "“Leave it there,” he shouted."],
+    ["d", "“Leave it there,” he whispered."],
+    ["e", "“I can see the drone,” she yelled."],
+    ["f", "“I can see the drone,” she murmured."],
+    ["g", "“Where is my phone?” he cried."],
+    ["h", "“Where is my phone?” he whispered."]
+  ]
+}

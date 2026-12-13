@@ -1,0 +1,8 @@
+{
+  "cases": [
+    ["kettle", "“I asked you to switch the kettle off, not unplug the fridge.” Ben looked down at the extension lead. “That explains the silence.”"],
+    ["delivery", "The parcel was meant to arrive on Monday. On Monday we got a text. On Tuesday we got another text. By Wednesday I was rather looking forward to the texts."],
+    ["turn", "You can take the first left after the bridge. If the bridge is closed, take the second left before it. “Before it?” “Yes, by the pharmacy.”"],
+    ["deadline", "When he said everything was fine, he meant the experiment was fine. The deadline, he admitted, was a different matter."]
+  ]
+}

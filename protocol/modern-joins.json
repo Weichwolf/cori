@@ -1,0 +1,17 @@
+{
+  "purpose": "Unseen comma timing across asides, dialogue, lists and continuous prose.",
+  "cases": [
+    ["a", "It was, in fact, the wrong address."],
+    ["b", "“Well, yes, I suppose we could take the tram.”"],
+    ["c", "On the shelf were two mugs, a charger and a single glove."],
+    ["d", "The new neighbours, who had only just moved in, brought us some soup."],
+    ["e", "“Wait,” he called, “you've left your phone behind!”"],
+    ["f", "The battery was, apparently, almost empty."],
+    ["g", "If the screen goes dark, press the little button on the side."],
+    ["h", "My brother, of course, had already seen the video."],
+    ["i", "Three minutes later, just as we were leaving, the bus arrived."],
+    ["j", "She opened the envelope, frowned, and passed it to me."],
+    ["k", "“You see, Mum, the tickets are on my phone.”"],
+    ["l", "The lift, when it finally came, was full."]
+  ]
+}

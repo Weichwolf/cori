@@ -1,0 +1,8 @@
+{
+  "cases": [
+    ["screen", "The screen is working. The cable is fine. The printer, though, has started blinking again. “Did you restart the printer?” “I restarted the router.”"],
+    ["green", "“I said the green box, not the grey one.” She looked at the shelf. Both boxes were green. The one on the right was simply in the shade."],
+    ["tickets", "We have two tickets for Thursday, three for Friday, and none for Saturday. Would you rather go together on Friday, or can Maya swap shifts?"],
+    ["overtime", "On Tuesday, I was told to stay late. On Wednesday, I was asked whether I could stay late. That small change in wording made a surprisingly large difference."]
+  ]
+}

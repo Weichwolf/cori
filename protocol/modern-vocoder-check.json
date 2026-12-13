@@ -1,0 +1,13 @@
+{
+  "purpose": "Second listening pass for the waveform decoder on new material.",
+  "cases": [
+    ["steam", "A cloud of steam rose from the saucepan."],
+    ["shelf", "Please leave the scissors on the top shelf."],
+    ["cushion", "I found the missing earring underneath a cushion."],
+    ["key", "This is the wrong key, she whispered."],
+    ["desk", "The woman at the desk said the flight was full."],
+    ["signal", "The signal was weak, but I could still hear you."],
+    ["wind", "There was a sudden gust of wind. The gate swung shut."],
+    ["echo", "Our voices echoed in the empty hall."]
+  ]
+}

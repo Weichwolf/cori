@@ -1,0 +1,17 @@
+{
+  "purpose": "Free contemporary readings for harmonic and residual balance.",
+  "cases": [
+    ["ticket", "I saved the ticket on my phone and walked to the station."],
+    ["steps", "There were footsteps on the stairs, then silence."],
+    ["book", "She found the book behind a box of old photographs."],
+    ["news", "By six the news had reached every house in the village."],
+    ["voice", "His voice sounded strange on the other end of the line."],
+    ["coffee", "The first cup of coffee was still too hot to drink."],
+    ["bridge", "A thin sheet of ice covered the wooden bridge."],
+    ["doors", "The glass doors opened and a rush of cold air swept in."],
+    ["screen", "A message flashed across the screen and disappeared."],
+    ["office", "We left the office together, just before the rain began."],
+    ["music", "Somewhere down the street a child was playing the piano."],
+    ["vase", "The blue vase had been standing there for years."]
+  ]
+}

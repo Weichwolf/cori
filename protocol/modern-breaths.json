@@ -1,0 +1,21 @@
+{
+  "purpose": "Contemporary development sentences for internal pauses and breaths across long phrases.",
+  "cases": [
+    ["book", "The woman who runs the little bookshop opposite the railway station has started a reading group for people who work at night."],
+    ["call", "By the time the engineer on the other end of the call had worked out what was wrong with the connection the screen had gone completely black."],
+    ["road", "If you follow the road along the river until you reach the old railway bridge you can see the new wind farm on the hill."],
+    ["chair", "What surprised me most about the photograph was the empty chair at the head of the table."],
+    ["music", "I could still hear the music from the flat above the bakery long after the last of the guests had gone home."],
+    ["week", "For the first time in almost a week the children were able to walk to school without getting wet."],
+    ["market", "Every Saturday morning an elderly gentleman in a blue coat comes to the market to buy a newspaper and a bunch of flowers for his wife."],
+    ["paper", "The only copy of the paper that anyone could find was on an old computer in the basement of the university library."],
+    ["nurse", "When the nurse came back with the results of the second test my sister took my hand and held it very tightly."],
+    ["coins", "There was a small pile of coins on the kitchen table beside a note asking me to pay the man who was coming to fix the boiler."],
+    ["flight", "Nobody at the airport could tell us whether the flight that was supposed to leave at half past seven would be leaving at all."],
+    ["water", "As the water rose above the bottom step of the staircase we carried the last of the boxes up to the spare room."],
+    ["train", "Had it occurred to anyone on the committee that the last train home would leave before the end of the concert?"],
+    ["garden", "A narrow path led from the back of the house through a garden full of roses to a little gate that opened directly on to the beach."],
+    ["bus", "I thought the driver of the bus that had stopped outside the school was trying to tell me something about the road ahead."],
+    ["winter", "During the winter months when the days were short and the roads were often closed by snow the village relied on a single delivery of fresh food each week."]
+  ]
+}

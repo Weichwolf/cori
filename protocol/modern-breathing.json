@@ -1,0 +1,29 @@
+{
+  "purpose": "Additional development listening only. No reference recordings.",
+  "cases": [
+    [
+      "station",
+      "The station was almost empty. Somewhere upstairs, a phone began to ring. Nobody answered."
+    ],
+    [
+      "market",
+      "Halfway across the market square I stopped and turned around. He was still there."
+    ],
+    [
+      "garden",
+      "By the time we got back to the cottage, the garden was completely white. It had snowed all afternoon."
+    ],
+    [
+      "email",
+      "The invitation arrived by email on Friday morning. Would I be able to speak at the conference in May?"
+    ],
+    [
+      "light",
+      "I can see the light from here. Wait. It's moving."
+    ],
+    [
+      "phone",
+      "I checked my phone again. Still no signal. We were going to have to walk back to the village."
+    ]
+  ]
+}

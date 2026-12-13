@@ -1,0 +1,10 @@
+{
+  "purpose": "Check noun and verb pronunciation with the same spelling.",
+  "cases": [
+    ["late", "They promised a refund before the end of the week."],
+    ["full", "Am I entitled to a full refund?"],
+    ["bank", "The refund appeared on my bank statement this morning."],
+    ["pay", "Will you refund the delivery charge as well?"],
+    ["ticket", "They agreed to refund my ticket."]
+  ]
+}

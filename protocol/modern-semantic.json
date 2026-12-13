@@ -1,0 +1,17 @@
+{
+  "purpose": "Unseen narrative, introductory clauses and tightly connected phrases for the BERT pause reader.",
+  "cases": [
+    ["station", "By the time we reached the station the last train had already left."],
+    ["signal", "As soon as the signal on my phone came back I called my brother."],
+    ["picture", "The picture of the little girl in the yellow coat was taken by my mother."],
+    ["laptop", "When I opened my laptop this morning there was a message from the school."],
+    ["reason", "There was no reason to believe that any of the passengers had seen the missing bag."],
+    ["lamp", "The light from the small lamp on the desk was just enough to read by."],
+    ["bakery", "On the other side of the street a man was opening the door of the bakery."],
+    ["steps", "I could hear the sound of footsteps on the stairs above my head."],
+    ["reader", "While she was reading the instructions the screen went completely black."],
+    ["words", "It was impossible to make out a single word of what he was trying to say."],
+    ["upload", "Just as the last of the files had finished uploading the power went out."],
+    ["letter", "She folded the letter and put it back in the drawer without saying a word."]
+  ]
+}

@@ -76,6 +76,26 @@ def audit_bank(directory, data, forbidden):
     if set(data.get("phrase_model",{}).get("comma_tracks",[])) & forbidden:
         raise ValueError("Comma timing includes speech from a reserved chapter")
     model = data.get("phrase_model",{})
+    if "bend_filter" in model and "bias" in model["bend_filter"]:
+        tracks = model["bend_filter"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved bend filter tracks")
+    if "bend_variants" in model:
+        tracks = model["bend_variants"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved bend variant tracks")
+    if "final_hold" in model:
+        tracks = model["final_hold"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved final vowel tracks")
+    if "wheel_residual" in model:
+        tracks = model["wheel_residual"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved wheel residual tracks")
+    if "reading_rate" in model:
+        tracks = model["reading_rate"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved reading rate tracks")
     if "reading_register" in model:
         tracks = model["reading_register"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
@@ -84,6 +104,10 @@ def audit_bank(directory, data, forbidden):
         tracks = model["phrase_register"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
             raise ValueError("Missing or reserved phrase register tracks")
+    if "vowel_register" in model:
+        tracks = model["vowel_register"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved vowel register tracks")
     if "vowel_direction" in model:
         tracks = model["vowel_direction"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
@@ -96,6 +120,14 @@ def audit_bank(directory, data, forbidden):
         tracks = model["breath_group"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
             raise ValueError("Missing or reserved breath group tracks")
+    if "comma_context" in model:
+        tracks = model["comma_context"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved comma context tracks")
+    if "boundary_time" in model:
+        tracks = model["boundary_time"].get("tracks",[])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Missing or reserved boundary timing tracks")
     if model.get("reading_pause"):
         tracks = model["reading_pause"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:
@@ -110,6 +142,10 @@ def audit_bank(directory, data, forbidden):
             raise ValueError("Missing or reserved phrase form tracks")
     if model.get("comma_duration") and not model.get("comma_tracks"):
         raise ValueError("Missing comma duration training chapters")
+    if "stress_clock" in model:
+        tracks = model.get("stress_clock_tracks", [])
+        if not tracks or set(tracks) & forbidden:
+            raise ValueError("Invalid stress duration training chapters")
     if "phrase_net" in model:
         tracks = model["phrase_net"].get("tracks",[])
         if not tracks or set(tracks) & forbidden:

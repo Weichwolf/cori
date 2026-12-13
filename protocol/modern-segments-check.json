@@ -1,0 +1,17 @@
+{
+  "purpose": "New readings for the longer contextual phone timing model, including connected prose.",
+  "cases": [
+    ["corner", "There was a small cafe on the corner. We used to meet there every Friday."],
+    ["coat", "In the pocket of my winter coat I found a ticket for a concert in July."],
+    ["hand", "She reached across the table and took my hand. Neither of us spoke."],
+    ["spoon", "The spoon was still in the cup, exactly where he had left it."],
+    ["message", "When I listened to the message a second time, I could hear music in the background."],
+    ["light", "As the last of the daylight faded, the little boats began to disappear."],
+    ["train", "Did you remember to charge your phone before we got on the train?"],
+    ["queue", "We stood in the queue for twenty minutes. Then they closed the doors."],
+    ["free", "The first lesson was free, but the second cost more than I expected."],
+    ["stairs", "Somebody was coming up the stairs. I recognised the sound of those footsteps."],
+    ["street", "I crossed the street and waited in the shadow of a large building."],
+    ["chair", "Under the chair, almost hidden by the newspaper, was a tiny brown envelope."]
+  ]
+}

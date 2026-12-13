@@ -1,0 +1,13 @@
+{
+  "purpose": "Fresh coverage of inflected, compound and unrelated words containing the same vowel context.",
+  "cases": [
+    ["glass", "She poured the last of the cider into my glass."],
+    ["train", "Both sides of the train were covered in snow."],
+    ["coast", "We spent the weekend at the seaside."],
+    ["rain", "The rain had finally started to subside."],
+    ["keys", "Besides the keys, what else was missing?"],
+    ["room", "I left your book on the bedside table."],
+    ["vote", "Have you decided where to go yet?"],
+    ["sigh", "She sighed and closed the window."]
+  ]
+}

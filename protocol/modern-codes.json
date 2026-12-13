@@ -1,0 +1,17 @@
+{
+  "purpose": "Unseen narration and dialogue with changes of emphasis, intent and pace.",
+  "cases": [
+    ["a", "“You sent the photo to everyone?” She put down her coffee."],
+    ["b", "On Monday the app promised us sunshine. By Tuesday it was snowing."],
+    ["c", "“Don't close the door,” he whispered. “There's a fox in the garden.”"],
+    ["d", "They had waited three long years for that little blue tick."],
+    ["e", "“Of course I can hear you. The whole train can hear you!”"],
+    ["f", "The lift stopped between floors, the lights went out, and somebody giggled."],
+    ["g", "It wasn't the cost of the ticket that bothered her. It was the date."],
+    ["h", "“Who left a bicycle in the kitchen?” Nobody looked up."],
+    ["i", "For one glorious second, the entire office was silent."],
+    ["j", "She had come to fix the printer and stayed to watch the match."],
+    ["k", "“Please,” he said, holding out the phone, “just read the last line.”"],
+    ["l", "At the very bottom of the screen, in tiny green letters, was her name."]
+  ]
+}

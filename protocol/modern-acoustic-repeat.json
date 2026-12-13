@@ -1,0 +1,17 @@
+{
+  "purpose": "Streaming checks for acoustic detail and sentence transitions.",
+  "cases": [
+    ["a", "I pressed the switch. Nothing happened."],
+    ["b", "“What a lovely surprise!” she said."],
+    ["c", "The shop shuts at six."],
+    ["d", "He sent me a photograph of the flooded path."],
+    ["e", "It was late, and the last bus had left."],
+    ["f", "“No,” she said softly. “Please stay.”"],
+    ["g", "The screen went black for a second."],
+    ["h", "They'd asked us to keep the receipt."],
+    ["i", "Can you hear that strange noise outside?"],
+    ["j", "A thin strip of light fell across the desk."],
+    ["k", "Her voice rose, then fell away to a whisper."],
+    ["l", "First the rain stopped. Then the sun came out."]
+  ]
+}

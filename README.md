@@ -1,15 +1,76 @@
 # Cori
 
 Cori is a private research project for British English speech at audiobook quality.
-It uses Cori Samuel’s LibriVox recordings to study how much a single
-Blofeld-inspired synthesizer part can say through MIDI.
+The aim is to make new readings nearly indistinguishable from Cori Samuel’s
+LibriVox recordings. The current priority is fully neural single-speaker TTS.
+The text model learns Cori's reading from the four books. A
+[context model](docs/neural-context.md) chooses between pronunciations of
+17 ambiguous words, including read, live and wind. A [learned vowel
+correction](docs/neural-detail.md) separates side from said. [Phone context](docs/neural-contrast.md)
+separates kite from quite and thin from thing. Two
+[phrase models](docs/neural-melody.md) predict the pitch contour together.
+[Four learned gains](docs/neural-contour.md) adjust pitch movement at different
+time scales. Four [sentence Transformers](docs/neural-sentence-pitch.md)
+adjust pitch within each word. The [pause models](docs/neural-breaths.md) predict multiple
+pauses inside unpunctuated clauses. Two [word ending models](docs/neural-cadence.md)
+adjust pitch and level before internal pauses. A [sentence context model](docs/neural-punctuation.md)
+predicts comma durations and [pauses before reporting clauses](docs/neural-dialogue.md)
+after quoted questions and exclamations. The [reporting voice model](docs/neural-relative.md)
+learns how much quieter to read “she asked” after direct speech. A separate
+[model for inverted word order](docs/neural-reactions.md) handles “said the driver” and “said he”.
+A [phone timing model](docs/neural-segments.md)
+uses word stress and sentence context to adjust the duration of each sound.
+A frozen neural vocoder
+converts its predicted spectrogram into a waveform. A small [pause decoder](docs/neural-air.md)
+trained on Cori supplies the sound between speech segments in long gaps.
 
-**Start on the GPU host with [issue #2](https://github.com/Weichwolf/cori/issues/2)
-and [the handoff](docs/handoff.md).** The Python CPU reference works today.
-GPU training, exact bank reconstruction and audiobook-level listening acceptance
-are open. No recordings or playable bank are distributed here.
+See the [neural lab, setup and experiment matrix](docs/control-lab.md).
+With the selected local model, UK dictionary, [stress file](docs/neural-segments.md#setup) and
+[local BERT files](docs/neural-semantics.md#local-setup), run
 
-## Signal path
+```sh
+python cori.py --list
+python cori.py "The sea was quiet."
+python cori.py "Did it open on your phone?" -o local/phone.wav
+printf 'The sea was quiet.\n\nWhere was everyone?\n' | python cori.py --stream -o local/story.wav
+```
+
+The default engine is `neural` for playback, WAV files and streaming.
+The [Core ML guide](docs/coreml.md) covers Linux export and playback through the same CLI on macOS.
+The explicit form `python cori.py neural "The sea was quiet."` still works.
+A single positional argument is the text, even if it matches an engine name.
+
+A blank line after a sentence requests a [learned paragraph pause](docs/neural-paragraphs.md)
+in both full and streamed readings. After an [unpunctuated heading](docs/neural-phrasing.md),
+one blank line requests 0.90 seconds and two or more request 2.37 seconds.
+Streaming reads UTF-8 sentences from stdin. Omit `-o` for terminal playback
+or pipe stdout as mono 22050 Hz signed little-endian PCM16.
+See [streaming and sentence training](docs/neural-stream.md) for latency,
+input boundaries and listening results.
+
+Use `--vocoder vocos` with the [optional local waveform decoder](docs/neural-vocoder-alternatives.md#playback)
+for both WAV output and streaming. HiFi-GAN is the baseline.
+
+See the [aligned neural speech results](docs/neural-timing.md) for pitch, word
+durations and listening comparisons.
+
+## Earlier research
+
+See the [corpus handoff](docs/handoff.md), [bank rebuild](docs/bank-rebuild.md),
+[CUDA comparison](docs/gpu-synth.md), [text decoder](docs/decoder.md),
+[joint experiments](docs/joint.md), [vowel motion](docs/holds.md), [word timing](docs/rhythm.md),
+[joint audio search](docs/voice-search.md), [pitch feedback](docs/melody-search.md),
+[lateral articulation](docs/laterals.md), [dental stops](docs/dental.md),
+[vowel register](docs/vowel-register.md), [pause placement](docs/pause-placement.md),
+[rounded stops](docs/labial.md), [word contrast](docs/word-contrast.md),
+[pitch correction](docs/wheel-residual.md), [vowel filtering](docs/bend-filter.md),
+[source pitch at joins](docs/edge-register.md), [bend-specific samples](docs/bend-variants.md),
+[sample selection for high notes](docs/pitch-reach.md) and [timing before commas](docs/boundary-time.md).
+The Python reference runs on CPU.
+The GPU training tools use PyTorch and Triton. Audiobook listening
+qualification remains open. Recordings and playable banks stay local.
+
+## Historical MIDI baseline
 
 1. **Text → MIDI** predicts pronunciation, timing, pitch and dynamics from bounded
    text context. It selects reusable sample regions and writes notes, pitch bend
@@ -18,12 +79,12 @@ are open. No recordings or playable bank are distributed here.
    The Python reference implements interpolation, looped vowels, articulation,
    a shared pitch wheel and filter controls. At 44.1 kHz and 120 BPM, 22,050 PPQ
    maps one tick to one audio frame.
-3. **Training** will alternate between text-model updates, discrete sample search
+3. **Training** alternates between text-model updates, discrete sample search
    and synthesizer parameter optimization. The reference renderer remains the
    final check after quantization. A neural decoder in playback would defeat the
    hardware objective.
 
-## Quick test
+## Historical baseline quick test
 
 Use Python 3.13, NumPy and SciPy. Run from the repository root.
 
@@ -55,7 +116,7 @@ The stream emits JSON lines carrying MIDI bytes and absolute frame offsets.
 Use espeak-ng for missing live pronunciations and MFA UK G2P for offline
 unknown words. Playback does not need either pronunciation tool.
 
-## Research status
+## Historical benchmark
 
 The protected phase search reduced median pitch jumps on 133 matched
 evaluation joins from 20.47 to 18.44 cents. Cori measured 9.68 cents.

@@ -58,22 +58,72 @@ def estimate(values,summary,model):
     return float(risk),float(locations[index]),index+2
 
 
+def introductory_boundary(words,parse):
+    """Look for a prepositional introduction followed by a personal subject."""
+    if len(words)<5:
+        return None
+    start = int(words[0] in ("and","but","yet","or"))
+    if words[start] not in ("in for by to with towards during without before after at from "
+                            "on under upon through over about of against beyond into as").split():
+        return None
+    subjects = ("i","we","you","she","he","it","they")
+    if not any(w in subjects for w in words[start+3:-1]):
+        return None
+    tree = parse(tuple(words))
+    for i in range(start+3,len(words)-1):
+        if words[i] not in subjects:
+            continue
+        tag,head,relation = tree[i]
+        if (tag!="PRON" or not relation.startswith("nsubj") or head<=i
+                or tree[i-1][0] not in ("NOUN","PROPN")):
+            continue
+        markers = "which who whose that whether how what where when if whom why".split()
+        if (any(t in ("VERB","AUX") for t,_,_ in tree[:i])
+                or set(words[:i]).intersection(markers)):
+            return None
+        # A second subject may indicate a reduced relative clause after
+        # the noun ("the letter I read yesterday there was ...").
+        if any(rel=="expl" or rel.startswith("nsubj") for _,_,rel in tree[head+1:]):
+            return None
+        if sum(map(seconds,words[start:i]))>=1.4 and sum(map(seconds,words[i:]))>=.85:
+            return i
+    return None
+
+
 def locate(text,parse,model):
+    text,pauses = plan_breaks(text,parse,model)
+    return text,set(pauses)
+
+
+def plan_breaks(text,parse,model):
     """Use a comma for phrase planning and return the inferred word boundaries."""
     from speech import phrase_parts,WORD
 
     parts = phrase_parts(text)
     total = 0
-    cuts = set()
+    cuts = {}
+    intro = model.get("intro_ms")
+    if intro is not None and (type(intro) is not int or not 50<=intro<=500):
+        raise ValueError("Expected an introductory pause of 50 to 500 ms")
     for j,part in enumerate(parts):
         tokens = list(WORD.finditer(part))
         if len(tokens)>=4:
             words = [token.group() for token in tokens]
-            risk,confidence,index = estimate(*design(words,parse),model)
-            if risk>=CLAUSE_THRESHOLD and confidence>=LOCATION_THRESHOLD:
+            if "layers" in model:
+                from break_net import cut
+                index = cut(words,parse,model)
+            else:
+                risk,confidence,index = estimate(*design(words,parse),model)
+                if not (risk>=CLAUSE_THRESHOLD and confidence>=LOCATION_THRESHOLD):
+                    index = None
+            duration = model.get("pause_ms",PAUSE_MS)
+            if index is None and intro is not None:
+                index = introductory_boundary(words,parse)
+                duration = intro
+            if index is not None:
                 end = tokens[index-1].end()
                 parts[j] = part[:end]+","+part[end:]
-                cuts.add(total+index)
+                cuts[total+index] = duration
         total += len(tokens)
     return "".join(parts),cuts
 

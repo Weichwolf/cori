@@ -1,0 +1,13 @@
+{
+  "purpose": "Unseen pronunciation checks for the vowel in side and the contrast with said.",
+  "cases": [
+    ["inside", "He said the tickets were still inside."],
+    ["outside", "The weather outside was getting worse."],
+    ["road", "We waited on the other side of the road."],
+    ["bed", "She put the lamp beside the bed."],
+    ["coat", "I can't decide which coat to take."],
+    ["aside", "He stepped aside to let us through."],
+    ["south", "There's a little bookshop on the south side."],
+    ["window", "I said it was outside the window."]
+  ]
+}

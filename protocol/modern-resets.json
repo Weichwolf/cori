@@ -1,0 +1,17 @@
+{
+  "purpose": "New sentence onsets, short replies, returns to narration and paragraph changes.",
+  "cases": [
+    ["a", "“Is that your phone?” “No.” The buzzing stopped."],
+    ["b", "“Keep still,” she whispered. A drone hovered above the garden."],
+    ["c", "The screen went black. Then the lift began to move."],
+    ["d", "“Did you send it?” “Twice.” “Oh dear.”"],
+    ["e", "She turned off the microphone.\n\nOutside, the last tram was pulling away."],
+    ["f", "“It's live!” He dropped the tablet on the sofa."],
+    ["g", "The parcel was here. Where was the key?"],
+    ["h", "“Can you hear me now?” “Just about.”"],
+    ["i", "Nobody had touched the keyboard. Yet the message was gone."],
+    ["j", "“Wait.” She looked at the map again. “We're on the wrong bus.”"],
+    ["k", "The charger was still warm.\n\nBy midnight, every light in the street was out."],
+    ["l", "“A refund?” The woman behind the counter laughed."]
+  ]
+}

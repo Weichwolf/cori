@@ -1,0 +1,17 @@
+{
+  "purpose": "Fresh speech across pauses, including dates, lists and dialogue.",
+  "cases": [
+    ["date", "On Friday, the third of May, the library will close at noon."],
+    ["list", "We need milk, bread, a bag of apples and some tea."],
+    ["keys", "I checked my coat, my desk and the kitchen table, but the keys were gone."],
+    ["door", "When the screen went dark, I heard the front door open."],
+    ["bus", "I missed the bus. Did you get home safely?"],
+    ["quiet", "“Are you sure?” she asked, looking up from her phone."],
+    ["rain", "It rained all night. By morning, the road was under water."],
+    ["delivery", "If the driver calls while I am out at the shops, please ask him to leave the box next door."],
+    ["time", "At a quarter past six on the last day of the summer holidays, the first message arrived."],
+    ["show", "The show on Saturday the fourth of June has been moved to a smaller room, just across the street."],
+    ["office", "By the time we got back to the office after our long walk through the park, everyone had gone home."],
+    ["tip", "Take your time. There is no hurry."]
+  ]
+}

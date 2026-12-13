@@ -1,0 +1,17 @@
+{
+  "purpose": "Probe changes of pace, delayed punch lines, list rhythm and short dialogue.",
+  "cases": [
+    ["a", "She took a breath, opened the app and pressed send."],
+    ["b", "By the time the doors slid open, the platform was empty."],
+    ["c", "I ran down the stairs, across the hall and out into the street."],
+    ["d", "Just a second. Where have I left my glasses?"],
+    ["e", "He gave me the address very carefully, one letter at a time."],
+    ["f", "First the printer stopped, then the lights went out, and then it began to rain."],
+    ["g", "The alarm was silent. My watch, unfortunately, was not."],
+    ["h", "“Hurry up,” she whispered, “or we shall miss the last bus.”"],
+    ["i", "The more he explained the new system, the less I understood it."],
+    ["j", "Without looking up from the screen, she quietly asked me to leave."],
+    ["k", "We tried the bell twice. No answer."],
+    ["l", "I thought we had another hour, but the clock on my phone was wrong."]
+  ]
+}

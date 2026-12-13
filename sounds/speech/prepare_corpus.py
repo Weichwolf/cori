@@ -98,12 +98,21 @@ def recognizer(path):
     return Model(str(path))
 
 
-def spans(text, heard):
+def spans(text, heard, *, bounded=False):
     """Use ASR only to locate passages whose transcript is supported by the book."""
     canonical = clean(text)
     printed = list(WORD.finditer(canonical))
     expected = [word.group() for word in printed]
     observed = [word["word"] for word in heard]
+    edges = set()
+    if bounded:
+        from speech import TITLE_PERIOD
+        # Mask abbreviation periods without moving offsets in the transcript.
+        marked = TITLE_PERIOD.sub(r"\1 ", canonical)
+        for i, word in enumerate(printed):
+            stop = printed[i+1].start() if i+1 < len(printed) else len(marked)
+            if re.search(r"[.!?;:]", marked[word.end():stop]):
+                edges.add(i+1)
     matches = {}
     matcher = SequenceMatcher(None, expected, observed, autojunk=False)
     for first, second, count in matcher.get_matching_blocks():
@@ -113,6 +122,9 @@ def spans(text, heard):
     index = 0
     while index < len(anchors) - 1:
         left = anchors[index]
+        if bounded and left != 0 and left not in edges:
+            index += 1
+            continue
         heard_left = matches[left]
         begin = heard[heard_left]["start"]
         lookahead = index + 1
@@ -127,7 +139,8 @@ def spans(text, heard):
             observed_count = heard_right - heard_left + 1
             shared = lookahead - index + 1
             coverage = shared / max(count, observed_count)
-            if duration >= 2.0 and coverage >= 0.79:
+            if duration >= 2.0 and coverage >= (0.90 if bounded else 0.79) and (
+                    not bounded or right+1 in edges):
                 end = heard[heard_right]["end"]
                 following = (heard[heard_right + 1]["start"]
                              if heard_right + 1 < len(heard) else end + 0.28)
@@ -159,7 +172,7 @@ def export_wav(path, pcm, rate):
         destination.writeframes(pcm)
 
 
-def process_track(task):
+def process_track(task, *, bounded=False):
     row, text, source, destination, ffmpeg, recognizer_model, locked = task
     prefix = f"{row['track']:02}"
     path = source / "audio" / row["name"]
@@ -178,7 +191,7 @@ def process_track(task):
     full_rate = decode(ffmpeg, path, SOURCE_RATE)
     export_wav(destination / "decoded" / f"{prefix}.wav", full_rate, SOURCE_RATE)
     result = list(locked)
-    for index, (start, stop, transcript, coverage) in enumerate(spans(text, heard)):
+    for index, (start, stop, transcript, coverage) in enumerate(spans(text, heard, bounded=bounded)):
         name = f"{prefix}-{index:04}"
         first, last = round(start * ASR_RATE), round(stop * ASR_RATE)
         result.append({"id": name, "track": row["track"], "role": row["role"],

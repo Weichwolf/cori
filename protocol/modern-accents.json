@@ -1,0 +1,11 @@
+{
+  "purpose": "Development listening for pitch peaks, falling accents and contrasts in fresh prose.",
+  "cases": [
+    ["update", "I thought the update was automatic. Apparently, it wasn't."],
+    ["monday", "The interview is on Monday. Why does my calendar say Thursday?"],
+    ["centre", "Right in the centre of the photograph, a little face appeared."],
+    ["refund", "They promised a full refund. A week later, I received eleven pence."],
+    ["laptop", "The laptop was still warm, and the cursor was blinking."],
+    ["behind", "Somebody behind me whispered my name. I didn't turn around."]
+  ]
+}

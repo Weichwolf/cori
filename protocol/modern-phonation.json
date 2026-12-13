@@ -1,0 +1,17 @@
+{
+  "purpose": "Explicitly whispered lines with reporting clauses, for text-only phonation comparisons.",
+  "cases": [
+    ["door", "“Don't open the door,” she whispered."],
+    ["time", "“It's nearly time,” I whispered."],
+    ["call", "“Can you hear me?” he whispered."],
+    ["floor", "“There's someone on the floor above us,” she whispered."],
+    ["safe", "“You're safe now,” he whispered."],
+    ["listen", "“Listen to the wind,” I whispered."],
+    ["bus", "“That's our bus,” she whispered."],
+    ["light", "“Leave the light off,” I whispered."],
+    ["still", "“Keep very still,” he whispered."],
+    ["snow", "“It's snowing,” she whispered."],
+    ["here", "“I'm still here,” I whispered."],
+    ["quiet", "“Please be quiet,” he whispered."]
+  ]
+}

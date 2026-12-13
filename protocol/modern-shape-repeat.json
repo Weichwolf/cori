@@ -1,0 +1,17 @@
+{
+  "purpose": "Fresh stream test of contrasts, list endings and late pitch peaks.",
+  "cases": [
+    ["a", "“Which key did you lose?” He pointed to the car."],
+    ["b", "She knew the password. What she couldn't remember was the name of the website."],
+    ["c", "“No, it's my sister who's moving to London.”"],
+    ["d", "The camera caught the cat, a curious robin and a very large badger."],
+    ["e", "“You walked all the way back?” It was nearly midnight."],
+    ["f", "We waited for the traffic to clear. It never did."],
+    ["g", "“Turn left at the bridge,” she said. “The second bridge.”"],
+    ["h", "The shop was still there. The people inside had changed."],
+    ["i", "“Who on earth would steal a garden bench?”"],
+    ["j", "He had brought his boots, his gloves and absolutely nothing to eat."],
+    ["k", "For a moment the whole stadium held its breath."],
+    ["l", "“It's not your fault,” I said. “It's mine.”"]
+  ]
+}

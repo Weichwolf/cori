@@ -1,0 +1,17 @@
+{
+  "purpose": "Unseen narration for phone timing, unstressed syllables and contrast.",
+  "cases": [
+    ["window", "The woman at the window was watching the children play."],
+    ["meeting", "They moved the meeting to Wednesday, but nobody told me."],
+    ["market", "I bought a little wooden elephant at the market on Saturday."],
+    ["garden", "The garden was completely silent, except for the sound of running water."],
+    ["holiday", "It was supposed to be a holiday. It felt more like work."],
+    ["charge", "I thought you said the delivery was free of charge."],
+    ["corner", "We turned the corner just in time to see the bus disappear."],
+    ["voice", "The voice on the telephone was strangely familiar."],
+    ["distance", "In the distance a train was slowly making its way across the valley."],
+    ["school", "How long does it usually take you to get to school?"],
+    ["notice", "Nobody seemed to notice that the painting was upside down."],
+    ["letter", "For the first time in her life, she had a letter of her own."]
+  ]
+}

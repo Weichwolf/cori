@@ -1,0 +1,17 @@
+{
+  "purpose": "Stress placement across clauses and changes in focus on new contemporary texts.",
+  "cases": [
+    ["seat", "I booked a window seat, and you gave me the aisle."],
+    ["train", "Only the last train stops here after midnight."],
+    ["light", "Was it the red light or the green one that started flashing?"],
+    ["name", "I recognised the voice straight away, but the name escaped me."],
+    ["wrong", "We had the right address and the wrong building."],
+    ["park", "By the time we reached the car park, the rain had stopped."],
+    ["blue", "The blue cable charges the tablet, the white one charges my phone."],
+    ["keys", "You left the keys inside the car again!"],
+    ["shop", "If the shop is closed, why are all the lights still on?"],
+    ["noise", "Then, quite suddenly, the noise from the road died away."],
+    ["early", "She was ten minutes early for a meeting that started an hour late."],
+    ["home", "You can work from home on Monday, but I need you here on Tuesday."]
+  ]
+}

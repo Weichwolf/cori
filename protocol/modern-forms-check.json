@@ -1,0 +1,15 @@
+{
+  "purpose": "Additional connected prose for the best development classifier and article rule.",
+  "cases": [
+    ["battery", "The battery is old, and the screen keeps freezing."],
+    ["ride", "I left my bike at the station and walked home."],
+    ["watch", "Is the watch accurate enough to use indoors?"],
+    ["beans", "We ordered coffee and a bag of beans."],
+    ["phone", "And if I lose my phone, what happens then?"],
+    ["read", "Please read the email and tell me what you think."],
+    ["app", "The app is free and easy to install."],
+    ["air", "The air was cool and still after the storm."],
+    ["lift", "I pressed the button and waited for the lift."],
+    ["door", "And just like that, the doors opened."]
+  ]
+}

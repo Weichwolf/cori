@@ -1,0 +1,8 @@
+{
+  "cases": [
+    ["invoice", "The invoice is in the shared folder. Could you check the date before you send it back?"],
+    ["button", "I said the blue button, not the green one. Well, that explains the noise."],
+    ["battery", "When the lift stopped, the display was still lit. A moment later, even that went dark."],
+    ["crack", "She left the window open a crack. Beneath the hiss of the traffic, she could just hear the rain."]
+  ]
+}

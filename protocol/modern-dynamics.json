@@ -1,0 +1,15 @@
+{
+  "purpose": "Fresh English prose for vowel contrast, stress, pacing and questions.",
+  "cases": [
+    ["green", "I ordered the green charger, and they sent me a grey one."],
+    ["phone", "Did you leave your phone on the train again?"],
+    ["code", "The new code worked once, then the screen went blank."],
+    ["early", "You said the early flight was cheaper!"],
+    ["night", "At midnight the whole street lit up with blue light."],
+    ["drive", "Please save the recording to a different drive."],
+    ["voice", "Whose voice did you hear in the video?"],
+    ["key", "My spare key was in the pocket of my raincoat."],
+    ["update", "After the update, the camera refused to focus."],
+    ["door", "We could see the parcel on the doorstep, but nobody was home."]
+  ]
+}

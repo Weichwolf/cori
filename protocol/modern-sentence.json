@@ -1,0 +1,17 @@
+{
+  "purpose": "Development listening for pitch accents, clause transitions and questions in contemporary English.",
+  "cases": [
+    ["post", "When the parcel finally arrived, the box was empty."],
+    ["train", "The last train leaves at midnight, unless the app is wrong again."],
+    ["keys", "You left your keys in the car? But how did you get in?"],
+    ["battery", "I thought the battery was dead. Then the little green light came on."],
+    ["ticket", "She asked for a refund, and they sent her another ticket."],
+    ["name", "He had remembered my password, my address, even the name of my dog."],
+    ["floor", "We ordered a desk for the top floor. The lift had other ideas."],
+    ["cloud", "Why would anyone call it a cloud when it lives in a building?"],
+    ["coffee", "It was the coffee I paid for, not the paper cup."],
+    ["garden", "By the time the rain stopped, half the garden was under water."],
+    ["lamp", "Could you turn the lamp down a little, please?"],
+    ["reply", "No, said Anna softly. I deleted the message myself."]
+  ]
+}

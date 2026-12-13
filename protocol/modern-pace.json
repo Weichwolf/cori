@@ -1,0 +1,15 @@
+{
+  "purpose": "Fresh narrative and dialogue for redistribution of word lengths within clauses.",
+  "cases": [
+    ["light", "There was a light in the window of the house across the road."],
+    ["door", "I stood at the door for a moment, wondering what to say."],
+    ["evening", "For the first time that evening, he looked directly at me."],
+    ["journey", "We had been travelling for almost three hours when the snow began to fall."],
+    ["cold", "It's cold out there. Have you got your coat?"],
+    ["leaves", "The leaves on the trees outside my window had already turned brown."],
+    ["book", "It was a very ordinary book, with a rather extraordinary history."],
+    ["train", "Just before the train pulled away, I saw her face in the crowd."],
+    ["note", "At the bottom of the page someone had written a single word in pencil."],
+    ["bus", "Don't worry about the bus. I'll drive you to the station myself."]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "purpose": "Transitions between quoted speech and narration on both sides of a sentence boundary.",
+  "cases": [
+    ["signal", "I held up the phone. “Have you got a signal?”"],
+    ["street", "“That's my street,” she said, staring at the map."],
+    ["team", "“Did we win?” he asked, almost out of breath."],
+    ["bell", "The bell sounded again. “Oh, for goodness' sake!”"],
+    ["wait", "“Just a minute,” I said. “There's someone at the door.”"],
+    ["school", "She took my hand and whispered, “I don't want to go to school.”"],
+    ["coin", "“How much?” I asked. The man held up a single coin."],
+    ["book", "He closed the book. “Shall we leave the rest for tomorrow?”"],
+    ["sleep", "“You look tired,” he said. “Did you sleep at all?”"],
+    ["hours", "“Three hours!” she exclaimed, reaching for her bag."],
+    ["name", "Nobody moved until a small boy said, “That's my name.”"],
+    ["story", "“The trouble is,” she began, “I know how this story ends.”"]
+  ]
+}

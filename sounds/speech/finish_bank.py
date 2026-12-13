@@ -44,9 +44,9 @@ def vowels(corpus, tracks):
     return regions
 
 
-def sustain(audio, label, track, centre):
+def sustain(audio, label, track, centre, half=882):
     """Reject unstable pitch and require two matching rising crossings."""
-    first, last = centre - 882, centre + 882
+    first, last = centre - half, centre + half
     left, p = level_and_pitch(audio, first)
     right, q = level_and_pitch(audio, last)
     if not (150 <= p <= 305 and abs(p - q) < 16 and min(left, right) > -33):
@@ -188,6 +188,11 @@ def build(corpus, base, phrase, output, reserve=0):
     model.update(din_schedule=True, pitch_feedback=.7, bend_timing=.7, glide_ms=3)
     (output / "phrase-model.json").write_text(json.dumps(model, separators=(",", ":")))
     other = sum(p.stat().st_size for p in output.glob("*.json"))
+    write_fitted(output, bank, entries, other, reserve)
+
+
+def write_fitted(output, bank, entries, other, reserve=0):
+    """Pack the lowest-cost eligible entries until all serialized metadata fits."""
     options = iter(compression_options(entries))
     while True:
         manifest = serialize(bank, entries)

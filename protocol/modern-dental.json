@@ -1,0 +1,15 @@
+{
+  "purpose": "Contrast dental fricatives with stops in fresh English.",
+  "cases": [
+    ["thank", "I wanted to thank you for your help."],
+    ["thanks", "Thanks for coming back so soon."],
+    ["theory", "In theory, the train should arrive at noon."],
+    ["themes", "The themes of the two books are very different."],
+    ["thieves", "The thieves had left the back door open."],
+    ["theories", "She had several theories about the empty room."],
+    ["theorem", "I can still remember the proof of that theorem."],
+    ["theorists", "The theorists agreed on very little."],
+    ["tank", "Thomas filled the tank before leaving."],
+    ["thames", "We crossed the Thames just before dark."]
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "purpose": "Pitch movement, expressive dialogue, ordinary prose and a sustained narrative turn.",
+  "cases": [
+    ["rain", "By the time the rain stopped, the little street was almost dry."],
+    ["door", "“Don't open the door!” she called. “The cat's still in here.”"],
+    ["open", "The café opens at eight, but the kitchen doesn't start serving until nine."],
+    ["green", "I said the green one, not the blue one."],
+    ["home", "“You're home already?” He glanced at the clock."],
+    ["secret", "There was something she had meant to tell him, something quite small, which suddenly seemed terribly important."],
+    ["light", "As the last ferry left the harbour, a single light appeared in the window of the old hotel."],
+    ["late", "Of all the days for the lift to break down, why did it have to be today?"],
+    ["list", "In the bag were two keys, a train ticket and a very old mobile phone."],
+    ["quiet", "“It's all right,” she whispered. “I'm here.”"],
+    ["card", "The machine accepted my card, took the money, and then asked me to pay again."],
+    ["piano", "Somewhere upstairs, a child was playing the same four notes on the piano."]
+  ]
+}
