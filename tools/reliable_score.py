@@ -31,7 +31,7 @@ def movement(values, valid, group):
     return {"step": steps, "clause": np.concatenate(centred, 1) if centred else steps[:, :0]}
 
 
-def compare(root, names, *, remainder=False, retimed=False):
+def compare(root, names, *, remainder=False, retimed=False, shape=False):
     panel = sample(False, remainder)
     for key in panel:
         for name in names:
@@ -40,6 +40,7 @@ def compare(root, names, *, remainder=False, retimed=False):
                     raise ValueError("Freeze the complete panel before scoring")
     silence = torch.load(WORK/"inverted/attention.pt", weights_only=True, map_location="cpu")["vocab"]["#"]
     results = []
+    contours = {}
     for key, (clip, group, text, _) in panel.items():
         reference(clip, group, root/(key+".wav"), WORK/"dash-joins")
         a, b, i, j = group[0][0], group[-1][1], group[0][2], group[-1][3]
@@ -63,6 +64,9 @@ def compare(root, names, *, remainder=False, retimed=False):
         x = np.stack(values)
         for h, floor in enumerate(FLOORS):
             valid = (x[:, h, :, 3:] >= 2).all(0)
+            if shape and floor == 85:
+                from tools.shape_metrics import evaluate
+                contours[key] = evaluate(x[:, h, :, 1:3], valid, [len(r[4]) for r in group])
             pitch = x[:, h, :, 1:3][:, valid]
             if pitch.shape[1] < 6:
                 continue
@@ -73,6 +77,10 @@ def compare(root, names, *, remainder=False, retimed=False):
             results.append(dict(**extra, key=key, floor=floor, halves=int(valid.sum()), original=float(spread[0]),
                                 pitch=dict(zip(names, mae)), spread=dict(zip(names, spread[1:])),
                                 error=dict(zip(names, abs(spread[1:]-spread[0])))))
+    if shape:
+        from tools.shape_metrics import report
+        (root/"shape.json").write_text(json.dumps(dict(models=names, results=contours), allow_nan=False))
+        report(contours, names)
     (root/"scores.json").write_text(json.dumps(results, indent=2))
     for floor in FLOORS:
         rows = [r for r in results if r["floor"] == floor]
@@ -104,5 +112,6 @@ if __name__ == "__main__":
     cli.add_argument("models", nargs="+")
     cli.add_argument("--remainder", action="store_true")
     cli.add_argument("--retimed", action="store_true", help="Require matching phones while allowing new lengths")
+    cli.add_argument("--shape", action="store_true", help="Also measure within-clause motion at 85 Hz")
     args = cli.parse_args()
-    compare(args.root, args.models, remainder=args.remainder, retimed=args.retimed)
+    compare(args.root, args.models, remainder=args.remainder, retimed=args.retimed, shape=args.shape)

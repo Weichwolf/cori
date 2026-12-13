@@ -210,6 +210,9 @@ class SentencePitch(nn.Module):
 
 
 def sentence_model(config):
+    if "shape" in config:
+        from reading_shape import Shape
+        return Shape(config["width"], config["depth"], config["shape"], choice=config["choice"])
     if "codes" in config:
         from reading_codes import Codes
         return Codes(config["width"], config["depth"], config["codes"], config["residual"], config["choice"])

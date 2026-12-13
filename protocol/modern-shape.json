@@ -1,0 +1,17 @@
+{
+  "purpose": "Unseen corrections, questions, contrast and pitch movement in connected prose.",
+  "cases": [
+    ["a", "“I said the green button, not the red one!”"],
+    ["b", "The parcel was for her neighbour. The apology was for her."],
+    ["c", "“Is that my phone ringing, or yours?”"],
+    ["d", "We could see the harbour, the lighthouse, and, at last, the ferry."],
+    ["e", "“You bought a ticket for tonight?” He looked at the screen again."],
+    ["f", "By the time we got to the beach the fog had lifted."],
+    ["g", "“She rang you?” I had been waiting all morning."],
+    ["h", "The first email was odd. The second was downright alarming."],
+    ["i", "“It's only a scratch,” she said, hiding her hand behind her back."],
+    ["j", "Three flights of stairs, two heavy bags, and no key."],
+    ["k", "She had asked for a quiet room. They gave her one above the bar."],
+    ["l", "“The concert is free. It's the parking that costs a fortune.”"]
+  ]
+}
