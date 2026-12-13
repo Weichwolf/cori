@@ -56,3 +56,12 @@ class StyleTests(unittest.TestCase):
             self.assertEqual(before[0], "t")
         x, _ = pronounce("Thank", {"thank": ("t", "a")}, vocab, clauses=True)
         self.assertEqual(x[1, 2], 2)
+
+    def test_april(self):
+        from cori import pronounce
+        vocab = {p:i for i, p in enumerate(["#", "ej", "p", "ə", "l", "ɹ", "ɪ"], 1)}
+        lexicon = {"april": ("ej", "p", "ə", "l")}
+        x, _ = pronounce("April", lexicon, vocab, clauses=True)
+        self.assertEqual(x[1:-1, 2].tolist(), [2, 3, 6, 7, 5])
+        x, _ = pronounce("April", lexicon, vocab, clauses=True, variants={"april": ("ej", "p")})
+        self.assertEqual(x[1:-1, 2].tolist(), [2, 3])

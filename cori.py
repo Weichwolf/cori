@@ -50,6 +50,7 @@ DENTALS = {
     }.items()
 }
 LEXICON_REPAIRS = {
+    "april": (("ej", "p", "ə", "l"), ("ej", "p", "ɹ", "ɪ", "l")),
     **DENTALS,
     **DIPHTHONGS,
     "reuben": (("ɹ", "iː", "j", "ʉː", "b", "ɛ", "n"), ("ɹ", "ʉː", "b", "ə", "n")),
