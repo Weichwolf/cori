@@ -80,3 +80,14 @@ class StyleTests(unittest.TestCase):
         self.assertEqual(x[1:-1, 2].tolist(), [2, 3, 6, 7, 5])
         x, _ = pronounce("April", lexicon, vocab, clauses=True, variants={"april": ("ej", "p")})
         self.assertEqual(x[1:-1, 2].tolist(), [2, 3])
+
+    def test_hush_has_the_vowel_of_hushed(self):
+        from cori import pronounce
+        vocab = {"#": 1, "h": 2, "ʊ": 3, "ʌ": 4, "ʃ": 5, "p": 6}
+        lexicon = {"hush": ("h", "ʊ", "ʃ"), "push": ("p", "ʊ", "ʃ")}
+        x, _ = pronounce("Hush push", lexicon, vocab, clauses=True)
+        self.assertEqual(x[:, 2].tolist(), [1, 2, 4, 5, 6, 3, 5, 1])
+        x, _ = pronounce("Hush", lexicon, vocab, clauses=True, variants=lexicon)
+        self.assertEqual(x[2, 2], 3)
+        x, _ = pronounce("Hush", lexicon, vocab)
+        self.assertEqual(x[2, 2], 3)

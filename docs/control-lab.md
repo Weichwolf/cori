@@ -21,6 +21,7 @@ The [pitch motion study](neural-shape.md) tests clause register, pitch peaks and
 The [comma timing study](neural-joins.md) evaluates the speech and silence on both sides of a printed comma.
 The [short aside study](neural-asides.md) tests joint timing across two commas and the words between them.
 The [connected speech study](neural-link.md) tests discrete linkage, acoustic supervision and missing final consonants.
+The [acoustic representation study](neural-codec.md) compares mel, continuous and quantized residual prediction with reconstruction.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

@@ -123,6 +123,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             onset.append(0)
         phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
         word_index += 1
+        # Resolve the tied FOOT and STRUT readings consistently with "hushed".
+        if (clauses and token == "hush" and phones == ("h", "ʊ", "ʃ") and "ʌ" in vocab
+                and token not in (variants or {}) and word_index-1 not in choices):
+            phones = ("h", "ʌ", "ʃ")
         # The UK dictionary ties two readings of "meat", listing "me" first.
         if (clauses and token == "meat" and phones == ("m", "iː") and "t" in vocab
                 and token not in (variants or {}) and word_index-1 not in choices):

@@ -1,0 +1,11 @@
+{
+  "purpose": "Check the vowel contrast with push and bush using new lines.",
+  "cases": [
+    ["a", "A hush fell over the room."],
+    ["b", "“Hush, you'll wake the baby.”"],
+    ["c", "We spoke in hushed voices."],
+    ["d", "There's a bird in that bush."],
+    ["e", "“Hush!” said the nurse."],
+    ["f", "Give the door a little push."]
+  ]
+}
