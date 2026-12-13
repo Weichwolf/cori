@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Queue level-matched, blind listening tests and record simple preferences."""
+"""Queue level-matched, blind listening tests and record preferences and ratings."""
 
 import argparse
 from contextlib import contextmanager
@@ -34,6 +34,8 @@ CREATE TABLE IF NOT EXISTS vote (
     submitted TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 """
+CHOICES = ("a", "b", "tie", "both_bad", "a_good", "b_good")
+RATINGS = {2: "++", 1: "+", 0: "=", -1: "-", -2: "--"}
 ASSETS = {
     "/": ("index.html", "text/html; charset=utf-8"),
     "/app.css": ("app.css", "text/css; charset=utf-8"),
@@ -57,7 +59,8 @@ def setup(path):
     with connect(path) as db:
         db.execute("PRAGMA journal_mode = WAL")
         db.execute("BEGIN IMMEDIATE")
-        if db.execute("PRAGMA user_version").fetchone()[0] < 2:
+        version = db.execute("PRAGMA user_version").fetchone()[0]
+        if version < 2:
             db.execute(TRIAL_SCHEMA)
             previous = db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='vote'").fetchone()
             if previous:
@@ -66,7 +69,12 @@ def setup(path):
             if previous:
                 db.execute("INSERT INTO vote SELECT trial_id, choice, submitted FROM vote_previous")
                 db.execute("DROP TABLE vote_previous")
-            db.execute("PRAGMA user_version = 2")
+        if version < 3:
+            db.execute("ALTER TABLE vote ADD COLUMN a_rating INTEGER CHECK (a_rating IN (-2,-1,0,1,2))")
+            db.execute("""ALTER TABLE vote ADD COLUMN b_rating INTEGER
+                          CHECK ((b_rating IS NULL) = (a_rating IS NULL)
+                                 AND b_rating IN (-2,-1,0,1,2))""")
+            db.execute("PRAGMA user_version = 3")
 
 
 def matched_waves(a, b):
@@ -139,15 +147,19 @@ def pending(db):
 def scores(path):
     with connect(path) as db:
         counts = {}
-        for panel, a, b, choice in db.execute(
-            """SELECT panel, a_model, b_model, choice FROM trial
+        for panel, a, b, choice, a_rating, b_rating in db.execute(
+            """SELECT panel, a_model, b_model, choice, a_rating, b_rating FROM trial
                LEFT JOIN vote ON id = trial_id ORDER BY number"""
         ):
             key = (panel, *sorted((a, b)))
             results = counts.setdefault(
                 key, {"panel": panel, "wins": {a: 0, b: 0}, "very_good": {a: 0, b: 0},
-                      "ties": 0, "both_bad": 0, "pending": 0}
+                      "ties": 0, "both_bad": 0, "pending": 0,
+                      "ratings": {model: dict.fromkeys(RATINGS.values(), 0) for model in (a, b)}}
             )
+            if a_rating is not None:
+                results["ratings"][a][RATINGS[a_rating]] += 1
+                results["ratings"][b][RATINGS[b_rating]] += 1
             if choice in ("a", "b"):
                 results["wins"][a if choice == "a" else b] += 1
             elif choice in ("a_good", "b_good"):
@@ -210,9 +222,22 @@ def handler(path):
                 if not 0 < length <= 256:
                     raise ValueError("Invalid body length")
                 request = json.loads(self.rfile.read(length))
-                trial, choice = request["id"], request["choice"]
-                if not isinstance(trial, str) or choice not in ("a", "b", "tie", "both_bad", "a_good", "b_good"):
-                    raise ValueError("Invalid option")
+                trial = request["id"]
+                if not isinstance(trial, str):
+                    raise ValueError("Invalid trial")
+                a_rating = b_rating = None
+                if "choice" in request:
+                    choice = request["choice"]
+                    if choice not in CHOICES or "ratings" in request:
+                        raise ValueError("Invalid choice")
+                else:
+                    ratings = request["ratings"]
+                    a_rating, b_rating = ratings["a"], ratings["b"]
+                    if any(type(rating) is not int or rating not in RATINGS for rating in (a_rating, b_rating)):
+                        raise ValueError("Invalid ratings")
+                    choice = "tie"
+                    if a_rating != b_rating:
+                        choice = "a" if a_rating > b_rating else "b"
             except (ValueError, TypeError, KeyError):
                 self.json({"error": "Invalid vote"}, 400)
                 return
@@ -221,8 +246,9 @@ def handler(path):
                     self.json({"error": "Trial not found"}, 404)
                     return
                 db.execute(
-                    "INSERT INTO vote (trial_id, choice) VALUES (?, ?) ON CONFLICT(trial_id) DO NOTHING",
-                    (trial, choice),
+                    """INSERT INTO vote (trial_id, choice, a_rating, b_rating) VALUES (?, ?, ?, ?)
+                       ON CONFLICT(trial_id) DO NOTHING""",
+                    (trial, choice, a_rating, b_rating),
                 )
                 next_trial = pending(db)
             self.json(next_trial)
