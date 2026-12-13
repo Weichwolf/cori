@@ -29,7 +29,8 @@ def mel_samples(path, times):
     return torch.lerp(bands[left], bands[right], (position-left)[:, None])
 
 
-def compare(root, key, names, symbols, ranges):
+def matched_phones(root, key, names, symbols, ranges):
+    """Yield both phone clocks for words with identical pronunciations."""
     rendered = root/"frozen"
     original = root/"scored"
     reading = np.load(rendered/names[0]/(key+".npy"))
@@ -50,9 +51,6 @@ def compare(root, key, names, symbols, ranges):
     anchors = grid_words[ranges["start"]:ranges["start"]+words[-1]+1]
     if len(anchors) != words[-1]+1:
         raise ValueError(f"Mismatched word count for {key}")
-    labels = []
-    reference_times, reading_times = [], []
-    phases = np.array([.30,.50,.70])
     for i, (left, right, _) in enumerate(anchors):
         reference = [(a, b, p) for a, b, p in grid_phones if left <= (a+b)/2 <= right]
         predicted = []
@@ -61,8 +59,15 @@ def compare(root, key, names, symbols, ranges):
                 phone = vocab[int(reading[a, 2])]
                 if phone != "#":
                     predicted.append((a*STEP/RATE, b*STEP/RATE, phone))
-        if [p for _, _, p in reference] != [p for _, _, p in predicted]:
-            continue
+        if [p for _, _, p in reference] == [p for _, _, p in predicted]:
+            yield i, reference, predicted
+
+
+def compare(root, key, names, symbols, ranges):
+    labels = []
+    reference_times, reading_times = [], []
+    phases = np.array([.30, .50, .70])
+    for _, reference, predicted in matched_phones(root, key, names, symbols, ranges):
         for (a, b, label), (x, y, _) in zip(reference, predicted, strict=True):
             if label[0] not in VOWELS or min(b-a, y-x) < .035:
                 continue
@@ -71,9 +76,9 @@ def compare(root, key, names, symbols, ranges):
             labels.append(label)
     if not labels:
         return None
-    target = mel_samples(original/"clips/cori"/(key+".wav"), np.array(reference_times))
+    target = mel_samples(root/"scored/clips/cori"/(key+".wav"), np.array(reference_times))
     times = np.array(reading_times)
-    output = torch.stack([mel_samples(rendered/m/(key+".wav"), times) for m in names])
+    output = torch.stack([mel_samples(root/"frozen"/m/(key+".wav"), times) for m in names])
     shape, transport = differences(output, target)
     return dict(key=key, phones=labels,
                 envelope=shape.reshape(len(names), -1, 3).mean(-1).mul(20/np.log(10)).tolist(),
