@@ -1,0 +1,20 @@
+{
+  "cases": [
+    [
+      "museum",
+      "The museum opens at ten on Sundays. The side entrance is quieter if you are bringing children."
+    ],
+    [
+      "sockets",
+      "Does the room have any sockets by the window, or should I bring an extension lead?"
+    ],
+    [
+      "routes",
+      "I suggested the longer route, not the harder one. The bridge is closed for repairs."
+    ],
+    [
+      "roof",
+      "The tapping on the roof stopped. For the first time that evening, the whole house was quiet."
+    ]
+  ]
+}

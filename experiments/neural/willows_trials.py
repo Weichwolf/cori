@@ -3,6 +3,7 @@
 """Compare matched acoustic continuations with and without new inventory chapters."""
 
 import argparse
+from copy import deepcopy
 import json
 from pathlib import Path
 import sys
@@ -78,12 +79,25 @@ def features(root, state, validation, edition="willows", selected_tracks=None):
                 selected_tracks=selected_tracks)[1:]
 
 
+def reference_mix(mode, device):
+    bands = torch.arange(80, device=device, dtype=torch.float32)
+    if mode == "uniform":
+        return torch.full_like(bands, .5)
+    upper = (.5+(bands-39.5)/32).clamp(.1, .9)
+    if mode == "upper":
+        return upper
+    if mode == "lower":
+        return upper.flip(0)
+    raise ValueError(f"Unknown spectral target mode {mode!r}")
+
+
 def train(state, old, new, output, steps, seed, edition="willows", selected_tracks=None,
-          *, periodic=None, periodicity_weight=0.):
+          *, periodic=None, periodicity_weight=0., target_mode=None):
     net = load_network(state).cuda().eval().requires_grad_(False)
     if hasattr(net, "prominence"):
         # Aligned sentence inputs have no text-inferred pitch correction channel.
         del net.prominence
+    spectral_target = (deepcopy(net), reference_mix(target_mode, "cuda")) if target_mode else None
     for part in (net.condition, net.back, net.mel):
         part.requires_grad_(True)
     if periodic is not None:
@@ -113,9 +127,9 @@ def train(state, old, new, output, steps, seed, edition="willows", selected_trac
                 with torch.random.fork_rng(devices=[torch.cuda.current_device()]):
                     torch.manual_seed(seed+step)
                     extra = new[2].sample(4096, np.random.default_rng(seed+step))
-                values = loss(net, new[0], new[1], extra)
+                values = loss(net, new[0], new[1], extra, spectral_target=spectral_target)
             else:
-                values = loss(net, x, target, old_batch)
+                values = loss(net, x, target, old_batch, spectral_target=spectral_target)
             opt.zero_grad(set_to_none=True)
             error = values[0]+.35*values[1]
             if periodic is not None and step%4 == 0:
@@ -140,6 +154,8 @@ def train(state, old, new, output, steps, seed, edition="willows", selected_trac
              "added_inventory_every": 4 if new is not None else 0, "selected_tracks": selected_tracks}
     if periodic is not None:
         trial["periodicity_weight"] = periodicity_weight
+    if target_mode is not None:
+        trial["spectral_target"] = target_mode
     model = dict(state, net={key: weights[key].cpu() for key in state["net"]}, corpus_trial=trial)
     torch.save(model, output/"neural.pt")
 
@@ -153,8 +169,11 @@ if __name__ == "__main__":
     cli.add_argument("--tracks", nargs="+", type=int, help="Restrict the additional inventory to these track IDs")
     cli.add_argument("--steps", type=int, default=300)
     cli.add_argument("--seeds", type=int, nargs="+", default=[573, 574])
-    cli.add_argument("--periodicity-controls", type=Path,
-                     help="Compare weights 2 and 8 using frozen inventory text controls")
+    trials = cli.add_mutually_exclusive_group()
+    trials.add_argument("--periodicity-controls", type=Path,
+                        help="Compare weights 2 and 8 using frozen inventory text controls")
+    trials.add_argument("--spectral-targets", action="store_true",
+                        help="Compare plain and band-weighted targets from the recording and the parent")
     args = cli.parse_args()
     if args.steps < 1 or len(args.seeds) != len(set(args.seeds)):
         cli.error("Expected positive steps and distinct seeds")
@@ -167,11 +186,17 @@ if __name__ == "__main__":
     old = features(WORK/"dash-joins", parent, VALID)
     new = features(args.inventory, parent, None, args.edition, args.tracks) if args.inventory else None
     periodic = periodicity_inventory(args.periodicity_controls, parent) if args.periodicity_controls else None
-    for weight in (2., 8.) if periodic is not None else (0.,):
-        run = args.output/f"periodicity-{weight:g}" if periodic is not None else args.output
+    if periodic is not None:
+        runs = [(f"periodicity-{w:g}", w, None) for w in (2., 8.)]
+    elif args.spectral_targets:
+        runs = [("plain", 0., None), *((m, 0., m) for m in ("uniform", "upper", "lower"))]
+    else:
+        runs = [("", 0., None)]
+    for label, weight, mode in runs:
+        run = args.output/label
         run.mkdir(exist_ok=True)
         for seed in args.seeds:
             folder = run/str(seed)
             folder.mkdir()
             train(parent, old, new, folder, args.steps, seed, args.edition, args.tracks,
-                  periodic=periodic, periodicity_weight=weight)
+                  periodic=periodic, periodicity_weight=weight, target_mode=mode)

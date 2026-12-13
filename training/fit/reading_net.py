@@ -29,7 +29,7 @@ def movement(pitch, target, voiced):
     return sum(terms)/max(1, len(terms))
 
 
-def loss(net, inputs, targets, ids, contour=False, intervals=False):
+def loss(net, inputs, targets, ids, contour=False, intervals=False, *, spectral_target=None):
     valid = ids >= 0
     rows = inputs[ids].float().masked_fill(~valid[..., None], 0)
     target = targets[ids].float()
@@ -40,6 +40,11 @@ def loss(net, inputs, targets, ids, contour=False, intervals=False):
     teacher = torch.stack((tone, voiced, power), -1) if net.training else None
     with torch.autocast("cuda", dtype=torch.bfloat16):
         mel, dur, pitch, voice, energy = net(rows[..., :-1], valid, teacher)
+        if spectral_target is not None:
+            parent, reference_mix = spectral_target
+            with torch.no_grad():
+                parent_mel = parent(rows[..., :-1], valid)[0]
+                target = torch.lerp(parent_mel, target, reference_mix)
     def mean(cost, weight=valid):
         return (cost*weight).sum()/weight.sum().clamp_min(1)
     clock = rows[..., -3]
