@@ -13,19 +13,26 @@ Extract the release archive and enter its `cori-coreml` directory.
 Use a Python environment with PyTorch, NumPy, SciPy and safetensors.
 Install Core ML Tools on Apple silicon macOS. The package targets
 macOS 15 or newer. Install eSpeak NG for words outside the dictionary.
-Streaming to a Mac terminal can use `ffplay`. The waveform and model
-data are local after installation.
+Install `ffplay` on macOS, or `paplay`, `aplay` or `ffplay` on Linux,
+for live playback. The waveform and model data are local after installation.
 
 ```sh
 python -m pip install torch numpy scipy safetensors
 python -m pip install coremltools  # on Apple silicon macOS
 
 python cori.py --verify-bundle
-python cori.py --diagnostics 'I thought you meant the letter by the window.' -o trial.wav
-python cori.py 'I thought you meant the letter by the window.'
+python cori.py --diagnostics 'I thought you meant the letter by the window.'
+python cori.py 'I thought you meant the letter by the window.' -o trial.wav
 printf '%s\n' 'When the door opened, nobody moved.' '' '“Did you hear that?” she asked.' \
   | python cori.py --diagnostics --stream -o stream.wav
 ```
+
+With text on the command line, the player starts as audio is generated
+and plays it at normal speed. Use `-o FILE.wav` to render a WAV at
+synthesis speed or `-o -` for raw mono 22,050 Hz signed 16-bit
+little-endian PCM on stdout. Use `--stream` to read text from stdin.
+Without `-o`, this mode plays in a terminal and writes raw PCM when
+stdout is redirected.
 
 The CLI reports the selected backend on stderr with `--diagnostics`.
 Automatic selection uses Core ML on supported Apple silicon macOS,

@@ -142,9 +142,9 @@ def pcm(mel, decoder, layer=None, *, gain=None):
         yield np.rint(np.clip(samples, -1, 1)*32000).astype("<i2").tobytes()
 
 
-def write(blocks, output):
-    """Write raw mono PCM16 on stdout, or finalize a seekable WAV at EOF."""
-    if output is None and sys.stdout.isatty():
+def write(blocks, output, *, playback=False):
+    """Play PCM16, write it to stdout, or save a WAV for an explicit path."""
+    if output is None and (playback or sys.stdout.isatty()):
         if player := shutil.which("paplay"):
             cmd = [player, "--raw", "--channels=1", "--format=s16le", f"--rate={RATE}"]
         elif player := shutil.which("aplay"):
@@ -153,8 +153,9 @@ def write(blocks, output):
             cmd = [player, "-nodisp", "-autoexit", "-loglevel", "error", "-f", "s16le",
                    "-ar", str(RATE), "-ch_layout", "mono", "-i", "-"]
         else:
-            raise ValueError("Install a PCM player (paplay, aplay or ffplay), pipe stdout or use -o")
-        with subprocess.Popen(cmd, stdin=subprocess.PIPE) as process:
+            raise ValueError("Install a PCM player (paplay, aplay or ffplay), use -o - for raw PCM, "
+                             "or use -o FILE to save a WAV")
+        with subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.DEVNULL) as process:
             for block in blocks:
                 process.stdin.write(block)
                 process.stdin.flush()
