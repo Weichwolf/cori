@@ -40,7 +40,7 @@ the reference audio. Keep the text under
 
 Use Gutenberg 27805 as the transcript. Exclude illustration captions and
 chapter announcements from the cuts. Reserve sections 11–12 before any
-fitting. [The development panel](../protocol/willows-development.json)
+fitting. [The development panel](../experiments/protocols/willows-development.json)
 specifies eight paragraphs by text position and pins the edition hash.
 
 Compare Vosk and a GPU Whisper small.en locator using the same strong
@@ -136,23 +136,23 @@ inv="$base/windowed-inventory"
 asr="$PWD/local/whisper-align"
 libs="$PWD/.venv/lib/python3.13/site-packages/nvidia"
 export LD_LIBRARY_PATH="$libs/cublas/lib:$libs/cudnn/lib:${LD_LIBRARY_PATH:-}"
-PYTHONPATH="$asr/deps" python tools/prepare_willows.py "$base" "$inv" \
+PYTHONPATH="$asr/deps" python -m training.corpus.prepare_willows "$base" "$inv" \
   local/cori-speech/vosk-model-small-en-us-0.15 --whisper-model "$asr/small-en"
 mfa align "$inv/clips" english_uk_mfa english_mfa "$inv/mfa-aligned" \
   --num_jobs 4 --single_speaker --temporary_directory "$inv/mfa-work" --clean
 ln -s "$inv/mfa-aligned/cori" "$inv/textgrids"
-python sounds/speech/control_data.py "$inv" "$inv/control-all" --jobs 4
-python sounds/speech/control_clause.py "$inv" "$inv/control-all" "$inv/clause-units.json"
-python sounds/speech/reading_data.py "$inv" "$inv/clause-units.json" "$inv/mel22"
-python tools/willows_trials.py "$base/four-book-baseline"
-python tools/willows_trials.py "$base/five-book-pilot" --willows "$inv"
-python tools/willows_panel.py "$base/book.txt" "$base/frozen-panel" \
+python -m training.corpus.control_data "$inv" "$inv/control-all" --jobs 4
+python -m training.corpus.control_clause "$inv" "$inv/control-all" "$inv/clause-units.json"
+python -m training.corpus.reading_data "$inv" "$inv/clause-units.json" "$inv/mel22"
+python -m experiments.neural.willows_trials "$base/four-book-baseline"
+python -m experiments.neural.willows_trials "$base/five-book-pilot" --willows "$inv"
+python -m experiments.evaluation.willows_panel "$base/book.txt" "$base/frozen-panel" \
   --model parent local/cori-speech/neural/neural.pt \
   --model old-573 "$base/four-book-baseline/573/neural.pt" \
   --model old-574 "$base/four-book-baseline/574/neural.pt" \
   --model mixed-573 "$base/five-book-pilot/573/neural.pt" \
   --model mixed-574 "$base/five-book-pilot/574/neural.pt"
-PYTHONPATH="$asr/deps" python tools/willows_score.py \
+PYTHONPATH="$asr/deps" python -m experiments.evaluation.willows_score \
   "$base" "$base/frozen-panel" "$base/reference-score" --whisper-model "$asr/small-en"
 ```
 
@@ -189,7 +189,7 @@ the selected sources separately.
 
 Pin Gutenberg 974. Inventory contains complete chapters I–X. Reserve
 XI–XIII, which cover archive sections 11–15 because XI and XII each span
-two files. The [development protocol](../protocol/secret-agent-development.json)
+two files. The [development protocol](../experiments/protocols/secret-agent-development.json)
 fixes eight paragraphs of XIII before extracting any reference audio.
 The complete chapter is also available for long-form text-only playback.
 
@@ -221,15 +221,15 @@ reserved recordings in its default mode.
 ```sh
 base="$PWD/local/cori-speech/catalog-92/sources/secret-agent-v2"
 inv="$base/inventory"
-python tools/screen_catalogue.py local/cori-speech/catalog-92/source-screen \
+python -m training.corpus.screen_catalogue local/cori-speech/catalog-92/source-screen \
   10425 9288 7967 9783 6973 1868 1535 4247 22230 19079 21236 20087 7304
-python tools/fetch_catalogue_book.py secret-agent "$base"
-PYTHONPATH="$asr/deps" python tools/prepare_willows.py "$base" "$inv" \
+python -m training.corpus.fetch_catalogue_book secret-agent "$base"
+PYTHONPATH="$asr/deps" python -m training.corpus.prepare_willows "$base" "$inv" \
   local/cori-speech/vosk-model-small-en-us-0.15 --edition secret-agent --whisper-model "$asr/small-en"
 # Run MFA, control_data, control_clause, and reading_data as above on "$inv".
-python tools/willows_trials.py "$base/five-chapters" --edition secret-agent \
+python -m experiments.neural.willows_trials "$base/five-chapters" --edition secret-agent \
   --inventory "$inv" --tracks 501 503 505 507 509
-python tools/willows_trials.py "$base/ten-chapters" --edition secret-agent --inventory "$inv"
+python -m experiments.neural.willows_trials "$base/ten-chapters" --edition secret-agent --inventory "$inv"
 ```
 
 Use `--edition secret-agent` when freezing the development panel and

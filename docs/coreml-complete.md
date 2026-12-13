@@ -57,8 +57,8 @@ processing time by generated audio duration.
 
 ```sh
 text='“Have you read the letter?” she asked. “I read it on the way to work,” said the driver.'
-python tools/benchmark_coreml.py "$text" --backend auto
-python tools/benchmark_coreml.py "$text" --backend cpu
+python -m inference.benchmark_coreml "$text" --backend auto
+python -m inference.benchmark_coreml "$text" --backend cpu
 ```
 
 On the MacBook Neo, measure Core ML's CPU, GPU and Neural Engine
@@ -74,7 +74,13 @@ Create a new output directory.
 . local/env.sh
 python -m pip install --target local/coreml-deps 'coremltools==9.0' 'numpy==2.2.6'
 CUDA_VISIBLE_DEVICES='' PYTHONPATH="$PWD/local/coreml-deps" \
-  python tools/export_complete_coreml.py local/complete-coreml
+  python -m training.export.export_complete_coreml local/complete-coreml
+```
+
+Stage the exported assets with the inference package and upstream notices.
+
+```sh
+python -m training.export.package_complete_coreml local/complete-coreml local/notices local/cori-coreml
 ```
 
 The manifest records the SHA-256 of the source Cori checkpoint and
