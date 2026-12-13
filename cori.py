@@ -123,6 +123,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             onset.append(0)
         phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
         word_index += 1
+        # The UK entry for hears loses the second vowel of hear.
+        if (clauses and token == "hears" and phones == ("c\u0327", "ɪ", "z") and "ə" in vocab
+                and token not in (variants or {}) and word_index-1 not in choices):
+            phones = (*phones[:-1], "ə", "z")
         # Resolve the tied FOOT and STRUT readings consistently with "hushed".
         if (clauses and token == "hush" and phones == ("h", "ʊ", "ʃ") and "ʌ" in vocab
                 and token not in (variants or {}) and word_index-1 not in choices):
@@ -213,6 +217,7 @@ def load_network(state):
         params = state["acoustic"]
         net.acoustic = Acoustic(state["width"], params["mode"], params["width"])
         net.acoustic.load_state_dict(params["weights"])
+        net.acoustic_shape = params.get("shape")
         if params.get("releases"):
             net.register_buffer("release_ids", torch.tensor([vocab[p] for p in ("p", "t", "k", "b", "d", "ɡ")]))
             net.release_silence = vocab[SILENCE]

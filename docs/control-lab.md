@@ -23,6 +23,7 @@ The [short aside study](neural-asides.md) tests joint timing across two commas a
 The [connected speech study](neural-link.md) tests discrete linkage, acoustic supervision and missing final consonants.
 The [acoustic representation study](neural-codec.md) compares mel, continuous and quantized residual prediction with reconstruction.
 The [predicted timing study](neural-retime.md) compares aligned and free phone clocks, voiced phase and waveform supervision.
+The [blind replication](neural-repeat.md) checks longer passages, identical controls, reversals and harmonicity.
 The previous [comma experiment](comma-context.md) belongs to the historical system.
 
 ## Rebuild

@@ -160,6 +160,9 @@ class Reading(Melody):
         mel = self.mel(h).float()*2-6
         if hasattr(self, "acoustic"):
             corrected = self.acoustic(self.mel[0](h), mel, valid)
+            if getattr(self, "acoustic_shape", None):
+                from reading_codec import shape_correction
+                corrected = mel+shape_correction(corrected-mel, voice, self.acoustic_shape)
             if hasattr(self, "release_ids"):
                 from reading_codec import release_gate
                 gate = release_gate(x, valid, self.release_ids, self.release_silence)

@@ -1,0 +1,17 @@
+{
+  "purpose": "Check hears and habitual used to alongside protected lexical and passive readings.",
+  "cases": [
+    ["a", "She hears the key turn in the lock."],
+    ["b", "He always hears the postman first."],
+    ["c", "If anyone hears a noise, let me know."],
+    ["d", "We used to meet here on Saturdays."],
+    ["e", "I used to live above a bakery."],
+    ["f", "They used to walk to school together."],
+    ["g", "The key was used to open the cupboard."],
+    ["h", "I used a different key this time."],
+    ["i", "I can hear a faint hiss."],
+    ["j", "She used to sing in the choir."],
+    ["k", "He hears her voice in the hall."],
+    ["l", "The tools they used to repair the gate were old."]
+  ]
+}

@@ -61,3 +61,18 @@ def release_gate(x, valid, stops, silence):
     kernel = x.new_tensor([1., 2., 3., 2., 1.]).view(1, 1, 5)/9
     weight = torch.nn.functional.conv1d(mask[:, None].to(x.dtype), kernel, padding=2)
     return weight.transpose(1, 2)*valid.unsqueeze(-1)
+
+
+def shape_correction(delta, voice, mode):
+    """Control how much of a predicted residual reaches voiced harmonics."""
+    if mode == "half":
+        return .5*delta
+    if mode not in ("envelope", "protected"):
+        raise ValueError("Unknown acoustic correction")
+    smooth = torch.nn.functional.avg_pool1d(delta, 9, 1, 4, count_include_pad=False)
+    if mode == "envelope":
+        return smooth
+    # Keep fine structure and overall level of the lowest voiced bands.
+    ramp = torch.linspace(1., 0., delta.size(-1), device=delta.device, dtype=delta.dtype)
+    broad = smooth-smooth.mean(-1, keepdim=True)
+    return torch.lerp(delta, broad*(1-ramp), voice.sigmoid().unsqueeze(-1))
