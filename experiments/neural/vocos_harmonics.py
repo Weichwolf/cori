@@ -80,10 +80,8 @@ def aligned_mel(reader, vocab, name, parts, mel):
     return reader(x, valid, teacher, force_teacher=True)[0]
 
 
-@torch.no_grad()
-def prepare(model, window, bank, hz, edges, reader=None, vocab=None):
+def inventory_passages():
     base = []
-    groups = [[], []]
     for key, name, part, _, _ in panel():
         frames = (part[-1][1]-part[0][0])*RATE/(100*STEP)
         if 90 <= frames <= 650:
@@ -91,6 +89,30 @@ def prepare(model, window, bank, hz, edges, reader=None, vocab=None):
     for (key, name, parts), (loaded, wave, m) in zip(base, load(base), strict=True):
         if loaded != key:
             raise ValueError("Mismatched inventory order")
+        yield key, name, parts, wave, m
+
+
+def harmonic_targets(wave, mel_frames, targets, hz, edges):
+    timepoints = (np.arange(mel_frames)+.5)*STEP/RATE
+    y = wave.cpu().numpy()
+    f0 = track(y, RATE, timepoints, 485)
+    reliable = (f0 > 0) & (hnr(y, timepoints) >= 10.)
+    pitch = torch.as_tensor(f0, device=wave.device, dtype=torch.float32).clamp_min(85.)
+    harmonic_bin = (hz/pitch[:, None]).round().clamp_min(1.)
+    distance = (hz-harmonic_bin*pitch[:, None]).abs()
+    width = (.19*pitch[:, None]).clamp(18., 32.)
+    mask = (-(distance/width).square()*.5).exp()
+    harmonic, power = harmonicity(targets, mask, edges)
+    # Weight only voiced bands with usable power, relative to the same frame.
+    weight = power/(.02*power.sum(-1, keepdim=True)+1e-5)
+    weight = weight.clamp(max=1)*torch.as_tensor(reliable[:, None], device=wave.device)
+    return mask, harmonic, weight
+
+
+@torch.no_grad()
+def prepare(model, window, bank, hz, edges, reader=None, vocab=None):
+    groups = [[], []]
+    for key, name, parts, wave, m in inventory_passages():
         targets = amplitude(wave[None], window)[0]
         logmel = (targets @ bank).clamp_min(1e-5).log()
         x = move_centres(m[None])
@@ -100,19 +122,7 @@ def prepare(model, window, bank, hz, edges, reader=None, vocab=None):
         else:
             alternate = move_centres(aligned_mel(reader, vocab, name, parts, m)).transpose(1, 2)
         hidden = torch.cat([model.backbone(recorded), model.backbone(alternate)])
-        timepoints = (np.arange(len(m))+.5)*STEP/RATE
-        y = wave.cpu().numpy()
-        f0 = track(y, RATE, timepoints, 485)
-        reliable = (f0 > 0) & (hnr(y, timepoints) >= 10.)
-        pitch = torch.as_tensor(f0, device=wave.device, dtype=torch.float32).clamp_min(85.)
-        harmonic_bin = (hz/pitch[:, None]).round().clamp_min(1.)
-        distance = (hz-harmonic_bin*pitch[:, None]).abs()
-        width = (.19*pitch[:, None]).clamp(18., 32.)
-        mask = (-(distance/width).square()*.5).exp()
-        harmonic, power = harmonicity(targets, mask, edges)
-        # Weight only voiced bands with usable power, relative to the same frame.
-        weight = power/(.02*power.sum(-1, keepdim=True)+1e-5)
-        weight = weight.clamp(max=1)*torch.as_tensor(reliable[:, None], device=wave.device)
+        mask, harmonic, weight = harmonic_targets(wave, len(m), targets, hz, edges)
         groups[split(name)].append((hidden.half(), logmel, targets.clamp_min(.015).log(), mask.half(),
                                     harmonic, weight))
     return groups

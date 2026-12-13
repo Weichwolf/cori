@@ -7,6 +7,32 @@ import unittest
 
 @unittest.skipUnless(find_spec("torch"), "Optional neural speech lab")
 class TestAdaptedVocoder(unittest.TestCase):
+    def test_vocos_input_adapter_has_separate_state_and_streaming_context(self):
+        import torch
+        from inference.cli import vocoder
+        from inference.models.vocos_decoder import ASSETS, MelInputAdapter
+        from inference.playback.reading_stream import blocks
+
+        if not (ASSETS/"vocos/pytorch_model.bin").exists():
+            self.skipTest("No local Vocos decoder")
+        with torch.random.fork_rng(devices=[]), torch.inference_mode():
+            torch.manual_seed(881)
+            state = {"vocoder": "vocos"}
+            original = vocoder("cpu", state)
+            mel = torch.randn(1, 87, 80)*.5-5.
+            audio = original(mel)
+            model = MelInputAdapter(12)
+            model.layers[-1].weight.normal_(0, .02)
+            state["vocos_input_adapter"] = {"width": 12, "weights": model.state_dict()}
+            edited = vocoder("cpu", state)
+            self.assertIs(edited.network, original.network)
+            self.assertGreater(edited.context, original.context)
+            result = edited(mel)[0]
+            self.assertFalse(torch.equal(result, audio[0]))
+            torch.testing.assert_close(original(mel), audio, rtol=0, atol=0)
+            streamed = torch.cat(list(blocks(mel, edited, size=17)))
+            torch.testing.assert_close(streamed, result, rtol=1e-4, atol=2e-5)
+
     def test_motion(self):
         import torch
         from experiments.neural.adapt_vocoder import flux

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Optional Vocos inference for Cori's center-aligned 8 kHz mel features."""
 
-from copy import deepcopy
+from copy import copy, deepcopy
 import hashlib
 from pathlib import Path
 import sys
@@ -12,6 +12,28 @@ from inference.models.vocoder import RATE, SIZE, STEP
 
 ASSETS = Path(__file__).resolve().parents[2]/"local/vocoder-alternatives"
 WEIGHTS = "0af7b6f4b153819ada44a917135acf33944cdbb70cde0701eda3d100153799c7"
+INPUT_LIMIT = 1.5
+
+
+class MelInputAdapter(torch.nn.Module):
+    """Bounded correction on the vocoder's native log-Mel clock."""
+
+    context = 4
+
+    def __init__(self, width):
+        super().__init__()
+        self.layers = torch.nn.Sequential(
+            torch.nn.Conv1d(80, width, 5, padding=2), torch.nn.SiLU(),
+            torch.nn.Conv1d(width, width, 5, padding=2), torch.nn.SiLU(),
+            torch.nn.Conv1d(width, 80, 1),
+        )
+        torch.nn.init.zeros_(self.layers[-1].weight)
+        torch.nn.init.zeros_(self.layers[-1].bias)
+
+    def forward(self, mel):
+        delta = self.layers((mel+6).transpose(1, 2)).transpose(1, 2)
+        speech = ((mel.amax(-1, keepdim=True)+8.)*.5).clamp(0, 1)
+        return mel+INPUT_LIMIT*speech*delta.tanh()
 
 
 def move_centres(mel):
@@ -50,6 +72,7 @@ class VocosDecoder:
         network = Vocos(cfg)
         network.load_state_dict(network.convert_state_dict(state))
         self.network = network.to(device).eval()
+        self.input_adapter = None
 
     def adapted(self, weights):
         """Use a fitted synthesis projection with the pinned Vocos backbone."""
@@ -57,9 +80,21 @@ class VocosDecoder:
         decoder.network.out.load_state_dict(weights)
         return decoder
 
+    def corrected(self, config):
+        """Share the vocoder weights and add a checkpoint's input adapter."""
+        decoder = copy(self)
+        device = next(self.network.parameters()).device
+        adapter = MelInputAdapter(config["width"])
+        adapter.load_state_dict(config["weights"])
+        decoder.input_adapter = adapter.to(device).eval()
+        decoder.context = type(self).context+adapter.context
+        return decoder
+
     @torch.inference_mode()
     def native(self, mel):
         """Decode features already measured at the decoder's frame centers."""
+        if self.input_adapter is not None:
+            mel = self.input_adapter(mel)
         audio = self.network(mel.transpose(1, 2))
         if audio.shape != (mel.shape[0], mel.shape[1]*STEP):
             raise ValueError("Unexpected Vocos sample count")
