@@ -138,6 +138,9 @@ class Reading(Melody):
         prob = voice.sigmoid()
         if hasattr(self, "accent"):
             pitch = self.accent(x, valid, pitch, prob, energy)
+        if hasattr(self, "response"):
+            from reading_response import adjust as adjust_response
+            pitch = adjust_response(self.response, pitch, prob, valid)
         control = torch.stack((pitch*prob, prob, energy), -1)
         if teacher is not None:
             # Drop all target prosody for half the clauses. Inference always predicts it.

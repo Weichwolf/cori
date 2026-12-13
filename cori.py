@@ -173,6 +173,9 @@ def load_network(state):
     if reading and "pitch_sources" in state:
         from reading_melody import attach
         attach(net, state)
+    if reading and "response" in state:
+        from reading_response import attach as attach_response
+        attach_response(net, state["response"])
     if reading and "vowel" in state:
         from reading_vowel import Vowel
         net.vowel = Vowel(vocab)
