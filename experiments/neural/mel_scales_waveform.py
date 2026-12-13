@@ -96,7 +96,7 @@ def assess(reader, model, renderer, inner):
     return results
 
 
-def train(parent, cache, output, steps):
+def train(parent, cache, output, steps, harmonic_weight, mode):
     state = torch.load(parent, weights_only=True, map_location="cpu")
     cache = torch.load(cache, weights_only=True, map_location="cpu")
     if not cache.get("decoder_input") or cache["parent"] != digest(parent):
@@ -112,9 +112,12 @@ def train(parent, cache, output, steps):
         fitting.append(groups[0])
         inner.append([batch(groups[1][j:j+4]) for j in range(0, len(groups[1]), 4)])
     output.mkdir(parents=True)
-    record = {"base": assess(reader, None, renderer, inner), "fits": {}}
+    record = {"base": assess(reader, None, renderer, inner), "fits": {},
+              "harmonic_weight": harmonic_weight}
     print("parent", record["base"], flush=True)
     for name, hierarchy, use_wave in FORMS:
+        if mode is not None and name != mode:
+            continue
         for seed in SEEDS:
             torch.manual_seed(seed)
             rng = np.random.default_rng(seed)
@@ -132,7 +135,7 @@ def train(parent, cache, output, steps):
                 loss = frame+.25*envelope+.12*hold+.15*coarse
                 if use_wave and step%3 == 0:
                     wave_error, harmonic_drift = renderer.losses(mel, pack)
-                    loss = loss+.4*wave_error+.35*harmonic_drift
+                    loss = loss+.4*wave_error+harmonic_weight*harmonic_drift
                 opt.zero_grad(set_to_none=True)
                 loss.backward()
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
@@ -164,8 +167,12 @@ if __name__ == "__main__":
     cli.add_argument("cache", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--steps", type=int, default=180)
+    cli.add_argument("--harmonic-weight", type=float, default=.35)
+    cli.add_argument("--mode", choices=[name for name, _, _ in FORMS])
     args = cli.parse_args()
     if args.steps < 1:
         cli.error("Expected a positive number of updates")
+    if not math.isfinite(args.harmonic_weight) or args.harmonic_weight < 0:
+        cli.error("Expected a finite, nonnegative harmonic weight")
     torch.set_num_threads(1)
-    train(args.parent, args.cache, args.output, args.steps)
+    train(args.parent, args.cache, args.output, args.steps, args.harmonic_weight, args.mode)
