@@ -1,0 +1,13 @@
+{
+  "purpose": "Compare fine speech texture on new, text-only readings.",
+  "cases": [
+    ["coast", "At first light, the mist lifted over the cliffs. We could see the coast again."],
+    ["shade", "She shut the door, took off her shoes, and stepped quietly into the shade."],
+    ["letter", "The letter was still in the pocket of his old coat."],
+    ["trays", "Set the trays down gently, please. The cups are still hot."],
+    ["jacket", "“Have you seen my jacket?” She glanced across the hall."],
+    ["theatre", "There were three seats left in the theatre, all in the front row."],
+    ["books", "He stacked the books beside the bed and turned the lamp off."],
+    ["message", "A soft click came from the speaker. “Shall I play the message again?”"]
+  ]
+}

@@ -206,6 +206,7 @@ without a clear listening preference. The selected checkpoint adds a
 [contextual function words](neural-forms.md) to Context. It calibrates
 [pitch movement at four time scales](neural-contour.md).
 The [generator adaptation trials](neural-vocoder.md) tune the final HiFi-GAN layers and measure spectral movement.
+The [reconstruction compensation study](neural-vocoder-reconstruction.md) compares mel and multi-resolution losses through the frozen generator.
 The [pitch reset experiments](neural-resets.md) show why the pitch encoders retain full context.
 The selected reader adds [contextual pause prediction](neural-semantics.md).
 The [word timing and pitch experiments](neural-prominence.md) compare contextual duration corrections.
