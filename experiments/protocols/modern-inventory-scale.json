@@ -1,0 +1,20 @@
+{
+  "cases": [
+    [
+      "harbour",
+      "The harbour office has moved to the far end of the pier. If you reach the blue gate, you have gone too far."
+    ],
+    [
+      "interview",
+      "Did she mean that the interview was online, or that the recording would be posted online later?"
+    ],
+    [
+      "backup",
+      "I asked for the backup, not the original. Please leave the original on the desk."
+    ],
+    [
+      "wind",
+      "The wind dropped quite suddenly. For a moment all we could hear was a loose chain tapping against the wall."
+    ]
+  ]
+}
