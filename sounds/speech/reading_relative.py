@@ -45,10 +45,7 @@ class Relative(nn.Module):
         return 7*self.net(x).tanh()
 
 
-def envelope(text, frames, config, inside=False):
-    segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
-    if not segments:
-        return None
+def reporting_levels(segments, config):
     model = Relative(config["width"]).eval()
     x = torch.tensor([s[-1] for s in segments], dtype=torch.float32)
     results = []
@@ -56,7 +53,14 @@ def envelope(text, frames, config, inside=False):
         for state in config["states"]:
             model.load_state_dict(state)
             results.append(model(x))
-    values = torch.stack(results).mean(0).numpy().clip(-7, 0)
+    return torch.stack(results).mean(0).numpy().clip(-7, 0)
+
+
+def envelope(text, frames, config, inside=False):
+    segments = [s for s in spans(text, inside) if s[-1][0] or not config["tags"]]
+    if not segments and "cadence" not in config:
+        return None
+    values = reporting_levels(segments, config) if segments else []
     f = frames[0].cpu().numpy()
     onset = (f[:, -1] < -1+2/(7*np.exp(f[:, -2]))) & (f[:, 7] == 1)
     starts = np.r_[np.flatnonzero(onset), len(f)]*STEP
@@ -66,6 +70,9 @@ def envelope(text, frames, config, inside=False):
     for (_, k, end, _), gains in zip(segments, values, strict=True):
         for i in range(k, end):
             db[starts[i]:starts[i+1]] = gains[i-k]
+    if "cadence" in config:
+        from reading_cadence import gain
+        db += gain(text, f, config["cadence"])
     # Smooth step changes over 50 ms, independent of decoder block boundaries.
     radius = round(.025*RATE)
     total = np.cumsum(np.pad(db, (radius+1, radius)), dtype=float)

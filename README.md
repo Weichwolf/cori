@@ -12,7 +12,8 @@ separates kite from quite and thin from thing. Two
 [Four learned gains](docs/neural-contour.md) adjust pitch movement at different
 time scales. Four [sentence Transformers](docs/neural-sentence-pitch.md)
 adjust pitch within each word. The [pause models](docs/neural-breaths.md) predict multiple
-pauses inside unpunctuated clauses. A [sentence context model](docs/neural-punctuation.md)
+pauses inside unpunctuated clauses. Two [word ending models](docs/neural-cadence.md)
+adjust pitch and level before internal pauses. A [sentence context model](docs/neural-punctuation.md)
 predicts comma durations and [pauses before reporting clauses](docs/neural-dialogue.md)
 after quoted questions and exclamations. The [reporting voice model](docs/neural-relative.md)
 learns how much quieter to read phrases such as “she asked” after direct speech.

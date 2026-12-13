@@ -33,6 +33,7 @@ FALLBACK = {"e": "ɛ", "aɪ": "aj", "aʊ": "aw", "eɪ": "ej", "ɔɪ": "ɔj",
 # The UK alignment dictionary loses the final diphthong in these entries.
 # Match its specific entries so custom pronunciations still take precedence.
 DIPHTHONGS = {
+    "railway": (("ɹ", "ej", "l", "w", "iː"), ("ɹ", "ej", "l", "w", "ej")),
     "reply": (("ɹ", "ɛ", "p", "l", "i"), ("ɹ", "ɪ", "p", "l", "aj")),
     "cafe": (("k", "a", "f", "i"), ("k", "a", "f", "ej")),
     "cafes": (("k", "ɑ", "f", "ɛ", "s"), ("k", "a", "f", "ej", "z")),
@@ -201,6 +202,9 @@ def load_network(state):
     if "nucleus" in state and ("segments" not in state or
                                state.get("prominence", {}).get("mode") != "pitch"):
         raise ValueError("Nucleus corrections require segment timing and pitch-only prominence")
+    if "cadence" in state and ("nucleus" in state or
+                               state.get("prominence", {}).get("mode") != "pitch"):
+        raise ValueError("Cadence requires pitch-only prominence and a fixed subsequent phone clock")
     if reading and "prominence" in state:
         net.prominence = True
     if reading and "accent" in state:
@@ -295,6 +299,9 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from reading_segments import adjust
         counts = adjust(text, features, counts, vocab[SILENCE], state["segments"],
                         state.get("segment_strength", 1.))
+    if "cadence" in state:
+        from reading_cadence import adjust as adjust_cadence
+        counts, cadence_pitch = adjust_cadence(text, features, counts, vocab[SILENCE], state["cadence"])
     if "nucleus" in state:
         from reading_nucleus import predict as predict_nucleus
         counts, local_pitch = predict_nucleus(text, features, counts, vocab[SILENCE], state["nucleus"])
@@ -304,6 +311,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
                                            inside=inside)
     if "nucleus" in state:
         shift = shift+local_pitch
+    if "cadence" in state:
+        shift = shift+cadence_pitch
     frames = expand(features, counts)
     if "prominence" in state:
         frames = np.column_stack([frames[:, :-2], shift.astype(np.float32), frames[:, -2:]])

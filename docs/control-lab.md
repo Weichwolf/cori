@@ -71,7 +71,9 @@ python tools/relative_levels.py local/relative-train --freeze
 python tools/relative_trials.py local/relative-train "$w/relative"
 python tools/paragraph_trials.py "$w/paragraph"
 python tools/unmarked_layout.py "$w/layout"
-cp "$w/layout/attention.pt" "$w/neural/neural.pt"
+python tools/cadence_data.py local/cadence-train
+python tools/cadence_trials.py local/cadence-train "$w/cadence-joint"
+cp "$w/cadence-joint/ending/attention.pt" "$w/neural/neural.pt"
 ```
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
@@ -195,6 +197,7 @@ The [junction trials](neural-junctions.md) add pitch, level and pause activity t
 The [dialogue trials](neural-dialogue.md) select contextual pauses before reporting clauses.
 The [paragraph timing model](neural-paragraphs.md) uses blank lines and adjacent clause lengths.
 See [sentence phrasing and headings](neural-phrasing.md) for the 16 GPU fits and the selected blank-line timing.
+The [cadence experiment](neural-cadence.md) adjusts pitch and level just before a predicted pause.
 The [phonation trials](neural-phonation.md) compare spectral and waveform changes for whispered speech.
 The [source balance trials](neural-source.md) measure harmonic energy and identify a pronunciation error in Reuben.
 The [reporting voice model](neural-relative.md) learns how far to lower the voice after direct speech.
