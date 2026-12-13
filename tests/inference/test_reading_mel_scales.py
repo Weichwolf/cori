@@ -5,7 +5,7 @@ import numpy as np
 import torch
 
 from inference.models.control_frames import expand
-from inference.models.reading_mel_scales import MelScales, mean_by_group, speech_groups
+from inference.models.reading_mel_scales import DecoderMelScales, MelScales, mean_by_group, speech_groups
 
 
 class MelScalesTests(unittest.TestCase):
@@ -40,6 +40,22 @@ class MelScalesTests(unittest.TestCase):
             output = model(hidden, mel, x, valid)
             self.assertTrue(torch.equal(output[~keep], mel[~keep]))
             self.assertTrue(torch.all(output[keep] > mel[keep]))
+
+    def test_early_conditioning_keeps_hidden_dimensions_and_silence(self):
+        x, valid = self.features()
+        _, _, keep = speech_groups(x, valid, 1)
+        hidden = torch.randn(1, x.size(1), 12)
+        mel = torch.randn(1, x.size(1), 80)
+        model = DecoderMelScales(12, 8, 1, True)
+        out, word, phone = model.conditioned(hidden, mel, x, valid)
+        self.assertTrue(torch.equal(out, hidden))
+        self.assertEqual(word.shape, mel.shape)
+        self.assertEqual(phone.shape, mel.shape)
+        with torch.no_grad():
+            model.frame[-1].bias.fill_(1.)
+        out, _, _ = model.conditioned(hidden, mel, x, valid)
+        self.assertTrue(torch.equal(out[~keep], hidden[~keep]))
+        self.assertTrue(torch.all(out[keep] > hidden[keep]))
 
 
 if __name__ == "__main__":

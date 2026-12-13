@@ -31,7 +31,7 @@ def pooled(values, groups, mask):
 
 
 class MelScales(nn.Module):
-    def __init__(self, input_width, width, silence, hierarchic=False, limit=.8):
+    def __init__(self, input_width, width, silence, hierarchic=False, limit=.8, *, output_width=80):
         super().__init__()
         self.silence = silence
         self.hierarchic = hierarchic
@@ -39,12 +39,12 @@ class MelScales(nn.Module):
         self.features = nn.Sequential(nn.LayerNorm(input_width), nn.Linear(input_width, width), nn.SiLU())
         self.word = nn.Linear(width, 80)
         self.phone = nn.Sequential(nn.Linear(width+80, width), nn.SiLU(), nn.Linear(width, 80))
-        self.frame = nn.Sequential(nn.Linear(width+160, width), nn.SiLU(), nn.Linear(width, 80))
+        self.frame = nn.Sequential(nn.Linear(width+160, width), nn.SiLU(), nn.Linear(width, output_width))
         for head in (self.word, self.phone[-1], self.frame[-1]):
             nn.init.zeros_(head.weight)
             nn.init.zeros_(head.bias)
 
-    def predictions(self, hidden, mel, words, phones, speech):
+    def correction(self, hidden, mel, words, phones, speech):
         features = self.features(hidden)
         if self.hierarchic:
             word = pooled(mel, words, speech)+self.word(pooled(features, words, speech))
@@ -54,9 +54,24 @@ class MelScales(nn.Module):
             word = mel+self.word(features)
             phone = mel+self.phone(torch.cat((features, word), -1))
         delta = self.frame(torch.cat((features, word, phone), -1))
-        corrected = mel+self.limit*delta.tanh()*speech[..., None]
-        return corrected, word, phone
+        return self.limit*delta.tanh()*speech[..., None], word, phone
+
+    def predictions(self, hidden, mel, words, phones, speech):
+        delta, word, phone = self.correction(hidden, mel, words, phones, speech)
+        return mel+delta, word, phone
 
     def forward(self, hidden, mel, frames, valid):
         words, phones, speech = speech_groups(frames, valid, self.silence)
         return self.predictions(hidden, mel, words, phones, speech)[0]
+
+
+class DecoderMelScales(MelScales):
+    """Condition the frozen acoustic decoder through a hidden-state correction."""
+
+    def __init__(self, input_width, width, silence, hierarchic=False, limit=.25):
+        super().__init__(input_width, width, silence, hierarchic, limit, output_width=input_width)
+
+    def conditioned(self, hidden, mel, frames, valid):
+        words, phones, speech = speech_groups(frames, valid, self.silence)
+        delta, word, phone = self.correction(hidden, mel, words, phones, speech)
+        return hidden+delta, word, phone
