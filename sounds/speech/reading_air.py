@@ -59,20 +59,34 @@ def envelope(x, mel):
     return F.interpolate(weight[:, None], scale_factor=STEP, mode="linear", align_corners=False)[:, 0]
 
 
+class Texture(nn.Module):
+    def __init__(self, net):
+        super().__init__()
+        self.air = net.air
+        self.inhale = getattr(net, "inhale", None)
+        self.mix = getattr(net, "inhale_mix", None)
+
+    def forward(self, x, mel, noise):
+        source = mel
+        if self.inhale is not None:
+            from reading_inhale import condition
+            source = condition(self.inhale, x, mel, self.mix)
+        return self.air(source.clamp(-11.51, -4), noise)
+
+
 @torch.inference_mode()
 def texture(net, text, x, mel):
-    if not hasattr(net, "air"):
+    from reading_graphs import exported, run
+    if not (exported() or hasattr(net, "air")):
         return None
     # Identical noise for full and chunked playback without touching global RNG.
     seed = int.from_bytes(hashlib.blake2b(text.encode(), digest_size=8).digest(), "little")
-    noise = torch.randn(*mel.shape[:2], net.air.wave.in_channels,
+    width = net.air_width if exported() else net.air.wave.in_channels
+    noise = torch.randn(*mel.shape[:2], width,
                         generator=torch.Generator().manual_seed(seed))
     x = x.to(mel.device)
-    source = mel
-    if hasattr(net, "inhale"):
-        from reading_inhale import condition
-        source = condition(net.inhale, x, mel, net.inhale_mix)
-    return net.air(source.clamp(-11.51, -4), noise.to(mel.device)), envelope(x, mel)
+    samples = run("breath", lambda: Texture(net), x, mel, noise.to(mel.device))
+    return samples, envelope(x, mel)
 
 
 def blend(audio, layer, offset=0):

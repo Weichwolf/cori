@@ -50,7 +50,7 @@ def convert(ct, model, examples, inputs, output, path):
     print(path, flush=True)
 
 
-def export(args):
+def export(args, *, sizes=ACOUSTIC_SIZES):
     import coremltools as ct
 
     state = torch.load(args.checkpoint, weights_only=True, map_location="cpu")
@@ -66,7 +66,7 @@ def export(args):
         mel = net(features, torch.ones(1, active, dtype=torch.bool))[0]
     columns = features.shape[2]
     args.output.mkdir()
-    for frames in ACOUSTIC_SIZES:
+    for frames in sizes:
         data = torch.nn.functional.pad(features, (0, 0, 0, frames-active))
         valid = (torch.arange(frames)[None] < active).float()
         with torch.no_grad():
@@ -81,7 +81,7 @@ def export(args):
             "audio", args.output/"waveform.mlpackage")
     with args.checkpoint.open("rb") as file:
         manifest = dict(checkpoint_sha256=file_digest(file, "sha256").hexdigest(),
-                        columns=columns, acoustic_frames=ACOUSTIC_SIZES, waveform_frames=WAVEFORM_LIMIT,
+                        columns=columns, acoustic_frames=sizes, waveform_frames=WAVEFORM_LIMIT,
                         rate=RATE, hop=STEP)
     (args.output/"manifest.json").write_text(json.dumps(manifest, indent=2)+"\n")
 

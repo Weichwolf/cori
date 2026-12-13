@@ -129,10 +129,12 @@ class Context(nn.Module):
         super().__init__()
         self.vocab = state["vocab"]
         self.models = nn.ModuleList()
-        for width, weights in state["models"]:
-            model = Roles(len(self.vocab)+2, width)
-            model.load_state_dict(weights)
-            self.models.append(model)
+        from reading_graphs import exported
+        if not exported():
+            for width, weights in state["models"]:
+                model = Roles(len(self.vocab)+2, width)
+                model.load_state_dict(weights)
+                self.models.append(model)
 
     @torch.inference_mode()
     def forward(self, tokens):
@@ -152,8 +154,9 @@ class Context(nn.Module):
                 offset += int(bool(WORD.fullmatch(w)))
         if not selected:
             return {}
-        x = torch.tensor(inputs, device=next(self.parameters()).device)
-        p = torch.stack([m(x).softmax(-1) for m in self.models]).mean(0)
+        from reading_graphs import Ensemble, run
+        x = torch.tensor(inputs, device=next(self.parameters(), torch.empty(0)).device)
+        p = run("roles", lambda: Ensemble(self.models, "softmax"), x)
         result = {}
         for (index, words, i), prob in zip(selected, p.tolist(), strict=True):
             word = words[i]

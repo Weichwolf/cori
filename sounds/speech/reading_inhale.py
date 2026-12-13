@@ -38,9 +38,10 @@ def condition(model, x, mel, mix):
         # early breath as the pause grows from about 0.58 s to 0.93 s.
         duration = 7*x[..., -2:-1].exp()
         strength = ((duration-50)/30).clamp(0, 1)
-        source = torch.lerp(mel, torch.lerp(median, upper, .6), strength)
+        shaped = median+.6*(upper-median)
+        source = mel+strength*(shaped-mel)
     else:
-        source = torch.lerp(median, upper, mix)
+        source = median+mix*(upper-median)
     return torch.where((x[..., 2] == 1).unsqueeze(-1), source, mel)
 
 

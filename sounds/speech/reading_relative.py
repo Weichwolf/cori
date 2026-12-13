@@ -52,15 +52,11 @@ class Relative(nn.Module):
         return 7*self.net(x).tanh()
 
 
-def reporting_levels(segments, config):
-    model = Relative(config["width"]).eval()
+def reporting_levels(segments, config, *, graph="reporting"):
+    from reading_graphs import ensemble
     x = torch.tensor([s[-1] for s in segments], dtype=torch.float32)
-    results = []
     with torch.no_grad():
-        for state in config["states"]:
-            model.load_state_dict(state)
-            results.append(model(x))
-    return torch.stack(results).mean(0).numpy().clip(-7, 0)
+        return ensemble(graph, lambda: Relative(config["width"]), config["states"], x).numpy().clip(-7, 0)
 
 
 def envelope(text, frames, config, inside=False):
@@ -74,7 +70,7 @@ def envelope(text, frames, config, inside=False):
     values = list(reporting_levels(segments, config)) if segments else []
     if inverted:
         segments.extend(inverted)
-        values.extend(reporting_levels(inverted, config["inverted"]))
+        values.extend(reporting_levels(inverted, config["inverted"], graph="inverted_reporting"))
     f = frames[0].cpu().numpy()
     onset = (f[:, -1] < -1+2/(7*np.exp(f[:, -2]))) & (f[:, 7] == 1)
     starts = np.r_[np.flatnonzero(onset), len(f)]*STEP

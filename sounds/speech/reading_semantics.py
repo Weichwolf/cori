@@ -3,10 +3,14 @@
 
 from functools import lru_cache
 import hashlib
+import json
 from pathlib import Path
 
 import torch
 import torch.nn.functional as F
+from torch import nn
+
+from reading_graphs import asset, ensemble, run
 
 ROOT = Path(__file__).resolve().parents[2]/"local/cori-speech/bert"
 HASHES = {
@@ -39,24 +43,43 @@ def encoder(device):
     target = torch.device(device)
     if target.type == "cuda" and target.index is None:
         target = torch.device("cuda", torch.cuda.current_device())
-    return _encoder(str(target))
+    root = asset("bert", ROOT)
+    return _encoder(str(target)) if root == ROOT else _encoder(str(target), root)
 
 
 @lru_cache(maxsize=1)
-def _encoder(device):
+def _encoder(device, root=ROOT):
     try:
         from safetensors import safe_open
     except ImportError as error:
         raise ValueError("Install safetensors for the BERT reader. See docs/neural-semantics.md") from error
-    for filename, digest in HASHES.items():
-        with (ROOT/filename).open("rb") as file:
+    local_hashes = root/"checksums.json"
+    hashes = (json.loads(local_hashes.read_text()) if root != ROOT and local_hashes.is_file() else HASHES)
+    if hashes.keys() != HASHES.keys():
+        raise ValueError("Expected checksums for the tokenizer and text encoder")
+    for filename, digest in hashes.items():
+        with (root/filename).open("rb") as file:
             if hashlib.file_digest(file, "sha256").hexdigest() != digest:
                 raise ValueError(f"Unexpected BERT file {filename}")
-    vocab = {w: i for i, w in enumerate((ROOT/"vocab.txt").read_text().splitlines())}
+    vocab = vocabulary(root/"vocab.txt")
     prefixes = ("bert.embeddings.", *(f"bert.encoder.layer.{i}." for i in range(8)))
-    with safe_open(ROOT/"model.safetensors", framework="pt", device=device) as source:
+    with safe_open(root/"model.safetensors", framework="pt", device=device) as source:
         weights = {k: source.get_tensor(k) for k in source.keys() if k.startswith(prefixes)}
     return vocab, weights
+
+
+@lru_cache(maxsize=2)
+def vocabulary(path):
+    return {w: i for i, w in enumerate(path.read_text().splitlines())}
+
+
+class TextEncoder(nn.Module):
+    def __init__(self, weights):
+        super().__init__()
+        self.weights = weights
+
+    def forward(self, ids):
+        return encode(ids.long(), self.weights, 8)
 
 
 def encode(ids, weights, depth):
@@ -108,7 +131,7 @@ def windows(words, mark, vocab, *, all_words=False):
 
 @torch.no_grad()
 def vectors(clauses, device, *, all_words=False):
-    vocab, weights = encoder(device)
+    vocab = vocabulary(asset("bert/vocab.txt", ROOT/"vocab.txt"))
     tokens, positions = [], []
     for words, mark in clauses:
         for ids, cuts in windows(words, mark, vocab, all_words=all_words):
@@ -116,11 +139,15 @@ def vectors(clauses, device, *, all_words=False):
             tokens.append(ids)
     width = max(map(len, tokens))
     ids = torch.tensor([t+[0]*(width-len(t)) for t in tokens], device=device)
-    x = encode(ids, weights, 8)
+    x = embeddings(ids)
     row, col = torch.tensor(positions, device=device).T
     if all_words:
         return x[row, col]
     return torch.cat((x[row, col-1], x[row, col]), -1)
+
+
+def embeddings(ids):
+    return run("text_encoder", lambda: TextEncoder(encoder(ids.device)[1]), ids)
 
 
 def score(rows, bundle):
@@ -143,9 +170,15 @@ def estimate(x, lengths, bundle):
         if "prior" in bundle:
             p = torch.lerp(p, estimate(x, lengths, bundle["prior"]), .5)
         return p
-    result = []
-    for weights in bundle["states"]:
-        net = network(x.size(1), len(LEVELS)+(2 if bundle["joint"] else 0))
-        net.load_state_dict(weights)
-        result.append(net.eval()(x)[:, :len(LEVELS)].sigmoid())
-    return torch.stack(result).mean(0)
+    class Prior(nn.Module):
+        def __init__(self):
+            super().__init__()
+            self.model = network(x.size(1), len(LEVELS)+(2 if bundle["joint"] else 0))
+
+        def load_state_dict(self, weights):
+            return self.model.load_state_dict(weights)
+
+        def forward(self, values):
+            return self.model(values)[:, :len(LEVELS)].sigmoid()
+
+    return ensemble("boundary_prior", Prior, bundle["states"], x)

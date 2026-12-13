@@ -1,12 +1,12 @@
 # SPDX-License-Identifier: GPL-3.0-only
 from contextlib import redirect_stderr, redirect_stdout
-from io import StringIO
+from io import BytesIO, StringIO, TextIOWrapper
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import call, patch
 
-from cori import main, parse_args
+from cori import main, parse_args, play_bundle
 
 
 class CoriCliTest(unittest.TestCase):
@@ -56,6 +56,41 @@ class CoriCliTest(unittest.TestCase):
         for argv in (["Hello."], ["--stream"]):
             _, args = parse_args([*argv, "--vocoder", "vocos"])
             self.assertEqual((args.engine, args.vocoder), ("neural", "vocos"))
+
+    @patch("cori.read_lexicon")
+    @patch("reading_bundle.Bundle")
+    def test_bundle_plays_text_as_blocks_arrive(self, bundle, _lexicon):
+        bundle.return_value.assets = Path("assets")
+        bundle.return_value.reader.return_value = ("cpu", {}, None)
+        _, args = parse_args(["Hello."])
+        with patch("reading_stream.shutil.which", return_value="paplay"), \
+                patch("reading_stream.subprocess.Popen") as player, redirect_stdout(StringIO()) as stdout:
+            process = player.return_value.__enter__.return_value
+            process.returncode = 0
+
+            def blocks(source, *_args, **_kwargs):
+                self.assertEqual(source.read(), b"Hello.")
+                yield b"\x01\x00"
+                process.stdin.write.assert_called_once_with(b"\x01\x00")
+                yield b"\x02\x00"
+
+            with patch("cori.stream_audio", side_effect=blocks):
+                play_bundle(args, Path("bundle"))
+            self.assertEqual(process.stdin.write.call_args_list, [call(b"\x01\x00"), call(b"\x02\x00")])
+            self.assertEqual(stdout.getvalue(), "")
+
+    @patch("cori.read_lexicon")
+    @patch("reading_bundle.Bundle")
+    def test_bundle_raw_output_contains_only_pcm(self, bundle, _lexicon):
+        bundle.return_value.assets = Path("assets")
+        bundle.return_value.reader.return_value = ("cpu", {}, None)
+        _, args = parse_args(["Hello.", "-o", "-"])
+        pcm = b"\x01\x00\x02\x00"
+        with TextIOWrapper(BytesIO(), encoding="utf-8") as stdout, redirect_stdout(stdout), \
+                patch("cori.stream_audio", return_value=iter([pcm])):
+            play_bundle(args, Path("bundle"))
+            stdout.flush()
+            self.assertEqual(stdout.buffer.getvalue(), pcm)
 
     def test_invalid(self):
         for argv in ([], ["missing", "Hi."], ["pulse", "--stream"], ["Hello.", "--stream"],

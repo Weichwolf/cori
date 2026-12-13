@@ -39,14 +39,10 @@ class Cadence(nn.Module):
 
 
 @torch.inference_mode()
-def predict(text, gaps, config):
+def predict(text, gaps, config, *, graph="cadence"):
     x = torch.from_numpy(features(text, gaps))
-    net = Cadence(config["width"]).eval()
-    values = []
-    for state in config["states"]:
-        net.load_state_dict(state)
-        values.append(net(x))
-    result = torch.stack(values).mean(0)*x.new_tensor(config["scale"])
+    from reading_graphs import ensemble
+    result = ensemble(graph, lambda: Cadence(config["width"]), config["states"], x)*x.new_tensor(config["scale"])
     if config.get("ending"):
         result *= x[:, -1:]
     if "coordination" in config:
@@ -70,5 +66,5 @@ def gain(text, frames, config):
     words = np.cumsum(first & (frames[:, 7] == 1))-1
     pause = (words >= 0) & (frames[:, 2] == config["silence"])
     gaps = np.bincount(words[pause], minlength=words[-1]+1)
-    db = predict(text, gaps, config)[:, 3]*4
+    db = predict(text, gaps, config, graph="cadence_gain")[:, 3]*4
     return np.repeat(np.where((words >= 0) & ~pause, db[words], 0.), STEP)

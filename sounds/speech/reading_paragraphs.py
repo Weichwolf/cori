@@ -32,13 +32,10 @@ def duration(left, mark, right, end, config):
         return config["median"]
     import torch
     x = torch.tensor(cues(left, mark, right, end, True), dtype=torch.float32)
-    net = network(config["width"]).eval()
+    from reading_graphs import ensemble
     with torch.no_grad():
-        values = []
-        for state in config["states"]:
-            net.load_state_dict(state)
-            values.append(float(net(x).item()))
-    return 1000*max(.7, min(2., sum(values)/len(values)))
+        value = ensemble("paragraph", lambda: network(config["width"]), config["states"], x).item()
+    return 1000*max(.7, min(2., value))
 
 
 def quote_seams(text, inside=False):

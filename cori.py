@@ -77,10 +77,16 @@ READERS = ("neural", "attention", "local")
 CHOICES = (*READERS, *ENGINES)
 
 
-@lru_cache(maxsize=1)
-def base_vocoder(device):
+@lru_cache(maxsize=2)
+def _base_vocoder(device, path):
     from vocoder import Vocoder
-    return Vocoder(device)
+    return Vocoder(device, path)
+
+
+def base_vocoder(device):
+    from reading_graphs import asset
+    from vocoder import CHECKPOINT
+    return _base_vocoder(device, asset("generator.ckpt", CHECKPOINT))
 
 
 @lru_cache(maxsize=1)
@@ -313,13 +319,23 @@ def load_network(state):
     return net.eval()
 
 
+class PhoneClock(torch.nn.Module):
+    def __init__(self, net):
+        super().__init__()
+        self.net = net
+
+    def forward(self, features):
+        return self.net.phones(features)[1]
+
+
 def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None,
                  previous_inside=False, reset_history=None, clause_history=None, following=""):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import lexical_stress
+    from reading_graphs import asset, run
     use_stress = state.get("stress") or "accent" in state or "segments" in state or "pace" in state
-    positions = lexical_stress.load(WORK/"hard20/stress.dict") if use_stress else None
+    positions = lexical_stress.load(asset("stress.dict", WORK/"hard20/stress.dict")) if use_stress else None
     breaks = {}
     if "boundaries" in state:
         from reading_boundaries import predict as predict_boundaries
@@ -334,7 +350,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
                                  state.get("pronunciations"), breaks, getattr(net, "roles", None),
                                  getattr(net, "forms", None))
     device = next(net.parameters()).device
-    _, dur = getattr(net, "timing", net).phones(torch.tensor(features, dtype=torch.float32, device=device))
+    dur = run("phone_clock", lambda: PhoneClock(getattr(net, "timing", net)),
+              torch.tensor(features, dtype=torch.float32, device=device))
     dur = dur.cpu()
     counts = (7*dur.exp()).round().long().clamp(3, 25).numpy()
     for i, length in pauses.items():
@@ -509,7 +526,8 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
     if state["kind"] != "reading":
         raise ValueError("Streaming requires a neural acoustic checkpoint")
     device = "cuda" if coreml is None and torch.cuda.is_available() else "cpu"
-    net = load_network(state).to(device)
+    net = (coreml.frontend() if coreml is not None and hasattr(coreml, "frontend")
+           else load_network(state).to(device))
     decoder = coreml if coreml is not None else vocoder(device, state)
     inside = False
     previous = None
@@ -557,6 +575,11 @@ def parse_args(argv=None):
                         help="Select the waveform decoder for a neural acoustic model")
     parser.add_argument("--coreml", type=Path, metavar="PACKAGE_FOLDER",
                         help="Use exported Core ML acoustic and HiFi-GAN packages on macOS")
+    parser.add_argument("--bundle", type=Path, help="Use a complete offline Cori release")
+    parser.add_argument("--backend", choices=("auto", "cpu", "cuda", "coreml"), default="auto",
+                        help="Select a backend for the complete release")
+    parser.add_argument("--diagnostics", action="store_true", help="Report the selected backend on stderr")
+    parser.add_argument("--verify-bundle", action="store_true", help="Verify every file in the release")
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--controls", type=Path, help="Also save a standalone replay bundle")
     parser.add_argument("--models", type=Path, help="Override the local model folder")
@@ -569,7 +592,7 @@ def parse_args(argv=None):
         args.engine = "neural"
     if args.engine not in CHOICES:
         parser.error(f"Unknown engine {args.engine!r}. Use --list for available engines.")
-    if not args.list:
+    if not (args.list or args.verify_bundle):
         if args.stream and (args.text is not None or args.controls or args.engine not in READERS):
             parser.error("Use cori.py --stream with text on stdin")
         if not (args.text or args.stream):
@@ -593,16 +616,61 @@ def write_reading(args, lexicon, state, *, coreml=None):
               playback=not args.stream)
 
 
+def play_bundle(args, folder):
+    from reading_bundle import Bundle
+    from reading_graphs import installed
+
+    bundle = Bundle(folder)
+    if args.verify_bundle:
+        bundle.verify()
+        print("Cori bundle verified.")
+        return
+    if args.backend == "cpu":
+        os.environ["CUDA_VISIBLE_DEVICES"] = ""
+    kind, state, coreml = bundle.reader(args.backend)
+    if args.diagnostics:
+        print(f"Cori backend: {kind}", file=sys.stderr)
+    dictionary = (bundle.assets/"pronunciation.dict" if args.dictionary == WORK/"hard20/pronunciation.dict"
+                  else args.dictionary)
+    lexicon = read_lexicon(dictionary)
+    with installed(coreml, bundle.assets):
+        write_reading(args, lexicon, state, coreml=coreml)
+    if not args.stream and args.output is not None and args.output != Path("-"):
+        print(args.output, flush=True)
+
+
+def play_file(path):
+    player = shutil.which("afplay") or shutil.which("paplay") or shutil.which("aplay")
+    if not player or subprocess.run([player, str(path)]).returncode:
+        print("Playback unavailable. The WAV is saved above.", file=sys.stderr)
+
+
 def main():
     parser, args = parse_args()
+    folder = args.bundle or ROOT/"local/coreml"
+    bundle_present = (folder/"bundle.json").is_file()
 
     def checkpoint(kind):
         folder = args.models or WORK/("neural" if kind in NEURAL or kind in READERS else "lab")
         return folder/(kind+".pt")
     if args.list:
         for kind in CHOICES:
-            print(kind, "ready" if checkpoint(kind).is_file() else "untrained")
+            ready = checkpoint(kind).is_file() or (kind == "neural" and bundle_present)
+            print(kind, "ready" if ready else "untrained")
         return
+    use_bundle = (args.engine == "neural" and not (args.models or args.coreml) and args.vocoder != "vocos")
+    if args.bundle and not use_bundle:
+        parser.error("Use --bundle with the neural engine and the bundled HiFi-GAN decoder")
+    if args.verify_bundle or (use_bundle and (args.bundle or bundle_present)):
+        os.environ["PATH"] = str(ROOT/"local/bin")+os.pathsep+os.environ.get("PATH", "")
+        torch.set_num_threads(min(4, torch.get_num_threads()))
+        try:
+            play_bundle(args, folder)
+        except (ValueError, OSError) as exc:
+            parser.error(str(exc))
+        return
+    if args.backend != "auto":
+        parser.error("--backend requires the complete Cori release")
     model = checkpoint(args.engine)
     if not model.exists():
         parser.error(f"No local checkpoint at {model}. See docs/control-lab.md")
@@ -653,9 +721,7 @@ def main():
         render_pcm(args.engine, controls, state["tables"], dest)
     print(dest, flush=True)
     if not args.output:
-        player = shutil.which("afplay") or shutil.which("paplay") or shutil.which("aplay")
-        if not player or subprocess.run([player, str(dest)]).returncode:
-            print("Playback unavailable. The WAV is saved above.", file=sys.stderr)
+        play_file(dest)
 
 
 if __name__ == "__main__":
