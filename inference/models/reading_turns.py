@@ -84,13 +84,15 @@ def boundary(left, right, inside):
 def enabled(row, config):
     if row is None:
         return False
+    if config.get("within_paragraph") and row[1][3]:
+        return False
     if config.get("dialogue"):
         cues = row[1]
         return not cues[3] and (cues[4] or cues[5] or any(cues[1:3]))
     return not config.get("selective") or eligible(row)
 
 
-def adjust(text, inside, internal, counts, config, previous=None, following=""):
+def adjust(text, inside, internal, counts, config, previous=None, following="", *, streaming=False):
     """Allocate a sentence gap before and after a streamed seam."""
     from inference.models.vocoder import RATE, STEP
     rows = [row for row in seams(text, inside) if enabled(row, config)]
@@ -115,6 +117,11 @@ def adjust(text, inside, internal, counts, config, previous=None, following=""):
     if leading:
         tail = previous[1]
         counts[0] = max(counts[0], mix(counts[0]+tail, next(values))-tail)
+    if streaming and config.get("deferred"):
+        parts = list(clauses(text, complete=True))
+        if parts and parts[-1][1] in MARKS:
+            # Emit a short decay now and allocate the rest when the next text arrives.
+            counts[-1] = min(counts[-1], 6)
     if trailing:
         # Leave room for the next chunk's leading silence. Keep the usual tail
         # whenever it already fits within half of the predicted gap.

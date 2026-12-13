@@ -115,7 +115,8 @@ comparisons above isolate the effects of the trained modules.
 The combined Vocos reader meets the provisional median F0 and word duration
 targets on this Scarlet Letter panel. Secret Agent F0 and both panels'
 mel distance still exceed the respective targets. Keep both seeds as
-listening candidates and investigate the large shared gap errors.
+listening candidates. The [streamed pause study](neural-streamed-pauses.md)
+examines the large shared gap errors.
 
 ## Standalone playback
 

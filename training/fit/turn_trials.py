@@ -79,12 +79,60 @@ def run(root, data):
         torch.save(dict(parent, turns=cfg), root/mode/"attention.pt")
 
 
+def run_deferred(root, data, extra, parent_path):
+    from experiments.neural.history_data import split
+    from training.corpus.corpus_split import SECRET_AGENT_OFFSET
+
+    rows, times, folds = [], [], []
+    for name, text, gaps in [*data, *extra]:
+        track = int(name.split("-")[0])
+        selection = split(name) == 1
+        for row in seams(text):
+            ms = gaps[row[0]]
+            if not row[1][3] and ms <= 3500:
+                rows.append(row)
+                times.append(ms/1000)
+                folds.append((track < SECRET_AGENT_OFFSET, selection))
+    x = inputs(rows, "context", "cuda")
+    y = torch.tensor(times, device="cuda")
+    core, held = torch.tensor(folds, device="cuda").unbind(1)
+    validation = torch.nonzero(held).flatten()
+    parent = torch.load(parent_path, weights_only=True, map_location="cpu")
+    for name, included in (("core", core), ("mixed", torch.ones_like(core))):
+        training = torch.nonzero(included & ~held).flatten()
+        all_rows = torch.nonzero(included).flatten()
+        print(name, len(training), "fitting", len(validation), "held across both inventories", flush=True)
+        start = time.monotonic()
+        torch.cuda.reset_peak_memory_stats()
+        seeds = SEEDS[:2]
+        curve = torch.stack([fit(x, y, training, validation, 32, seed, STEPS[-1]) for seed in seeds])
+        choice = STEPS[int(curve.mean(0).argmin())]
+        states = [fit(x, y, all_rows, None, width=32, seed=seed, steps=choice) for seed in seeds]
+        print(name, curve.mean(0).cpu().numpy().round(2), choice, round(time.monotonic()-start, 2),
+              torch.cuda.max_memory_allocated()//2**20, "MiB", flush=True)
+        opts = dict(mode="context", states=states, width=32, seeds=list(seeds), steps=choice,
+                    within_paragraph=True, deferred=True)
+        for variant in (name, "mixed-classic") if name == "mixed" else (name,):
+            folder = root/variant
+            folder.mkdir()
+            torch.save(dict(parent, turns=dict(opts, deferred=variant != "mixed-classic")), folder/"neural.pt")
+
+
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("root", type=Path)
+    cli.add_argument("--inventory", type=Path, help="Add aligned Secret Agent inventory for deferred pauses")
+    cli.add_argument("--parent", type=Path, help="Continue this reader in the deferred pause comparison")
     args = cli.parse_args()
+    if bool(args.inventory) != bool(args.parent):
+        cli.error("The deferred comparison requires both --inventory and --parent")
     os.environ["CUBLAS_WORKSPACE_CONFIG"] = ":4096:8"
     torch.use_deterministic_algorithms(True)
     torch.set_num_threads(1)
-    run(args.root, training_data(args.root/"train.json"))
-    variants(args.root)
+    data = training_data(args.root/"train.json")
+    if args.inventory:
+        from experiments.neural.turn_data import secret_agent_data
+        run_deferred(args.root, data, secret_agent_data(args.inventory), args.parent)
+    else:
+        run(args.root, data)
+        variants(args.root)
