@@ -96,8 +96,60 @@ def verify_alignment_parent(parent, alignment_parent, expected):
         raise ValueError("Cached text features and clock do not belong to this VITS reader")
 
 
+class WordLabels:
+    """Map cached eSpeak tokens to audited speech and gap spans."""
+
+    def __init__(self, source, voice_config):
+        from piper_tts.phonemize_espeak import EspeakPhonemizer
+
+        config = json.loads(voice_config.read_text())
+        self.phones = {index: symbol for symbol, ids in config["phoneme_id_map"].items()
+                       for index in ids if len(ids) == 1}
+        self.phonemizer = EspeakPhonemizer()
+        self.voice = config["espeak"]["voice"]
+        self.isolated = lru_cache(maxsize=None)(self.isolate)
+        self.sources = alignment_sources(source)
+        self.clauses = {folder: json.loads((folder/"clause-units.json").read_text())
+                        for folder in set(self.sources.values())}
+
+    def isolate(self, word):
+        return "".join(phone for sentence in self.phonemizer.phonemize(self.voice, word)
+                       for phone in sentence if phone not in SEPARATORS|PROSODY)
+
+    def __call__(self, item, ids):
+        key, clip, track = (item[field] for field in ("id", "clip", "track"))
+        check(dict(track=track, id=clip, role="inventory"))
+        prefix, _, offset = key.rpartition("-")
+        if track in VALID or prefix != clip:
+            raise ValueError(f"Unexpected inventory segment {key}")
+        start = int(offset)
+        folder = self.sources[track//100]
+        parts = next((p for p in utterances(self.clauses[folder][clip]) if p[0][0] == start), None)
+        if parts is None:
+            raise ValueError(f"Missing original clause {key}")
+        end = parts[-1][1]
+        words = [word for part in parts for word in part[4]]
+        text = " ".join(" ".join(part[4])+part[5] for part in parts)
+        if text != item["text"] or item["last_sample"]-item["first_sample"] != 441*(end-start):
+            raise ValueError(f"Original clause disagrees with inventory cut {key}")
+        mapping, pronounced = word_groups([self.phones[token] for token in ids.tolist()])
+        if len(pronounced) != len(words):
+            return None, "word_count"
+        support = torch.tensor([similar_phone_sequence(got, self.isolated(word))
+                                for got, word in zip(pronounced, words, strict=True)])
+        if 4*support.sum() < 3*len(words):
+            return None, "pronunciation_support"
+        with np.load(folder/"control-all"/f"{clip}.npz") as source:
+            targets = recorded_groups(source, start, end, parts[0][2], parts[-1][3], len(words))
+        if targets is None or (torch.bincount(mapping, minlength=len(targets)) < 1).any():
+            return None, "reference_clock"
+        groups = torch.zeros(len(targets), dtype=torch.bool)
+        groups[1::2] = support
+        groups[2:-1:2] = support[:-1] & support[1:]
+        return dict(mapping=mapping, targets=targets, support=groups), None
+
+
 def cached_targets(args):
-    from piper_tts.phonemize_espeak import EspeakPhonemizer
     from piper_tts.train.vits.utils import get_cache_id
 
     cache = torch.load(args.aligned, map_location="cpu", weights_only=True, mmap=True)
@@ -108,39 +160,16 @@ def cached_targets(args):
     entries = {row["id"]: (i, row) for i, row in enumerate(manifest["train"], 1)}
     if len(entries) != len(manifest["train"]):
         raise ValueError("Duplicate inventory identifiers")
-    config = json.loads(args.voice.read_text())
-    phones = {index: symbol for symbol, ids in config["phoneme_id_map"].items()
-              for index in ids if len(ids) == 1}
-    phonemizer = EspeakPhonemizer()
-    voice = config["espeak"]["voice"]
-
-    @lru_cache(maxsize=None)
-    def isolated(word):
-        return "".join(phone for sentence in phonemizer.phonemize(voice, word)
-                       for phone in sentence if phone not in SEPARATORS|PROSODY)
-
-    sources = alignment_sources(args.source)
-    clauses = {folder: json.loads((folder/"clause-units.json").read_text())
-               for folder in set(sources.values())}
+    labels = WordLabels(args.source, args.voice)
     reasons = [Counter(), Counter()]
     output = [[], []]
     for fold, group in enumerate(cache["folds"]):
         for row in group:
             number, item = entries[row["id"]]
-            clip, trace = item["clip"], item["track"]
-            check(dict(track=trace, id=clip, role="inventory"))
-            if trace != row["track"] or trace in VALID or row["id"].rsplit("-", 1)[0] != clip:
+            trace = item["track"]
+            if trace != row["track"]:
                 raise ValueError(f"Unexpected frozen alignment {row['id']}")
-            start = int(row["id"].rsplit("-", 1)[1])
-            folder = sources[trace//100]
-            parts = next((p for p in utterances(clauses[folder][clip]) if p[0][0] == start), None)
-            if parts is None:
-                raise ValueError(f"Missing original clause {row['id']}")
-            end = parts[-1][1]
-            words = [word for part in parts for word in part[4]]
-            text = " ".join(" ".join(part[4])+part[5] for part in parts)
-            if text != item["text"] or item["last_sample"]-item["first_sample"] != 441*(end-start):
-                raise ValueError(f"Original clause disagrees with inventory cut {row['id']}")
+            text = item["text"]
             cache_key = get_cache_id(number, text)
             if (args.piper_cache/f"{cache_key}.txt").read_text() != text:
                 raise ValueError(f"Piper cache text changed for {row['id']}")
@@ -148,28 +177,15 @@ def cached_targets(args):
             count = len(ids)
             if count != len(row["hidden"]):
                 raise ValueError(f"Token count changed in Piper cache for {row['id']}")
-            mapping, pronounced = word_groups([phones[token] for token in ids.tolist()])
-            if len(pronounced) != len(words):
-                reasons[fold]["word_count"] += 1
-                continue
-            support = torch.tensor([similar_phone_sequence(got, isolated(w))
-                                    for got, w in zip(pronounced, words, strict=True)])
-            if 4*support.sum() < 3*len(words):
-                reasons[fold]["pronunciation_support"] += 1
-                continue
-            with np.load(folder/"control-all"/f"{clip}.npz") as source:
-                targets = recorded_groups(source, start, end, parts[0][2], parts[-1][3], len(words))
-            if targets is None or (torch.bincount(mapping, minlength=len(targets)) < 1).any():
-                reasons[fold]["reference_clock"] += 1
+            targets, reason = labels(item, ids)
+            if reason:
+                reasons[fold][reason] += 1
                 continue
             durations = row["aligned"].bincount(minlength=count)
             if len(durations) != count or (durations < 1).any():
                 raise ValueError(f"Missing frozen token in {row['id']}")
-            groups = torch.zeros(len(targets), dtype=torch.bool)
-            groups[1::2] = support
-            groups[2:-1:2] = support[:-1] & support[1:]
             output[fold].append(dict(id=row["id"], track=trace, hidden=row["hidden"],
-                                     mas=durations, mapping=mapping, targets=targets, support=groups))
+                                     mas=durations, **targets))
     if any(not group for group in output):
         raise ValueError("Expected matched fitting and validation labels")
     if {row["track"] for row in output[0]} & {row["track"] for row in output[1]}:
@@ -177,11 +193,11 @@ def cached_targets(args):
     return output, reasons
 
 
-def batch(rows, device):
-    lengths = torch.tensor([len(row["mas"]) for row in rows], device=device)
+def batch(rows, device, *, token_key="mas"):
+    lengths = torch.tensor([len(row[token_key]) for row in rows], device=device)
     word_lengths = torch.tensor([len(row["targets"]) for row in rows], device=device)
-    fields = [pad_sequence([row[key].to(device) for row in rows], batch_first=True)
-              for key in ("hidden", "mas", "mapping", "targets", "support")]
+    fields = [pad_sequence([row[key] for row in rows], batch_first=True).to(device)
+              for key in ("hidden", token_key, "mapping", "targets", "support")]
     hidden, mas, mapping, targets, support = fields
     valid = torch.arange(mas.size(1), device=device) < lengths[:, None]
     units = torch.arange(targets.size(1), device=device)
@@ -245,14 +261,14 @@ def evaluate(predictor, inner):
 
 
 @torch.no_grad()
-def save(parent, predictor, file):
+def save(parent, predictor, file, *, stochastic=False):
     with torch.serialization.safe_globals([PosixPath]):
         state = torch.load(parent, map_location="cpu", weights_only=True, mmap=True)
     model = state["state_dict"]
     prefix = "model_g.dp."
     weights = {key: value for key, value in model.items() if not key.startswith(prefix)}
     weights.update({prefix+key: value.cpu() for key,value in predictor.state_dict().items()})
-    params = dict(state["hyper_parameters"], use_sdp=False)
+    params = dict(state["hyper_parameters"], use_sdp=stochastic)
     new = dict(state_dict=weights, hyper_parameters=params,
                **{"pytorch-lightning_version": state["pytorch-lightning_version"]})
     temporary = file.with_suffix(".tmp")
