@@ -14,7 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from training.corpus.corpus_split import (
-    PICTURES_DEVELOPMENT, PICTURES_OFFSET,
+    CAROL_DEVELOPMENT, CAROL_OFFSET, PICTURES_DEVELOPMENT, PICTURES_OFFSET,
     SCARLET_LETTER_DEVELOPMENT, SCARLET_LETTER_OFFSET, SEACOLE_DEVELOPMENT, SEACOLE_OFFSET,
     SECRET_AGENT_DEVELOPMENT, SECRET_AGENT_OFFSET, WILLOWS_DEVELOPMENT, WILLOWS_OFFSET,
 )
@@ -24,6 +24,7 @@ from training.corpus.prepare_corpus import ASR_RATE, WORD, clean, decode, proces
 CHAPTERS = ("I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X", "XI", "XII")
 HEADINGS = re.compile(r'^('+"|".join(CHAPTERS)+r')\n\n[ A-Z".\x27]+\n\n+', re.MULTILINE)
 EDITIONS = {
+    "carol": ("9239", "christmas_carol_7_1410_librivox", CAROL_OFFSET, CAROL_DEVELOPMENT, 5),
     "willows": ("7304", "wind_willows_1306_librivox", WILLOWS_OFFSET, WILLOWS_DEVELOPMENT, 12),
     "secret-agent": ("10425", "secretagent_1607_librivox", SECRET_AGENT_OFFSET, SECRET_AGENT_DEVELOPMENT, 15),
     "scarlet-letter": ("9288", "scarletletterver2_1501_librivox", SCARLET_LETTER_OFFSET,
@@ -102,8 +103,18 @@ def picture_sections(text):
             for h, stop in zip(headings, stops, strict=True)]
 
 
+def carol_sections(text):
+    body, end, _ = text.partition("*** END OF THE PROJECT GUTENBERG")
+    headings = list(re.finditer(r"^STAVE ([IV]+): +[^\n]+$", body, re.MULTILINE))
+    if not end or tuple(h[1] for h in headings) != CHAPTERS[:5]:
+        raise ValueError("Expected five staves and the end marker in Gutenberg 46")
+    stops = [h.start() for h in headings[1:]]+[len(body)]
+    return [re.sub(r"-{2,}", " — ", body[h.end():stop]).strip()
+            for h, stop in zip(headings, stops, strict=True)]
+
+
 def edition_sections(text, edition):
-    return {"moving-pictures": picture_sections, "willows": sections, "secret-agent": secret_agent_sections,
+    return {"carol": carol_sections, "moving-pictures": picture_sections, "willows": sections, "secret-agent": secret_agent_sections,
             "scarlet-letter": scarlet_letter_sections, "seacole": seacole_sections}[edition](text)
 
 
