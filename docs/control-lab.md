@@ -9,6 +9,8 @@ A later German voice candidate is [Ramona Deininger-Schnabel](https://librivox.o
 LibriVox reader 6507. Her solo German recording of [Sterben](https://librivox.org/sterben-by-arthur-schnitzler/)
 is a starting point for a future corpus audit.
 
+The [voice quality study](../experiments/reports/neural-voice-naturalness.md) separates decoder effects from acoustic prediction on matched inputs and tests spectral detail.
+
 The [UK pronunciation checks](../experiments/reports/neural-reader-entries.md) cover stem vowels and medial r in both readers.
 
 See [reproducible readers](readers.md) for the selected methods and [turn contours](../experiments/reports/neural-turn-contours.md) for the latest dialogue comparison.
