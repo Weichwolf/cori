@@ -168,3 +168,22 @@ class TurnTests(unittest.TestCase):
         path.read_bytes.return_value = b'[["211-0031", "What? Why?", [1000]]]'
         with self.assertRaisesRegex(ValueError, "Development"):
             training_data(path)
+
+    def test_period_before_speech_only_within_paragraph(self):
+        from experiments.evaluation.quoted_periods import selected
+
+        self.assertEqual(selected('“Go,” she said. “Come back. Stay here.”'), {3: False, 5: True})
+        self.assertEqual(selected('“Why? Come back! Stay here.” She waited.'), {})
+        self.assertEqual(selected('“Go,” she said.\n\n“Come back.”'), {})
+
+    def test_quoted_period_across_stream_windows(self):
+        from inference.models.reading_turns import adjust
+        from inference.models.vocoder import RATE, STEP
+
+        config = dict(quoted_periods=True, buffered=True)
+        before, after = np.array([6, 10, 61]), np.array([6, 10, 61])
+        with patch("inference.models.reading_turns.predict", return_value=[.49]):
+            adjust('“Go now.', False, [], before, config, following='Come back.”')
+            adjust('Come back.”', True, [], after, config, previous=('“Go now.', before[-1], False))
+        self.assertEqual(before[-1]+after[0], round(.49*RATE/STEP))
+        self.assertEqual(after[-1], 61)
