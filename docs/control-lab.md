@@ -30,6 +30,7 @@ The [sentence level study](../experiments/reports/neural-sentence-levels.md) com
 The [live vowel check](../experiments/reports/neural-uk-vowels.md) repairs the pronunciation of unfamiliar words such as “expires”.
 The [voiced spectrum study](../experiments/reports/neural-voiced-spectrum.md) tests whether reducing high-frequency bias improves voice quality.
 The [ordinal playback check](../experiments/reports/neural-spoken-ordinals.md) compares numeric and spelled English ordinals.
+The [dictionary tie audit](../experiments/reports/neural-reader-ties.md) checks 18 spoken forms against related words and British IPA.
 The [opening accent study](../experiments/reports/neural-opening-accent.md) tests joint duration and pitch corrections on the first likely accent.
 The [opening pause study](../experiments/reports/neural-opening-pauses.md) tests short comma pauses and restored dialogue marks.
 The [dialogue range study](../experiments/reports/neural-dialogue-range.md) separates sentence pitch span from register and local accuracy.

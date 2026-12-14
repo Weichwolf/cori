@@ -10,6 +10,7 @@ class Pronunciations(dict):
     def __init__(self):
         super().__init__()
         self.rounded = {}
+        self.reader_ties = {}
 
 
 def expand(word,phones,lexicon,inventory=None):
