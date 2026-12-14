@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: GPL-3.0-only
 """Regression checks for the four frozen evaluation splits."""
 
+from contextlib import redirect_stdout
 from hashlib import sha256
+from importlib.util import find_spec
+from io import StringIO
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -72,6 +75,48 @@ class FrozenSplits(unittest.TestCase):
                  [270, 410, 23, 31, ["she", "returned"], "!", ","]]
         trailing = [410, 450, 31, 34, ["later"], ",", "!"]
         self.assertEqual(list(utterances([prefix, broken, *parts, trailing])), [[broken], parts])
+
+    @unittest.skipUnless(find_spec("torch"), "Optional neural speech lab")
+    def test_vits_inventory_comparison_keeps_validation_chapters_out_of_both_arms(self):
+        from experiments.neural.vits_inventory_scale import BOOKS as VITS_BOOKS, RATE, load_plan, split
+
+        with TemporaryDirectory() as directory:
+            root = Path(directory)
+            audio = root / "audio"
+            audio.mkdir()
+            rows = []
+            for book in VITS_BOOKS:
+                for number in (1, 2, 4, 7):
+                    track = 100*book+number
+                    clip = f"{track:02}-0000"
+                    key = clip+"-0000"
+                    path = audio/f"{key}.wav"
+                    with wave.open(str(path), "wb") as writer:
+                        writer.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+                        writer.writeframes(bytes(32))
+                    rows.append(dict(id=key, clip=clip, track=track, samples=16,
+                                     sha256=sha256(path.read_bytes()).hexdigest(), text="It is quiet."))
+            inventory = root/"inventory.json"
+            inventory.write_text(json.dumps(dict(sample_rate=RATE, train=rows)))
+            (root/"train.csv").write_text("".join(f"{row['id']}.wav|{row['text']}\n" for row in rows))
+            plan = root/"split.json"
+            with redirect_stdout(StringIO()):
+                split(root, plan)
+            verified, _ = load_plan(root, plan)
+            groups = verified["groups"]
+            self.assertLess(set(groups["quarter"]), set(groups["full"]))
+            fitting_tracks = {rows[i]["track"] for i in groups["full"]}
+            held_tracks = {rows[i]["track"] for i in groups["validation"]}
+            self.assertTrue(held_tracks.isdisjoint(fitting_tracks))
+            self.assertEqual(len(held_tracks), 2*len(VITS_BOOKS))
+            groups["full"].append(groups["validation"][0])
+            plan.write_text(json.dumps(verified))
+            with self.assertRaisesRegex(ValueError, "separate validation chapters"):
+                load_plan(root, plan)
+            rows[0]["track"] = 5
+            inventory.write_text(json.dumps(dict(sample_rate=RATE, train=rows)))
+            with self.assertRaisesRegex(ValueError, "Expected inventory audio only|Unexpected inventory entry"):
+                split(root, root/"invalid.json")
 
     def test_changed_transcript(self):
         self.rows[0]["text"] += " extra"
