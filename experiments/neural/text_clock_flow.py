@@ -149,10 +149,13 @@ def fit(args, state, encoders, renderer, aligned, train, inner, direct, seed, si
             best, selected = value, step
             weights = {key: value.cpu() for key, value in model.state_dict().items()}
             saved = dict(state, flow=weights, flow_width=WIDTH, flow_pitch="predicted", flow_context=True,
-                         flow_protect=True, flow_direct=direct, flow_integration=INTEGRATION, flow_scale=0.)
-            torch.save(saved, args.output/f"{name}-{seed}.pt")
-            if not direct:
-                torch.save(dict(saved, flow_scale=TEMPERATURE), args.output/f"sample-{seed}.pt")
+                         flow_protect=True, flow_direct=direct, flow_integration=INTEGRATION)
+            modes = ((name, 0.),) if direct else ((name, 0.), ("sample", TEMPERATURE))
+            for label, scale in modes:
+                checkpoint = args.output/f"{label}-{seed}.pt"
+                temporary = checkpoint.with_suffix(".tmp")
+                torch.save(dict(saved, flow_scale=scale), temporary)
+                temporary.replace(checkpoint)
         model.train()
     return dict(curve=curve, selected=selected, seconds=time.monotonic()-starts,
                 parameters=sum(p.numel() for p in model.parameters()),
