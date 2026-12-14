@@ -35,18 +35,17 @@ def voiced(audio, rate, times):
     return [1200*np.log2(freq[(clock >= a) & (clock < b) & (freq > 0)]) for a, b in times]
 
 
-def compare(root, folder):
+def readings(root, folder):
     data = json.loads((root/"text.json").read_bytes())
     models = verified_render(root, data)
     ranges = json.loads((folder/"reference-ranges.json").read_bytes())
     scores = json.loads((folder/"scores.json").read_bytes())
-    results = []
     for row in scores["results"]:
         key = row["key"]
         _, _, text, tokens = data[key]
         words, audio, rate = aligned(folder, key, tokens, ranges[key]["start"])
         times = [(a, b) for a, b, _ in words]
-        readings = [voiced(audio, rate, times)]
+        tracks = [voiced(audio, rate, times)]
         clocks = [times]
         for model in models:
             ids, active, pcm, sr, hop = spans(root/model, key, 1)
@@ -54,10 +53,16 @@ def compare(root, folder):
             times = [(v[0]*hop, (v[-1]+1)*hop) for v in indices]
             if len(clocks) > 1 and times != clocks[1]:
                 raise ValueError("Timing changed")
-            readings.append(voiced(pcm, sr, times))
+            tracks.append(voiced(pcm, sr, times))
             clocks.append(times)
+        yield key, text, tracks, clocks
+
+
+def compare(root, folder):
+    results = []
+    for key, text, tracks, clocks in readings(root, folder):
         for a, b, c, entering in edges(text):
-            sides = [[np.concatenate(r[a:b]), np.concatenate(r[b:c])] for r in readings]
+            sides = [[np.concatenate(r[a:b]), np.concatenate(r[b:c])] for r in tracks]
             if min(len(s) for pair in sides for s in pair) < 4:
                 continue
             jump = [float(np.median(right)-np.median(left)) for left, right in sides]

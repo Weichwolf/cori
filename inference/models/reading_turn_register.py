@@ -6,7 +6,7 @@ from itertools import groupby
 import torch
 from torch import nn
 
-from inference.models.reading_dialogue import quoted
+from inference.models.reading_dialogue import quote_structure
 
 
 def features(rows, base, offset, flags):
@@ -63,8 +63,15 @@ def network(size, width):
     return net
 
 
-def adjust(rows, base, offsets, lengths, text, inside, config):
-    flags, _ = quoted(text, inside)
+def adjust(rows, base, offsets, lengths, text, inside, config, *, history=None):
+    flags, open_end, reopened = quote_structure(text, inside)
+    carry = config.get("carry", False)
+    if carry:
+        from inference.models.reading_paragraphs import offsets as paragraph_offsets
+        boundaries = paragraph_offsets(text) | reopened
+        if history is None:
+            history = {}
+        prior = history.pop("shift", None)
     if len(flags) != len(rows) or sum(lengths) != len(rows):
         raise ValueError("Unexpected turn length")
     if config.get("attribution"):
@@ -87,5 +94,21 @@ def adjust(rows, base, offsets, lengths, text, inside, config):
             shift = .8*torch.stack(values).mean(0)
             result[section] += torch.repeat_interleave(shift, shift.new_tensor(sizes, dtype=torch.long),
                                                       output_size=length)
+        if carry:
+            # An attribution can end outside quotes ("Go," she said.)
+            # and introduce a second quotation in the same paragraph.
+            stop = start+length
+            if not any(q) or any(start < j < stop for j in boundaries):
+                prior = None
+            elif not all(q):
+                prior = shift[-1 if q[-1] else -2]
+            elif start in boundaries:
+                prior = None
+            elif prior is not None:
+                result[section] += prior
+            if all(q) and (stop in reopened or (stop == len(flags) and not open_end)):
+                prior = None
         start += length
+    if carry and prior is not None:
+        history["shift"] = prior.detach()
     return result
