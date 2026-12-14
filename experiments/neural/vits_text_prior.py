@@ -3,6 +3,7 @@
 
 import argparse
 import csv
+from functools import partial
 from hashlib import sha256
 import json
 from pathlib import Path, PosixPath
@@ -176,13 +177,11 @@ def losses(reader, correction, rows, clocks, *, detail=None):
                           for row, mean in zip(rows, means, strict=True)]).mean()
     drift = torch.stack([change.square().mean() for change in changes]).mean()
     values = [latent, drift]
+    waveform_detail = partial(detail, rows=rows) if detail is not None else None
     for clock in clocks:
         targets = "recorded_mel" if clock == "aligned" else "predicted_mel"
         frames = [mean[row[clock]] for row, mean in zip(rows, means, strict=True)]
-        measure = None
-        if clock == "text" and detail is not None:
-            def measure(wave, valid):
-                return detail(wave, rows, valid)
+        measure = waveform_detail if clock == "text" else None
         values.extend(waveform_losses(reader, frames, [row[targets] for row in rows], measure=measure))
     return torch.stack(values)
 

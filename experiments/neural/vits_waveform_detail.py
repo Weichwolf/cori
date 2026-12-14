@@ -20,6 +20,8 @@ HOP = 256
 ANCHOR = 512
 MIN_LAG = 50
 MAX_LAG = 276
+STRONG_LOG_ODDS = 1.8
+MIN_MEAN_SQUARE = .007**2
 
 
 def waveform_features(wave):
@@ -52,12 +54,12 @@ def waveform_features(wave):
     return torch.stack((torch.logit(correlation), level, crest.log()), dim=-1)
 
 
-def detail_errors(wave, rows, valid):
+def detail_errors(wave, valid, *, rows):
     prediction = waveform_features(wave)
     target, mask = padded([row["waveform_detail"] for row in rows])
     if target.shape != prediction.shape or mask.shape != valid.shape:
         raise ValueError("Waveform detail and learned duration clocks differ")
-    strong = valid & (target[..., 0] >= 1.8) & (target[..., 1] >= .007**2)
+    strong = valid & (target[..., 0] >= STRONG_LOG_ODDS) & (target[..., 1] >= MIN_MEAN_SQUARE)
     balance = F.smooth_l1_loss(prediction[..., 0], target[..., 0], reduction="none", beta=.5)
     peaks = (prediction[..., 2]-target[..., 2]-.12).clamp_min(0)
 
@@ -98,7 +100,8 @@ def prepare(data, source, output):
             predicted = row["text"].cuda().bincount(minlength=bins)
             mapped = resample_targets(stats, original, predicted).T
             features[row["id"]] = mapped.cpu().contiguous()
-            strong += int(((mapped[:, 0] >= 1.8) & (mapped[:, 1] >= .007**2)).sum())
+            strong += int(((mapped[:, 0] >= STRONG_LOG_ODDS) &
+                           (mapped[:, 1] >= MIN_MEAN_SQUARE)).sum())
             frames += len(mapped)
         result.append(features)
         print(len(features), "passages;", strong, "strong frames of", frames, flush=True)
