@@ -89,6 +89,6 @@ def export(args, *, sizes=ACOUSTIC_SIZES):
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("output", type=Path)
-    cli.add_argument("--checkpoint", type=Path, default=WORK/"neural/neural.pt")
+    cli.add_argument("--checkpoint", type=Path, default=WORK/"neural/hifigan-inverted.pt")
     cli.add_argument("--dictionary", type=Path, default=WORK/"hard20/pronunciation.dict")
     export(cli.parse_args())

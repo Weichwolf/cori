@@ -43,7 +43,7 @@ def render(folder):
         old[word] = original
         explicit[word] = preferred
     folder.mkdir(parents=True, exist_ok=True)
-    for engine in ("neural", "neural-fast"):
+    for engine in ("hifigan-quote-timing", "vocos-anchor"):
         state = torch.load(WORK/"neural"/f"{engine}.pt", map_location="cpu", weights_only=True)
         baseline = dict(state, pronunciations={**(state.get("pronunciations") or {}), **old})
         for i, text in enumerate(TEXTS):

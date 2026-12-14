@@ -14,13 +14,13 @@ class CoriCliTest(unittest.TestCase):
     def test_default(self):
         for text in ("Good morning.", "pulse"):
             _, args = parse_args([text])
-            self.assertEqual((args.engine, args.text), ("neural", text))
+            self.assertEqual((args.engine, args.text), ("vocos-anchor", text))
 
     @patch('inference.cli.read_lexicon')
-    @patch('inference.cli.torch.load', return_value={"kind": "reading"})
+    @patch('inference.cli.torch.load', return_value={"kind": "reading", "vocoder": "vocos"})
     def test_text_plays_each_block_as_it_arrives(self, _load, _lexicon):
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "neural.pt").touch()
+            Path(folder, "vocos-anchor.pt").touch()
             argv = ["cori.py", "--models", folder, "Hello."]
             with patch("sys.argv", argv), patch.dict("os.environ"), \
                     patch('inference.playback.reading_stream.shutil.which', return_value="paplay"), \
@@ -41,15 +41,15 @@ class CoriCliTest(unittest.TestCase):
 
     def test_wav(self):
         _, args = parse_args(["Hello.", "-o", "sample.wav"])
-        self.assertEqual((args.engine, args.output), ("neural", Path("sample.wav")))
+        self.assertEqual((args.engine, args.output), ("vocos-anchor", Path("sample.wav")))
 
     @patch('inference.cli.read_lexicon')
-    @patch('inference.cli.torch.load', return_value={"kind": "reading", "waveform_turns": {}})
-    def test_waveform_pause_checkpoint_saves_the_stream_to_wav(self, _load, _lexicon):
+    @patch('inference.cli.torch.load', return_value={"kind": "reading"})
+    def test_preview_checkpoint_saves_the_stream_to_wav(self, _load, _lexicon):
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder, "neural.pt").touch()
+            Path(folder, "hifigan-inverted.pt").touch()
             output = Path(folder, "sample.wav")
-            argv = ["cori.py", "--models", folder, "Hello.", "-o", str(output)]
+            argv = ["cori.py", "hifigan-inverted", "--models", folder, "Hello.", "-o", str(output)]
             pcm = b"\x01\x00\x02\x00"
             with patch("sys.argv", argv), patch.dict("os.environ"), redirect_stdout(StringIO()), \
                     patch('inference.cli.stream_audio', return_value=iter([pcm])):
@@ -58,20 +58,20 @@ class CoriCliTest(unittest.TestCase):
                 self.assertEqual(saved.readframes(saved.getnframes()), pcm)
 
     def test_explicit(self):
-        for engine in ("neural", "neural-fast", "frames", "attention"):
+        for engine in ("hifigan-quote-timing", "vocos-anchor", "vocos-quote-carry", "frames", "attention"):
             _, args = parse_args([engine, "Hello."])
             self.assertEqual((args.engine, args.text), (engine, "Hello."))
 
     def test_stdin(self):
-        for argv, engine in ((["--stream"], "neural"), (["attention", "--stream"], "attention"),
-                             (["neural-fast", "--stream"], "neural-fast")):
+        for argv, engine in ((["--stream"], "vocos-anchor"), (["attention", "--stream"], "attention"),
+                             (["vocos-quote-carry", "--stream"], "vocos-quote-carry")):
             _, args = parse_args(argv)
             self.assertEqual((args.engine, args.text, args.stream), (engine, None, True))
 
     def test_optional_vocoder(self):
         for argv in (["Hello."], ["--stream"]):
             _, args = parse_args([*argv, "--vocoder", "vocos"])
-            self.assertEqual((args.engine, args.vocoder), ("neural", "vocos"))
+            self.assertEqual((args.engine, args.vocoder), ("vocos-anchor", "vocos"))
 
     @patch('inference.cli.read_lexicon')
     @patch('inference.backends.reading_bundle.Bundle')
@@ -109,8 +109,8 @@ class CoriCliTest(unittest.TestCase):
             self.assertEqual(stdout.buffer.getvalue(), pcm)
 
     def test_invalid(self):
-        for argv in ([], ["neural-fast", "Hi.", "--vocoder", "hifi"],
-                     ["neural-fast", "Hi.", "--coreml", "x"], ["missing", "Hi."], ["pulse", "--stream"], ["Hello.", "--stream"],
+        for argv in ([], ["neural", "Hi."], ["neural-fast", "Hi."], ["vocos-quote-carry", "Hi.", "--vocoder", "hifi"],
+                     ["vocos-quote-carry", "Hi.", "--coreml", "x"], ["missing", "Hi."], ["pulse", "--stream"], ["Hello.", "--stream"],
                      ["Hello.", "--controls", "controls.npz"], ["pulse", "Hi.", "--vocoder", "vocos"]):
             with self.subTest(argv=argv), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                 parse_args(argv)

@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+from inference.readers import DEFAULT, HIFI, TIMING, DIALOGUE, SELECTED
 from inference.frontend.ordinals import expand_ordinals
 from inference.frontend.reader_entries import READINGS
 from inference.frontend.text import SILENCE, WORD, chunks
@@ -78,7 +79,7 @@ NOUN_VOWELS = {
     "refund": (("ɹ", "ɪ", "f", "ʌ", "n", "d"), 1, "iː"),
 }
 WORK = ROOT/"local/cori-speech"
-READERS = ("neural", "neural-fast", "attention", "local")
+READERS = (*SELECTED, "attention", "local")
 CHOICES = (*READERS, *NEURAL)
 
 
@@ -644,7 +645,7 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=N
 def parse_args(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("engine", nargs="?", metavar="ENGINE",
-                        help="Optional engine (default: neural). Use --list for available engines.")
+                        help=f"Optional engine (default: {DEFAULT}). Use --list for available engines.")
     parser.add_argument("text", nargs="?", metavar="TEXT", help="English text to play as it is generated")
     parser.add_argument("--stream", action="store_true",
                         help="Read UTF-8 stdin, play on a terminal, pipe 22050 Hz mono s16le or save WAV with -o")
@@ -665,7 +666,11 @@ def parse_args(argv=None):
     if not args.stream and args.text is None:
         args.text, args.engine = args.engine, None
     if args.engine is None:
-        args.engine = "neural"
+        use_hifi = (args.coreml or args.bundle or args.verify_bundle or args.backend != "auto"
+                    or args.vocoder == "hifi" or (not args.models and not args.vocoder
+                    and (ROOT/"local/coreml/bundle.json").is_file()
+                    and not (WORK/"neural"/(DEFAULT+".pt")).is_file()))
+        args.engine = HIFI if use_hifi else DEFAULT
     if args.engine not in CHOICES:
         parser.error(f"Unknown engine {args.engine!r}. Use --list for available engines.")
     if not (args.list or args.verify_bundle):
@@ -675,8 +680,10 @@ def parse_args(argv=None):
             parser.error('Use cori.py [ENGINE] "English text" or cori.py --list')
         if args.vocoder and args.engine not in READERS:
             parser.error("--vocoder requires a neural acoustic checkpoint")
-        if args.engine == "neural-fast" and (args.coreml or args.vocoder == "hifi"):
-            parser.error("neural-fast uses the Vocos decoder")
+        if args.engine in (DEFAULT, DIALOGUE) and (args.coreml or args.vocoder == "hifi"):
+            parser.error(f"{args.engine} uses the Vocos decoder")
+        if args.engine in (HIFI, TIMING) and args.vocoder == "vocos":
+            parser.error(f"{args.engine} uses the HiFi-GAN decoder")
         if args.coreml and (args.engine not in READERS or args.vocoder == "vocos"):
             parser.error("--coreml requires a neural reading checkpoint and HiFi-GAN")
     return parser, args
@@ -731,12 +738,13 @@ def main():
         return folder/(kind+".pt")
     if args.list:
         for kind in CHOICES:
-            ready = checkpoint(kind).is_file() or (kind == "neural" and bundle_present)
-            print(kind, "ready" if ready else "untrained")
+            ready = checkpoint(kind).is_file() or (kind == HIFI and bundle_present)
+            status = "ready" if ready else "untrained"
+            print(kind, status + (" (default)" if kind == args.engine else ""))
         return
-    use_bundle = (args.engine == "neural" and not (args.models or args.coreml) and args.vocoder != "vocos")
+    use_bundle = (args.engine == HIFI and not (args.models or args.coreml) and args.vocoder != "vocos")
     if args.bundle and not use_bundle:
-        parser.error("Use --bundle with the neural engine and the bundled HiFi-GAN decoder")
+        parser.error(f"Use --bundle with {HIFI}")
     if args.verify_bundle or (use_bundle and (args.bundle or bundle_present)):
         os.environ["PATH"] = str(ROOT/"local/bin")+os.pathsep+os.environ.get("PATH", "")
         torch.set_num_threads(min(4, torch.get_num_threads()))
@@ -755,8 +763,10 @@ def main():
     state = torch.load(model, map_location="cpu", weights_only=True)
     if args.engine in READERS and state["kind"] not in (*NEURAL, "reading"):
         parser.error("Expected a neural speech checkpoint")
-    if args.engine == "neural-fast" and (state["kind"] != "reading" or state.get("vocoder") != "vocos"):
-        parser.error("Expected a neural-fast checkpoint with Vocos")
+    if args.engine in SELECTED:
+        decoder = "hifi" if args.engine in (HIFI, TIMING) else "vocos"
+        if state["kind"] != "reading" or state.get("vocoder", "hifi") != decoder:
+            parser.error(f"Expected a {decoder} reader for {args.engine}")
     if args.engine in ("local", "attention") and (state["kind"] != "reading" or
             state["attention"] != (args.engine == "attention")):
         parser.error("Checkpoint and context architecture disagree")
@@ -775,7 +785,7 @@ def main():
             coreml = CoreMLReader(args.coreml, model, lambda: vocoder("cpu", state))
         lexicon = read_lexicon(args.dictionary)
         if args.stream or (state["kind"] == "reading" and
-                           (args.output in (None, Path("-")) or "waveform_turns" in state)):
+                           (args.engine in SELECTED or args.output in (None, Path("-")) or "waveform_turns" in state)):
             write_reading(args, lexicon, state, coreml=coreml)
             if not args.stream and args.output not in (None, Path("-")):
                 print(args.output, flush=True)

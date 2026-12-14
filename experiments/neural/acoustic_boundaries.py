@@ -328,9 +328,9 @@ def same_state(a, b):
     return a == b
 
 
-def compose(acoustic, pitch, output):
+def compose(acoustic, pitch, output, *, base=None):
     """Attach a word pitch head to a separately fitted acoustic decoder."""
-    parent = torch.load(PARENT, weights_only=True, map_location="cpu")
+    parent = torch.load(base or PARENT, weights_only=True, map_location="cpu")
     reader = torch.load(acoustic, weights_only=True, map_location="cpu")
     accents = torch.load(pitch, weights_only=True, map_location="cpu")
     word_accents = accents.pop("word_accents", None)
@@ -357,6 +357,7 @@ if __name__ == "__main__":
     cli.add_argument("input", type=Path)
     cli.add_argument("output", type=Path)
     cli.add_argument("--pitch", type=Path)
+    cli.add_argument("--base", type=Path, help="Parent checkpoint for composition")
     cli.add_argument("--protect-periodicity", action="store_true", help="Compare Join with a periodicity floor")
     args = cli.parse_args()
     torch.set_num_threads(1)
@@ -371,4 +372,4 @@ if __name__ == "__main__":
     else:
         if args.pitch is None:
             cli.error("compose requires the pitch checkpoint")
-        compose(args.input, args.pitch, args.output)
+        compose(args.input, args.pitch, args.output, base=args.base)
