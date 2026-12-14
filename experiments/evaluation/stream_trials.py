@@ -23,7 +23,7 @@ from inference.models.reading_air import blend, texture
 from inference.playback.reading_stream import sentences, blocks, RATE
 
 
-def open_pipe(prompt, rest, path, *, engine="neural"):
+def open_pipe(prompt, rest, path, *, engine="hifigan-quote-timing"):
     start = time.perf_counter()
     with subprocess.Popen([sys.executable, ROOT/'cori.py', engine, "--stream"],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
@@ -57,7 +57,7 @@ def open_pipe(prompt, rest, path, *, engine="neural"):
 def benchmark(cases):
     torch.set_num_threads(4)
     device = "cuda" if torch.cuda.is_available() else "cpu"
-    state = torch.load(WORK/"neural/neural.pt", map_location="cpu", weights_only=True)
+    state = torch.load(WORK/"neural/hifigan-quote-timing.pt", map_location="cpu", weights_only=True)
     net = load_network(state).to(device)
     decoder = vocoder(device, state)
     lex = read_lexicon(WORK/"hard20/pronunciation.dict")

@@ -179,6 +179,6 @@ def export(args):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("output", type=Path)
-    parser.add_argument("--checkpoint", type=Path, default=WORK/"neural/neural.pt")
+    parser.add_argument("--checkpoint", type=Path, default=WORK/"neural/hifigan-inverted.pt")
     parser.add_argument("--dictionary", type=Path, default=WORK/"hard20/pronunciation.dict")
     export(parser.parse_args())

@@ -13,10 +13,24 @@ python cori.py "The sea was quiet." -o narration.wav
 The first command plays live. Use `--stream` to read from stdin. The [offline
 release](docs/coreml-complete.md) supports Core ML, CUDA and CPU.
 
-For faster CPU playback with the optional [Vocos reader](experiments/reports/neural-reader-comparison.md),
-run `python cori.py neural-fast "The sea was quiet."`. This requires its
-own local checkpoint and decoder assets. Use `python cori.py --list`
-to check which checkpoints are installed.
+Run `python cori.py --list` for the installed methods. Omit the method
+for the local default, or select one explicitly.
+
+| Method | Distinction |
+|---|---|
+| `vocos-anchor` (default) | Adapted Vocos magnitude projection with spectral anchoring and learned word pitch |
+| `vocos-quote-carry` | Vocos with learned turn pitch carried through continued speech |
+| `hifigan-inverted` | HiFi-GAN with learned reporting levels, including verb-first attribution. Same weights as `coreml-complete-preview` |
+| `hifigan-quote-timing` | HiFi-GAN with additional learned pauses inside quotations |
+
+~~~sh
+python cori.py hifigan-inverted "The sea was quiet."
+python -m experiments.evaluation.compare_readers '“Wait for me,” she called. “I have the tickets.”' local/comparison
+~~~
+
+Listen to `comparison.wav` before opening `key.json`. See
+[rebuilding and comparing readers](docs/readers.md) for checkpoint
+provenance, installation, timing and the original Core ML release.
 
 - [Inference](inference/) contains the client, model definitions and playback.
 - [Training](docs/control-lab.md) covers corpus preparation, fitting and export.

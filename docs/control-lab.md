@@ -11,7 +11,7 @@ is a starting point for a future corpus audit.
 
 The [UK pronunciation checks](../experiments/reports/neural-reader-entries.md) cover stem vowels and medial r in both readers.
 
-The [neural-fast comparison](../experiments/reports/neural-reader-comparison.md) covers the optional CPU reader, matched dialogue timing and the whispered Dickens edition.
+See [reproducible readers](readers.md) for the selected methods and [turn contours](../experiments/reports/neural-turn-contours.md) for the latest dialogue comparison.
 See the [dialogue experiments](../experiments/reports/neural-narration.md) for the latest context and level comparisons.
 The [corpus pitch study](../experiments/reports/neural-corpus-pitch.md) compares adaptation and range calibration on two reserved audiobook sections.
 The [word pitch label study](../experiments/reports/neural-word-labels.md) compares ordinary and checked vowel pitch on the same words.
