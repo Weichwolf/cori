@@ -184,7 +184,7 @@ def measure(reader, correction, inner):
 
 
 @torch.no_grad()
-def save(parent, correction, output):
+def save(parent, correction, output, *, decoder=None):
     with torch.serialization.safe_globals([PosixPath]):
         checkpoint = torch.load(parent, map_location="cpu", weights_only=True, mmap=True)
     projection = "model_g.enc_p.proj."
@@ -198,6 +198,10 @@ def save(parent, correction, output):
             raise ValueError("Expected concatenated prior mean and log scale")
         weights[:len(offset)] += offset.cpu()
         state[key] = weights
+    if decoder is not None:
+        for name, parameter in decoder.named_parameters():
+            if parameter.requires_grad:
+                state[f"model_g.dec.{name}"] = parameter.cpu()
     keep = ("state_dict", "hyper_parameters", "pytorch-lightning_version", "hparams_name")
     temporary = output.with_suffix(".tmp")
     torch.save({key: checkpoint[key] for key in keep if key in checkpoint}, temporary)
