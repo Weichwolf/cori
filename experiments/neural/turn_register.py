@@ -80,12 +80,14 @@ def label(cache, output):
     torch.save(result, output)
 
 
-def pack(rows):
-    from inference.models.reading_turn_register import features
+def pack(rows, *, attributed=False):
+    from inference.models.reading_turn_register import attribution, features
 
     xs, residuals, pairs, tracks = [], [], [], []
-    for track, q, x, base, offset, target in rows:
+    for track, q, x, base, offset, target, *extra in rows:
         parts, lengths = features(x, base, offset, q)
+        if attributed:
+            parts = attribution(parts, lengths, extra[0], q[0])
         valid = (base[:, 3:] >= 2) & (target[..., 1] >= 2)
         delta = target[..., 0]-base[:, 1:3]-offset[:, None]
         previous = None
@@ -113,12 +115,27 @@ def errors(offset, targets, mask, pairs):
     return torch.stack((point.mean(), (mean[left]-mean[right]).abs().mean()))*CENTS
 
 
-def fit(parent, cache, output):
-    from inference.models.reading_turn_register import network
+def attributed_rows(rows, controls):
+    source = torch.load(controls, weights_only=True)
+    result = []
+    for row, (_, name, units, flags, x, base, offset) in zip(rows, source, strict=True):
+        track, q, features, clock, shift, _ = row
+        if (track != int(name.partition("-")[0]) or flags != q or not torch.equal(x, features)
+                or not torch.equal(base, clock) or not torch.equal(offset, shift)):
+            raise ValueError("Mismatched turn cues")
+        result.append((*row, [w for unit in units for w in unit[4]]))
+    return result
+
+
+def fit(parent, cache, output, *, controls=None):
+    from inference.models.reading_turn_register import CUES, network
 
     torch.set_num_threads(1)
     rows = torch.load(cache, weights_only=True)
-    train, dev, test = [pack([r for r in rows if (r[0]%5 == k if k else r[0]%5 not in (2, 3))])
+    if controls is not None:
+        rows = attributed_rows(rows, controls)
+    train, dev, test = [pack([r for r in rows if (r[0]%5 == k if k else r[0]%5 not in (2, 3))],
+                             attributed=controls is not None)
                         for k in (0, 3, 2)]
     for label, data in zip(("train", "dev", "check"), (train, dev, test)):
         print(label, errors(torch.zeros_like(data[0][:, 0]), *data[1:]).tolist())
@@ -127,7 +144,10 @@ def fit(parent, cache, output):
         print("role", role, "residual cents", (train[1][keep][train[2][keep]].median()*CENTS).item())
     state = torch.load(parent, weights_only=True, map_location="cpu")
     output.mkdir(exist_ok=True)
-    for name, size, width in (("role", 7, 16), ("context", train[0].shape[1], 48)):
+    modes = (("role", 7, 16), ("context", train[0].shape[1], 48))
+    if controls is not None:
+        modes = (("role", 7, 16), ("cue", 7+2*len(CUES), 16), ("report", train[0].shape[1], 48))
+    for name, size, width in modes:
         states, predictions = [], []
         for seed in (1111, 1112, 1113):
             torch.manual_seed(seed)
@@ -136,7 +156,11 @@ def fit(parent, cache, output):
             start = time.monotonic()
             curve = []
             best = float("inf")
-            for step in range(1, 401):
+            # Trace later cue validation costs without changing the preselected screen.
+            steps = (10, 25, 50, 100, 200, 400)
+            if name == "cue":
+                steps += (600, 800, 1200, 1600)
+            for step in range(1, steps[-1]+1):
                 net.train()
                 shift = .8*net(train[0][:, :size]).flatten()
                 point, edge = errors(shift, *train[1:])
@@ -144,14 +168,14 @@ def fit(parent, cache, output):
                 opt.zero_grad()
                 loss.backward()
                 opt.step()
-                if step in (10, 25, 50, 100, 200, 400):
+                if step in steps:
                     net.eval()
                     with torch.no_grad():
                         shift = .8*net(dev[0][:, :size]).flatten()
                         point, edge = errors(shift, *dev[1:]).tolist()
                         score = point+.5*edge
                         curve.append(round(score, 2))
-                        if score < best:
+                        if step <= 400 and score < best:
                             best, choice = score, step
                             weights = {k: v.cpu() for k, v in net.state_dict().items()}
             states.append(weights)
@@ -163,6 +187,8 @@ def fit(parent, cache, output):
         print(name, "check", errors(estimate, *test[1:]).tolist(),
               "mean corrections", [float(estimate[test[0][:, 0] == r].mean()*CENTS) for r in (0, 1)])
         state["word_accents"]["turn_register"] = dict(size=size, width=width, states=states)
+        if name in ("cue", "report"):
+            state["word_accents"]["turn_register"]["attribution"] = True
         torch.save(state, output/f"{name}.pt")
 
 
@@ -170,8 +196,10 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("parent", type=Path)
     cli.add_argument("folder", type=Path)
+    cli.add_argument("--attribution", action="store_true")
     args = cli.parse_args()
     args.folder.mkdir(exist_ok=True, parents=True)
     freeze(args.parent, args.folder/"controls.pt")
     label(args.folder/"controls.pt", args.folder/"data.pt")
-    fit(args.parent, args.folder/"data.pt", args.folder/"fit")
+    fit(args.parent, args.folder/"data.pt", args.folder/"fit",
+        controls=args.folder/"controls.pt" if args.attribution else None)
