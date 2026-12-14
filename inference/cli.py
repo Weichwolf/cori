@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
+from inference.frontend.ordinals import expand_ordinals
 from inference.frontend.text import SILENCE, WORD, chunks
 from inference.models.neural_controller import Controller
 from inference.models.neural_wave import NEURAL
@@ -55,6 +56,14 @@ for prefix, phones in [("", ()), ("re", ("ɹ", "ɪ")), ("inter", ("ɪ", "n", "t"
     for ending, tail in {"": (), "s": ("z",), "ed": ("d",), "ing": ("ɪ", "ŋ"),
                          "er": ("ə",), "ers": ("ə", "z")}.items():
         GLIDES[prefix+"view"+ending] = (*phones, "v", "ʉː", *tail)
+# The highest-weight alignment forms reduce final /θ/ to a stop. The
+# reader checkpoint restores the glide in twelfth but retains the stop.
+ORDINAL_STOPS = {
+    "fifth": ("f", "ɪ", "f", "t"),
+    "ninth": ("n", "aj", "n", "t"),
+    "tenth": ("t", "ɛ", "n", "t"),
+    "twelfth": ("t", "w", "ɛ", "l", "f", "t"),
+}
 LEXICON_REPAIRS = {
     "april": (("ej", "p", "ə", "l"), ("ej", "p", "ɹ", "ɪ", "l")),
     **DENTALS,
@@ -152,6 +161,8 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
         if (clauses and token == "meat" and phones == ("m", "iː") and "t" in vocab
                 and token not in (variants or {}) and word_index-1 not in choices):
             phones = (*phones, "t")
+        if clauses and "θ" in vocab and phones == ORDINAL_STOPS.get(token):
+            phones = (*phones[:-1], "θ")
         if clauses and token in LEXICON_REPAIRS and phones == LEXICON_REPAIRS[token][0]:
             phones = LEXICON_REPAIRS[token][1]
         if (clauses and token in GLIDES and "j" in vocab and phones == GLIDES[token]
@@ -553,7 +564,7 @@ def predict(text, lexicon, state, *, pitch_trace=None, coreml=None):
     return net(x)[0]
 
 
-def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
+def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=None):
     from inference.playback.reading_stream import sentence_windows, pcm
     if state["kind"] != "reading":
         raise ValueError("Streaming requires a neural acoustic checkpoint")
@@ -577,6 +588,10 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None):
             layout="layout" in state.get("paragraphs", {}),
             inverted="inverted" in state.get("relative", {}),
             peek=state.get("turns", {}).get("buffered", False)):
+        # Normalize complete windows so UTF-8 reads can split a numeric suffix.
+        # Alignment experiments retain the original printed word clock.
+        if normalize is not None:
+            sentence, following = normalize(sentence), normalize(following)
         clock = [] if wave_pauses is not None else None
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside,
@@ -654,7 +669,7 @@ def write_reading(args, lexicon, state, *, coreml=None):
     source = sys.stdin.buffer if args.stream else io.BytesIO(args.text.encode())
     # Different convolution shapes can otherwise switch TF32 kernels at seams.
     with torch.backends.cudnn.flags(enabled=True, allow_tf32=False):
-        write(stream_audio(source, lexicon, state, coreml=coreml), args.output,
+        write(stream_audio(source, lexicon, state, coreml=coreml, normalize=expand_ordinals), args.output,
               playback=not args.stream)
 
 
@@ -744,7 +759,7 @@ def main():
             if not args.stream and args.output not in (None, Path("-")):
                 print(args.output, flush=True)
             return
-        controls = predict(args.text, lexicon, state, coreml=coreml)
+        controls = predict(expand_ordinals(args.text), lexicon, state, coreml=coreml)
     except (ValueError, OSError) as e:
         parser.error(str(e))
     dest = args.output or WORK/(args.engine+".wav")
