@@ -50,7 +50,7 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--edition", choices=EDITIONS, default="willows")
     cli.add_argument("--protocol", type=Path, help="Use a predeclared development panel")
-    cli.add_argument("--vocoder", choices=("vocos", "hifi"), default="vocos")
+    cli.add_argument("--vocoder", choices=("vocos", "hifi", "checkpoint"), default="vocos")
     cli.add_argument("--model", action="append", nargs=2, metavar=("LABEL", "CHECKPOINT"),
                      required=True)
     cli.add_argument("--retime", nargs=3, metavar=("LABEL", "SPEECH", "PAUSES"),
@@ -74,7 +74,8 @@ if __name__ == "__main__":
             raw = Path(path).read_bytes()
             models[name] = sha256(raw).hexdigest()
             state = torch.load(io.BytesIO(raw), weights_only=True, map_location="cpu")
-            state["vocoder"] = args.vocoder
+            if args.vocoder != "checkpoint":
+                state["vocoder"] = args.vocoder
             silence[name] = state["vocab"]["#"]
             streamed(state, data, args.output/name)
     derived = {}

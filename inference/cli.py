@@ -77,7 +77,7 @@ NOUN_VOWELS = {
     "refund": (("ɹ", "ɪ", "f", "ʌ", "n", "d"), 1, "iː"),
 }
 WORK = ROOT/"local/cori-speech"
-READERS = ("neural", "attention", "local")
+READERS = ("neural", "neural-fast", "attention", "local")
 CHOICES = (*READERS, *NEURAL)
 
 
@@ -673,6 +673,8 @@ def parse_args(argv=None):
             parser.error('Use cori.py [ENGINE] "English text" or cori.py --list')
         if args.vocoder and args.engine not in READERS:
             parser.error("--vocoder requires a neural acoustic checkpoint")
+        if args.engine == "neural-fast" and (args.coreml or args.vocoder == "hifi"):
+            parser.error("neural-fast uses the Vocos decoder")
         if args.coreml and (args.engine not in READERS or args.vocoder == "vocos"):
             parser.error("--coreml requires a neural reading checkpoint and HiFi-GAN")
     return parser, args
@@ -751,6 +753,8 @@ def main():
     state = torch.load(model, map_location="cpu", weights_only=True)
     if args.engine in READERS and state["kind"] not in (*NEURAL, "reading"):
         parser.error("Expected a neural speech checkpoint")
+    if args.engine == "neural-fast" and (state["kind"] != "reading" or state.get("vocoder") != "vocos"):
+        parser.error("Expected a neural-fast checkpoint with Vocos")
     if args.engine in ("local", "attention") and (state["kind"] != "reading" or
             state["attention"] != (args.engine == "attention")):
         parser.error("Checkpoint and context architecture disagree")

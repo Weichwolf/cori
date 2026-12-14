@@ -58,12 +58,13 @@ class CoriCliTest(unittest.TestCase):
                 self.assertEqual(saved.readframes(saved.getnframes()), pcm)
 
     def test_explicit(self):
-        for engine in ("neural", "frames", "attention"):
+        for engine in ("neural", "neural-fast", "frames", "attention"):
             _, args = parse_args([engine, "Hello."])
             self.assertEqual((args.engine, args.text), (engine, "Hello."))
 
     def test_stdin(self):
-        for argv, engine in ((["--stream"], "neural"), (["attention", "--stream"], "attention")):
+        for argv, engine in ((["--stream"], "neural"), (["attention", "--stream"], "attention"),
+                             (["neural-fast", "--stream"], "neural-fast")):
             _, args = parse_args(argv)
             self.assertEqual((args.engine, args.text, args.stream), (engine, None, True))
 
@@ -108,7 +109,8 @@ class CoriCliTest(unittest.TestCase):
             self.assertEqual(stdout.buffer.getvalue(), pcm)
 
     def test_invalid(self):
-        for argv in ([], ["missing", "Hi."], ["pulse", "--stream"], ["Hello.", "--stream"],
+        for argv in ([], ["neural-fast", "Hi.", "--vocoder", "hifi"],
+                     ["neural-fast", "Hi.", "--coreml", "x"], ["missing", "Hi."], ["pulse", "--stream"], ["Hello.", "--stream"],
                      ["Hello.", "--controls", "controls.npz"], ["pulse", "Hi.", "--vocoder", "vocos"]):
             with self.subTest(argv=argv), redirect_stderr(StringIO()), self.assertRaises(SystemExit):
                 parse_args(argv)
