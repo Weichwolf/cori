@@ -143,3 +143,47 @@ with the timed parent on new prompts at the same loudness and pace.
 The native audio transport omitted the audition samples, so no
 personal listening verdict is available. The default reader remains
 the current production model.
+
+## Reproduction
+
+Use the [Piper pilot environment](neural-vits-pilot.md#environment-and-fitting),
+the [text-prior alignment cache](neural-vits-text-prior.md#reproduction),
+and the [word-and-gap timing checkpoints](neural-vits-word-timing.md#reproduction).
+
+```bash
+. local/env.sh
+r=local/vits-clock-acoustics
+p=local/vits-text-prior
+w=local/vits-word-timing
+source=local/vits-waveform-coverage/window-32768/metrics/version_1/checkpoints/coverage-02.ckpt
+parent="$w/fit/word-gaps-932.ckpt"
+export PYTHONPATH="$PWD/local/vits-piper/deps:$PWD"
+mkdir -p "$r"
+python -m experiments.neural.vits_clock_acoustics prepare \
+    "$parent" "$source" "$p/prepared.pt" "$r/cache.pt"
+python -m experiments.neural.vits_clock_acoustics fit "$parent" "$r/cache.pt" "$r/fit"
+mkdir -p "$r/onnx"
+for checkpoint in "$r"/fit/*.ckpt; do
+    name=$(basename "$checkpoint" .ckpt)
+    out="$r/onnx/$name.onnx"
+    python -m piper_tts.train.export_onnx --checkpoint "$checkpoint" --output-file "$out"
+    cp "$w/onnx/word-gaps-932.onnx.json" "$out.json"
+done
+```
+
+Freeze the fresh Scarlet Letter panel with `vits_panel.freeze`, the anchor
+.35 seed 853 Cori + Vocos reader and both VITS parents. Reuse the
+fingerprinted VITS parents from `$w/seacole/frozen` via
+`vits_panel.extend_frozen`. Add the new ONNX variants to both panels
+with the same method. Preserve the exact VITS sample counts at the
+learned pace. After the two complete panels are frozen, locate the new
+Scarlet Letter references with `willows_score.references`. Use
+`$p/seacole-reference` for Seacole. Score via `vits_panel.alignment_input`
+and `realign_book.realign` with the UK aligner.
+
+Compute F0 on twelve normalized time points in each common word,
+using `compare_book.spectral_measure`, then retain points voiced by
+the entire comparison. Estimate HNR using the inventory evaluator's
+cross-correlation settings at five points per word. Keep points with
+at least 10 dB reference HNR and finite measurements from all readers.
+Compare paired passage means with bootstrap seed 941942.
