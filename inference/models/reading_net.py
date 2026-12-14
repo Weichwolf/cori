@@ -197,4 +197,6 @@ class Reading(Melody):
             mel = self.upper(mel, pitch, voice)
         if hasattr(self, "mel_scales"):
             mel = self.mel_scales(h, mel, x, valid)
+        if hasattr(self, "spectral_context"):
+            mel = self.spectral_context(h, mel, valid, x[..., 2], voice)
         return mel
