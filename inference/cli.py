@@ -96,7 +96,7 @@ def vocoder(device, state=None):
             raise ValueError("The checkpoint has adapted HiFi-GAN layers. Use --vocoder hifi.")
         decoder = vocos_decoder(device)
         if "vocos_projection" in state:
-            decoder = decoder.adapted(state["vocos_projection"])
+            decoder = decoder.adapted(state["vocos_projection"], state.get("vocos_tail"))
         if "vocos_input_adapter" in state:
             decoder = decoder.corrected(state["vocos_input_adapter"])
         return decoder

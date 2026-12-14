@@ -7,6 +7,29 @@ import unittest
 
 @unittest.skipUnless(find_spec("torch"), "Optional neural speech lab")
 class TestAdaptedVocoder(unittest.TestCase):
+    def test_vocos_tail_changes_only_the_selected_decoder(self):
+        import torch
+        from inference.cli import vocoder
+        from inference.models.vocos_decoder import ASSETS
+        from inference.playback.reading_stream import blocks
+
+        if not (ASSETS/"vocos/pytorch_model.bin").exists():
+            self.skipTest("No local Vocos decoder")
+        with torch.inference_mode():
+            state = {"vocoder": "vocos"}
+            original = vocoder("cpu", state)
+            mel = torch.full((1, 87, 80), -5.)
+            audio = original(mel)
+            tail = original.network.convnext[-2:].state_dict()
+            tail["1.gamma"] = tail["1.gamma"]+.03
+            state.update(vocos_projection=original.network.out.state_dict(), vocos_tail=tail)
+            edited = vocoder("cpu", state)
+            self.assertEqual(edited.context, original.context)
+            self.assertFalse(torch.equal(edited(mel), audio))
+            torch.testing.assert_close(original(mel), audio, rtol=0, atol=0)
+            streamed = torch.cat(list(blocks(mel, edited, size=17)))
+            torch.testing.assert_close(streamed, edited(mel)[0], rtol=1e-4, atol=2e-5)
+
     def test_vocos_input_adapter_has_separate_state_and_streaming_context(self):
         import torch
         from inference.cli import vocoder
