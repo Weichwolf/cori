@@ -25,6 +25,7 @@ The [VITS clock acoustics study](../experiments/reports/neural-vits-clock-acoust
 The [VITS waveform detail study](../experiments/reports/neural-vits-waveform-detail.md) compares periodicity and transient losses at the learned pace.
 The [VITS pitch study](../experiments/reports/neural-vits-waveform-pitch.md) measures pitch and short-range motion supervision on new chapters.
 The [Vocos pitch-matched target study](../experiments/reports/neural-vocos-pitch-matched.md) separates reconstruction headroom from the effect of matching the training targets to predicted pitch.
+The [Vocos context capacity study](../experiments/reports/neural-vocos-context-capacity.md) compares two decoder widths, a harmonicity margin and waveform target distillation.
 The [acoustic context study](../experiments/reports/neural-acoustic-phone-context.md) compares decoder attention over phones and fixed time intervals.
 The [vowel envelope study](../experiments/reports/neural-vowel-envelope.md) tests spectral transport losses on matched vowels.
 The [repeated clause study](../experiments/reports/neural-parallel.md) also checks sensitivity to pitch tracking settings.
