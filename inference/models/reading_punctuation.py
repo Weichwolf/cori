@@ -64,7 +64,7 @@ def network(size, width):
 
 
 @torch.inference_mode()
-def durations(text, config, marks):
+def durations(text, config, marks, *, inside=False):
     parts = list(clauses(text, complete=True))
     rows = list(boundaries(text))
     if not any(mark in marks for _, mark, _ in rows):
@@ -74,8 +74,13 @@ def durations(text, config, marks):
     device = "cuda" if torch.cuda.is_available() else "cpu"
     x = features([r[2] for r in rows], pairs, device)[:, :config["size"]].cpu()
     from inference.backends.reading_graphs import ensemble
-    prediction = median(ensemble("punctuation", lambda: network(config["size"], config["width"]),
-                                 config["states"], x, activation="softmax"))
+    prob = ensemble("punctuation", lambda: network(config["size"], config["width"]),
+                    config["states"], x, activation="softmax")
+    if "opening" in config:
+        from inference.models.reading_opening_pauses import adjust
+        prediction = adjust(text, parts, rows, x, prob, config["opening"], inside)
+    else:
+        prediction = median(prob)
     if "prior" in config:
         from inference.models.reading_gaps import network as baseline
         prior = baseline(len(rows[0][2]))

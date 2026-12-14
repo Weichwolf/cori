@@ -412,11 +412,11 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
             tagged = []
         if any(tagged):
             from inference.models.reading_gaps import boundaries
-            gaps = durations(text, state["gaps"], MARKS)
+            gaps = durations(text, state["gaps"], MARKS, inside=inside)
             gaps = [ms if tag or mark in marks else None for tag, ms, (_, mark, _) in
                     zip(tagged, gaps, boundaries(text), strict=True)]
         else:
-            gaps = durations(text, state["gaps"], marks)
+            gaps = durations(text, state["gaps"], marks, inside=inside)
         for i, ms in zip(internal, gaps, strict=True):
             if ms is not None:
                 counts[i] = round(ms*RATE/(1000*STEP))
