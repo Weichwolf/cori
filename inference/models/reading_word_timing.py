@@ -56,6 +56,11 @@ def redistribute(frames, parts, changes, silence):
         cursor += len(tokens)
     if cursor != len(changes) or revised.sum() != len(frames):
         raise ValueError("Pace-preserving word allocation changed the sentence clock")
+    return resize_phones(frames, starts, original, revised)
+
+
+def resize_phones(frames, starts, original, revised):
+    """Preserve the prominence contour on each resized phone's new clock."""
     if np.array_equal(original, revised):
         return frames
     out = []
