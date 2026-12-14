@@ -26,6 +26,7 @@ The [VITS inventory replication](../experiments/reports/neural-vits-inventory-re
 The [VITS text-prior study](../experiments/reports/neural-vits-text-prior.md) compares latent and waveform supervision at fixed duration predictions.
 The [VITS word-timing study](../experiments/reports/neural-vits-word-timing.md) compares uniform pacing with duration prediction fitted to audited words and gaps.
 The [warm VITS timing study](../experiments/reports/neural-vits-warm-timing.md) adapts the trained predictor and tests whether retaining within-word phone timing helps at a slower pace.
+The [sentence level study](../experiments/reports/neural-sentence-levels.md) compares bounded corrections against 131 recorded transitions.
 The [VITS clock acoustics study](../experiments/reports/neural-vits-clock-acoustics.md) tests whether adapting the decoder recovers spectral detail at the learned pace.
 The [VITS waveform detail study](../experiments/reports/neural-vits-waveform-detail.md) compares periodicity and transient losses at the learned pace.
 The [VITS pitch study](../experiments/reports/neural-vits-waveform-pitch.md) measures pitch and short-range motion supervision on new chapters.

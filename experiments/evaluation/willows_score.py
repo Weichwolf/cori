@@ -75,7 +75,8 @@ def references(source, data, work, whisper, edition="willows"):
     clips.mkdir(parents=True, exist_ok=True)
     (work/"isolated-words").mkdir(exist_ok=True)
     tasks = [(dict(tracks[n], track=n), None, source, work, "ffmpeg") for n in selected]
-    whisper_words(whisper, tasks)
+    if any(not (work/"isolated-words"/f"{n}.json").is_file() for n in selected):
+        whisper_words(whisper, tasks)
     anchors = {}
     failures = {}
     for track in selected:
