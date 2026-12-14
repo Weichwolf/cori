@@ -116,7 +116,8 @@ def blocks(mel, decoder, size=BLOCK, layer=None, gain=None):
         end = min(length, start+size)
         left = max(0, start-context)
         right = min(length, end+context)
-        audio = decoder(mel[:, left:right])
+        region = mel[:, left:right]
+        audio = decoder.decode_at(region, left) if hasattr(decoder, "decode_at") else decoder(region)
         chunk = audio[:, (start-left)*STEP:(end-left)*STEP]
         if layer is not None:
             from inference.models.reading_air import blend
