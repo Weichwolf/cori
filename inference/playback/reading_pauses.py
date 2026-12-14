@@ -101,6 +101,7 @@ class WaveformPauses:
     def __init__(self, config, trace):
         self.config = config
         self.trace = trace
+        self.schedule = None
         self.inside = False
         self.previous = None
         self.tail = b""
@@ -143,6 +144,8 @@ class WaveformPauses:
         counts, internal = clock
         carried = len(self.tail)//PCM_FRAME
         edits = self.edits(text, counts, internal, carried)
+        if self.schedule is not None:
+            self.schedule(carried, edits)
         trailing = int(counts[-1])
         _, open_end = quoted(text, self.inside)
         eligible = not self.config.get("continuous") or (open_end and text.rstrip().endswith("."))
