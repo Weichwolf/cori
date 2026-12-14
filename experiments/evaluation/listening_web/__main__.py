@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: GPL-3.0-only
-"""Queue level-matched, blind listening tests and record preferences and ratings."""
+"""Queue level-matched, blind listening tests and record preferences."""
 
 import argparse
 from contextlib import contextmanager
@@ -222,22 +222,9 @@ def handler(path):
                 if not 0 < length <= 256:
                     raise ValueError("Invalid body length")
                 request = json.loads(self.rfile.read(length))
-                trial = request["id"]
-                if not isinstance(trial, str):
-                    raise ValueError("Invalid trial")
-                a_rating = b_rating = None
-                if "choice" in request:
-                    choice = request["choice"]
-                    if choice not in CHOICES or "ratings" in request:
-                        raise ValueError("Invalid choice")
-                else:
-                    ratings = request["ratings"]
-                    a_rating, b_rating = ratings["a"], ratings["b"]
-                    if any(type(rating) is not int or rating not in RATINGS for rating in (a_rating, b_rating)):
-                        raise ValueError("Invalid ratings")
-                    choice = "tie"
-                    if a_rating != b_rating:
-                        choice = "a" if a_rating > b_rating else "b"
+                trial, choice = request["id"], request["choice"]
+                if not isinstance(trial, str) or choice not in CHOICES or "ratings" in request:
+                    raise ValueError("Invalid vote")
             except (ValueError, TypeError, KeyError):
                 self.json({"error": "Invalid vote"}, 400)
                 return
@@ -246,9 +233,8 @@ def handler(path):
                     self.json({"error": "Trial not found"}, 404)
                     return
                 db.execute(
-                    """INSERT INTO vote (trial_id, choice, a_rating, b_rating) VALUES (?, ?, ?, ?)
-                       ON CONFLICT(trial_id) DO NOTHING""",
-                    (trial, choice, a_rating, b_rating),
+                    "INSERT INTO vote (trial_id, choice) VALUES (?, ?) ON CONFLICT(trial_id) DO NOTHING",
+                    (trial, choice),
                 )
                 next_trial = pending(db)
             self.json(next_trial)
