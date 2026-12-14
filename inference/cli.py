@@ -130,6 +130,7 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
     missing = sorted(words-lexicon.keys())
     if missing:
         extend_uk(lexicon, missing)
+    ties = getattr(lexicon, "reader_ties", {}) if clauses else {}
     labels, onset, pauses = [SILENCE], [0], {0: 6}
     word_index = 0
     tokens = re.findall(WORD.pattern+r"|[.,;!?:]+", text)
@@ -148,6 +149,10 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             labels.append(SILENCE)
             onset.append(0)
         phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
+        if token in ties and token not in (variants or {}) and word_index not in choices:
+            original, preferred = ties[token]
+            if phones == original and all(p in vocab for p in preferred):
+                phones = preferred
         word_index += 1
         # The UK entry for hears loses the second vowel of hear.
         if (clauses and token == "hears" and phones == ("c\u0327", "ɪ", "z") and "ə" in vocab

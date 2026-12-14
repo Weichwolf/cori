@@ -41,6 +41,7 @@ class Lexicon(dict):
     def __init__(self,entries,path):
         super().__init__(entries)
         self.rounded = getattr(entries,"rounded",{}).copy()
+        self.reader_ties = getattr(entries, "reader_ties", {}).copy()
         rules = json.loads(path.read_text())
         for word,alias in rules.get("aliases",{}).items():
             if alias not in entries:

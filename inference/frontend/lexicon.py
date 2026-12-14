@@ -26,6 +26,7 @@ PHONE_SEQUENCES = {
 
 def read_lexicon(path, *, aspirated=None):
     from inference.frontend.labial import Pronunciations
+    from inference.frontend.reader_ties import READINGS
     lexicon = Pronunciations()
     weights = {}
     for line in path.read_text(encoding="utf-8-sig").splitlines():
@@ -39,7 +40,10 @@ def read_lexicon(path, *, aspirated=None):
                        and label != SILENCE)
         word = fields[0].lower()
         weight = float(fields[1]) if first_phone > 1 else 1.0
+        if word in READINGS and weight == weights.get(word) and (lexicon[word], labels) == READINGS[word]:
+            lexicon.reader_ties[word] = READINGS[word]
         if labels and weight > weights.get(word, -1):
+            lexicon.reader_ties.pop(word, None)
             lexicon[word] = labels
             weights[word] = weight
             if "ʷ" in line:
