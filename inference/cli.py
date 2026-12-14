@@ -14,6 +14,7 @@ import sys
 
 ROOT = Path(__file__).resolve().parents[1]
 from inference.frontend.ordinals import expand_ordinals
+from inference.frontend.reader_entries import READINGS
 from inference.frontend.text import SILENCE, WORD, chunks
 from inference.models.neural_controller import Controller
 from inference.models.neural_wave import NEURAL
@@ -149,8 +150,9 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             labels.append(SILENCE)
             onset.append(0)
         phones = choices.get(word_index, (variants or {}).get(token, lexicon[token]))
-        if token in ties and token not in (variants or {}) and word_index not in choices:
-            original, preferred = ties[token]
+        entry = ties.get(token) or READINGS.get(token)
+        if clauses and entry and token not in (variants or {}) and word_index not in choices:
+            original, preferred = entry
             if phones == original and all(p in vocab for p in preferred):
                 phones = preferred
         # Keep the same stem vowel and unstressed ending as "answer".
