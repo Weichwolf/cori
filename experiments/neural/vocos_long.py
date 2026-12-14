@@ -66,7 +66,36 @@ def batches(units, budget, seed):
     return packed
 
 
-def score(net, rows, targets, batch):
+def contour_terms(pitch, tone, mask):
+    """Match voiced intervals without bridging unvoiced phone boundaries."""
+    error = pitch-tone
+    intervals = []
+    missing = (~mask).long().cumsum(1)
+    for lag in (1, 4, 12):
+        pairs = mask[:, :-lag] & (missing[:, lag:] == missing[:, :-lag])
+        gap = (error[:, lag:]-error[:, :-lag]).abs()
+        intervals.append(((gap*pairs).sum(1)/pairs.sum(1).clamp_min(1)).mean())
+
+    def spread(value):
+        count = mask.sum(1).clamp_min(1)
+        mean = (value*mask).sum(1)/count
+        return (((value-mean[:, None]).square()*mask).sum(1)/count+1e-5).sqrt()
+
+    return torch.stack(intervals).mean(), (spread(pitch)-spread(tone)).abs().mean()
+
+
+def regularize(model):
+    # Hide the same channels throughout a unit so temporal differences stay coherent.
+    def drop_channels(module, inputs, value):
+        return F.dropout1d(value.transpose(1, 2), .25, module.training).transpose(1, 2)
+
+    model.text.register_forward_hook(drop_channels)
+    model.spectrum.register_forward_hook(drop_channels)
+    for block in [*model.front, *model.back]:
+        block.mix[-1].p = .25
+
+
+def score(net, rows, targets, batch, contour=False):
     start, length = torch.tensor(batch, device=rows.device).unbind(1)
     clock = torch.arange(max(n for _, n in batch), device=rows.device)
     valid = clock < length[:, None]
@@ -93,9 +122,10 @@ def score(net, rows, targets, batch):
     change = mean(delta.diff(dim=1).abs().mean(-1), pair)
     movement = (motion(mel)-motion(target)).abs().mean()
     texture = mean((mel.diff(n=2).abs().mean(-1)-target.diff(n=2).abs().mean(-1)).abs(), active)
+    extra = contour_terms(pitch, tone, valid & voiced.bool()) if contour else ()
     return torch.stack((magnitude, change, movement, texture, mean((pitch-tone).abs(), valid*voiced),
                         mean(F.binary_cross_entropy_with_logits(voice, voiced, reduction="none"), valid),
-                        mean((energy-power).abs(), valid)))
+                        mean((energy-power).abs(), valid), *extra))
 
 
 def save(data, path):
@@ -120,6 +150,9 @@ def fit(args):
     net.joint_acoustics = model
     optimizer = torch.optim.AdamW(model.parameters(), lr=args.lr, fused=True)
     weights = rows.new_tensor([1., .2, .32, .12, .32, .14, .18], dtype=torch.float32)
+    if args.contour:
+        regularize(model)
+        weights = weights.new_tensor([1., .2, .08, .04, .32, .14, .18, .45, .16])
     held = batches(data["dev"], args.frames, 17)
     out = args.root/args.name
     out.mkdir(exist_ok=args.resume)
@@ -127,6 +160,8 @@ def fit(args):
     first, best, step = 0, math.inf, 0
     config = dict(parent=data["parent"], seed=args.seed, width=args.width, epochs=args.epochs,
                   frames=args.frames, lr=args.lr)
+    if args.contour:
+        config.update(contour=True)
     if args.resume:
         last = torch.load(latest, map_location="cpu", weights_only=True)
         if last["config"] != config:
@@ -136,8 +171,11 @@ def fit(args):
         torch.cuda.set_rng_state(last["rng"])
         first, best, step = last["epoch"]+1, last["best"], last["step"]
     print(config, sum(p.numel() for p in model.parameters()), "learnable parameters", flush=True)
-    print("columns mel change motion texture pitch voicing energy", flush=True)
-    for epoch in range(first, args.epochs+1):
+    print("columns mel change motion texture pitch voicing energy", "interval spread" if args.contour else "", flush=True)
+    stop = args.epochs if args.stop_after is None else args.stop_after
+    if not first <= stop <= args.epochs:
+        raise ValueError("Invalid stopping epoch")
+    for epoch in range(first, stop+1):
         began = time.monotonic()
         train = batches(data["train"], args.frames, args.seed+epoch) if epoch else []
         model.train()
@@ -148,7 +186,7 @@ def fit(args):
             lr = args.lr*min(step/500, 1.)*(.55+.45*math.cos(math.pi*progress))
             optimizer.param_groups[0]["lr"] = lr
             optimizer.zero_grad(set_to_none=True)
-            terms = score(net, rows, targets, batch)
+            terms = score(net, rows, targets, batch, args.contour)
             (terms@weights).backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
             optimizer.step()
@@ -157,7 +195,7 @@ def fit(args):
                 print("progress", epoch, index+1, len(train), round(time.monotonic()-began, 1), flush=True)
         model.eval()
         with torch.no_grad():
-            values = sum(score(net, rows, targets, b)*len(b) for b in held)/len(data["dev"])
+            values = sum(score(net, rows, targets, b, args.contour)*len(b) for b in held)/len(data["dev"])
         val = float(values@weights)
         if not math.isfinite(val):
             raise ValueError("Nonfinite validation score")
@@ -169,7 +207,7 @@ def fit(args):
         if val < best:
             save(dict(state, joint_acoustics=checkpoint), out/"best.pt")
             best = val
-        if epoch in (1, 3, 5, 10, 20, 40, 60, 80, args.epochs):
+        if epoch in (1, 3, 5, 10, 20, 40, 60, 80, stop):
             save(dict(state, joint_acoustics=checkpoint), out/f"epoch-{epoch}.pt")
         save(dict(config=config, epoch=epoch, step=step, best=best, weights=model.state_dict(),
                   optimizer=optimizer.state_dict(), rng=torch.cuda.get_rng_state()), latest)
@@ -181,11 +219,13 @@ if __name__ == "__main__":
     cli.add_argument("--prepare", action="store_true")
     cli.add_argument("--name", default="joint384")
     cli.add_argument("--epochs", type=int, default=80)
+    cli.add_argument("--stop-after", type=int, help="Stop early without shortening the learning rate schedule")
     cli.add_argument("--frames", type=int, default=6144)
     cli.add_argument("--width", type=int, default=384)
     cli.add_argument("--lr", type=float, default=.00018)
     cli.add_argument("--seed", type=int, default=1701)
     cli.add_argument("--resume", action="store_true")
+    cli.add_argument("--contour", action="store_true")
     args = cli.parse_args()
     if args.prepare:
         args.root.mkdir(exist_ok=True, parents=True)

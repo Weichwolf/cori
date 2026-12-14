@@ -37,3 +37,15 @@ class JointTest(unittest.TestCase):
         p, v = model(x, valid, pitch_only=True)
         self.assertTrue(torch.equal(pitch, p))
         self.assertTrue(torch.equal(voice, v))
+
+    def test_intervals_never_cross_an_unvoiced_frame(self):
+        from experiments.neural.vocos_long import contour_terms
+
+        pitch = torch.tensor([[1., 1., 1., 0., 2., 2., 2.]])
+        voiced = pitch > 0
+        target = torch.zeros_like(pitch)
+        interval, spread = contour_terms(pitch, target, voiced)
+        self.assertEqual(interval.item(), 0.)
+        self.assertGreater(spread.item(), 0.)
+        pitch[0, 1] += .25
+        self.assertGreater(contour_terms(pitch, target, voiced)[0].item(), 0.)
