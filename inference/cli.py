@@ -289,10 +289,13 @@ def load_network(state):
         net.levels.load_state_dict(state["levels"])
     if reading and "flow" in state:
         from inference.models.reading_flow import Flow
+        context = state["width"] if state.get("flow_context") else 0
         net.flow = Flow(state["flow_width"], bool(state.get("flow_pitch")),
-                        state.get("flow_protect", False))
+                        state.get("flow_protect", False), channels=context, direct=state.get("flow_direct", False))
         net.flow.load_state_dict(state["flow"])
         net.flow_scale = state["flow_scale"]
+        net.flow_integration = state.get("flow_integration", 8)
+        net.flow_silence = vocab[SILENCE] if context else None
     if reading and "roles" in state:
         from inference.models.reading_context import Context
         net.roles = Context(state["roles"])
