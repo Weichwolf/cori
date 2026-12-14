@@ -72,13 +72,14 @@ class ListeningWeb(unittest.TestCase):
                     server.shutdown()
                     thread.join()
 
-    def test_paired_ratings_preserve_both_values_and_map_to_the_blind_order(self):
+    def test_legacy_ratings_remain_counted_and_new_ratings_are_rejected(self):
         with TemporaryDirectory() as tmp:
             db = Path(tmp)/"trials.sqlite"
             setup(db)
             with connect(db) as conn:
                 conn.execute("INSERT INTO trial VALUES (1, 'first', 'f', 'panel', 'one', 'v2', 'v1', X'00', X'01')")
                 conn.execute("INSERT INTO trial VALUES (2, 'second', 'g', 'panel', 'two', 'v1', 'v2', X'00', X'01')")
+                conn.execute("INSERT INTO vote (trial_id, choice, a_rating, b_rating) VALUES ('first', 'b', -2, 2)")
 
             with ThreadingHTTPServer(("127.0.0.1", 0), handler(db)) as server:
                 thread = Thread(target=server.serve_forever, kwargs={"poll_interval": .01})
@@ -91,15 +92,15 @@ class ListeningWeb(unittest.TestCase):
                         with urlopen(request, timeout=5) as response:
                             return json.load(response)
 
-                    for invalid in ({"a": 2}, {"a": False, "b": 0}, {"a": 3, "b": 0}, {"a": 0, "b": 0.0}):
-                        with self.subTest(invalid=invalid), self.assertRaises(HTTPError) as rejected:
-                            vote("first", ratings=invalid)
+                    for ballot in ({"ratings": {"a": -2, "b": 2}},
+                                   {"choice": "tie", "ratings": {"a": 0, "b": 0}}):
+                        with self.subTest(ballot=ballot), self.assertRaises(HTTPError) as rejected:
+                            vote("second", **ballot)
                         self.assertEqual(rejected.exception.code, 400)
                         rejected.exception.close()
-                    self.assertEqual(vote("first", ratings={"a": -2, "b": 2}),
+                    self.assertEqual(vote("first", choice="a"),
                                      {"id": "second", "total": 2, "remaining": 1})
-                    self.assertEqual(vote("first", ratings={"a": 2, "b": -2})["remaining"], 1)
-                    self.assertEqual(vote("second", ratings={"a": 0, "b": 0}),
+                    self.assertEqual(vote("second", choice="tie"),
                                      {"id": None, "total": 2, "remaining": 0})
                 finally:
                     server.shutdown()
@@ -109,8 +110,8 @@ class ListeningWeb(unittest.TestCase):
             self.assertEqual(result["wins"], {"v1": 1, "v2": 0})
             self.assertEqual(result["ties"], 1)
             self.assertEqual(result["ratings"], {
-                "v1": {"++": 1, "+": 0, "=": 1, "-": 0, "--": 0},
-                "v2": {"++": 0, "+": 0, "=": 1, "-": 0, "--": 1},
+                "v1": {"++": 1, "+": 0, "=": 0, "-": 0, "--": 0},
+                "v2": {"++": 0, "+": 0, "=": 0, "-": 0, "--": 1},
             })
 
     def test_legacy_vote_migrates_once_with_same_choice_and_timestamp(self):
