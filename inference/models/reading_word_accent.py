@@ -80,8 +80,8 @@ def contour_shift(correction, words, speech, voiced):
 
 
 @torch.inference_mode()
-def adjust(net, frames, text, silence, config):
-    rows, _, words, lengths, voiced = word_inputs(net, frames, text, silence)
+def adjust(net, frames, text, silence, config, *, inside=False):
+    rows, base, words, lengths, voiced = word_inputs(net, frames, text, silence)
     information = config.get("information")
     timing = config.get("timing")
     timing_rows = None
@@ -106,7 +106,13 @@ def adjust(net, frames, text, silence, config):
     for state in config["states"]:
         model.load_state_dict(state)
         predictions.append(model(packed, valid)[valid])
-    correction = torch.stack(predictions).mean(0).cpu().numpy()
+    correction = torch.stack(predictions).mean(0)
+    if "turn_register" in config:
+        if information or model.contour or timing or "opening" in config:
+            raise ValueError("Turn register requires scalar accents on the original word clock")
+        from inference.models.reading_turn_register import adjust as register
+        correction = register(rows, base, correction, lengths, text, inside, config["turn_register"])
+    correction = correction.cpu().numpy()
     speech = frames[:, 2] != silence
     if model.contour:
         shift = contour_shift(correction, words, speech, voiced)

@@ -529,7 +529,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from inference.models.reading_word_accent import adjust as accent_words
         if "prominence" not in state or "questions" in state:
             raise ValueError("Word accents require the standard prominence channel")
-        frames = accent_words(net, frames, text, vocab[SILENCE], state["word_accents"])
+        frames = accent_words(net, frames, text, vocab[SILENCE], state["word_accents"], inside=inside)
     if pause_clock is not None:
         if any(key in state.get("word_accents", {}) for key in ("timing", "opening")):
             starts = np.flatnonzero(frames[:, -1] < -1+2/(7*np.exp(frames[:, -2])))
