@@ -74,10 +74,12 @@ class VocosDecoder:
         self.network = network.to(device).eval()
         self.input_adapter = None
 
-    def adapted(self, weights):
-        """Use a fitted synthesis projection with the pinned Vocos backbone."""
+    def adapted(self, weights, tail=None):
+        """Load a fitted synthesis projection and optional final two backbone blocks."""
         decoder = deepcopy(self)
         decoder.network.out.load_state_dict(weights)
+        if tail is not None:
+            decoder.network.convnext[-2:].load_state_dict(tail)
         return decoder
 
     def corrected(self, config):
