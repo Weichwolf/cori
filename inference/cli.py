@@ -531,7 +531,7 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
             raise ValueError("Word accents require the standard prominence channel")
         frames = accent_words(net, frames, text, vocab[SILENCE], state["word_accents"])
     if pause_clock is not None:
-        if state.get("word_accents", {}).get("timing") is not None:
+        if any(key in state.get("word_accents", {}) for key in ("timing", "opening")):
             starts = np.flatnonzero(frames[:, -1] < -1+2/(7*np.exp(frames[:, -2])))
             counts = np.diff(np.r_[starts, len(frames)])
         pause_clock.extend((counts, [i for i in pauses if i not in (0, len(counts)-1)]))

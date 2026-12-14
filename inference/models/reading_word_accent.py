@@ -113,6 +113,11 @@ def adjust(net, frames, text, silence, config):
     else:
         shift = np.where(speech & (words >= 0), correction[words], 0.)
     frames[:, -3] += np.convolve(np.pad(shift, 2), [.1, .2, .4, .2, .1], mode="valid")
+    if "opening" in config:
+        if timing or information:
+            raise ValueError("Opening corrections require the original word features and clock")
+        from inference.models.reading_opening import adjust as opening_adjust
+        return opening_adjust(frames, rows, lengths, sentence_parts(text), words, voiced, silence, config["opening"])
     if timing is not None:
         from inference.models.reading_word_timing import predict, redistribute
         frames = redistribute(frames, parts, predict(timing_rows, lengths, timing), silence)
