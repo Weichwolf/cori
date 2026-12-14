@@ -126,7 +126,7 @@ def prepare(args):
     for root, ledger in ledgers:
         for index, (name, units, text, held) in enumerate(ledger):
             frames = frame_inputs(net, text, lex, parent, streaming=True)[0].numpy()
-            x, base, _, lengths = word_inputs(net, frames, text, parent["vocab"]["#"])
+            x, base, _, lengths, _ = word_inputs(net, frames, text, parent["vocab"]["#"])
             if lengths != [len(x)]:
                 raise ValueError(f"Expected one sentence in {name}")
             results.append((str(root), name, units, held, x.half().cpu(), base.cpu()))

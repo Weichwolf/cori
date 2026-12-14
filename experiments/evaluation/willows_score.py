@@ -151,6 +151,20 @@ def accent_direction(text, pitch, shared):
     return dict(pairs=int(count), correct=correct.tolist())
 
 
+def pitch_movement(pitch, shared):
+    """Measure the change between the two halves of each commonly voiced word."""
+    halves = np.array_split(np.arange(pitch.shape[-1]), 2)
+    support = [shared[:, half].sum(-1) for half in halves]
+    usable = (support[0] >= 2) & (support[1] >= 2)
+    cents = 1200*np.log2(np.where(shared, pitch, 1.))
+    early, late = [cents[:, usable][:, :, half].sum(-1)/count[usable]
+                   for half, count in zip(halves, support, strict=True)]
+    change = late-early
+    strong = abs(change[0]) >= 50
+    return dict(change=change.tolist(), error=abs(change[1:]-change[:1]).tolist(), directions=int(strong.sum()),
+                correct=((change[1:, strong]*change[:1, strong]) > 0).sum(1).tolist())
+
+
 def sentence_gaps(text, times, rendered, reference, rate):
     parts = list(clauses(text, complete=True))
     ends = np.cumsum([len(words) for words, _ in parts])
@@ -168,7 +182,7 @@ def sentence_gaps(text, times, rendered, reference, rate):
     return rows
 
 
-def score(root, data, models, clips, grids, output, *, accents=False, harmonics=False, gaps=False):
+def score(root, data, models, clips, grids, output, *, accents=False, movement=False, harmonics=False, gaps=False):
     results = []
     ranges_path = clips.parent.parent/"reference-ranges.json"
     ranges = json.loads(ranges_path.read_bytes()) if ranges_path.exists() else {}
@@ -218,6 +232,8 @@ def score(root, data, models, clips, grids, output, *, accents=False, harmonics=
                             voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist(), pitch_span=span))
         if accents:
             results[-1]["accent_direction"] = accent_direction(text, pitch, shared)
+        if movement:
+            results[-1]["pitch_movement"] = pitch_movement(pitch, shared)
         if gaps:
             sr, original = wavfile.read(source)
             results[-1]["sentence_gaps"] = sentence_gaps(text, times, rendered, original, sr)
@@ -251,6 +267,16 @@ def score(root, data, models, clips, grids, output, *, accents=False, harmonics=
         count = sum(r["accent_direction"]["pairs"] for r in results)
         correct = np.sum([r["accent_direction"]["correct"] for r in results], axis=0)
         print("Accent direction", count, (correct/max(count, 1)).round(4))
+    if movement:
+        rows = [r["pitch_movement"] for r in results]
+        errors = np.concatenate([r["error"] for r in rows], axis=1)
+        if errors.shape[1]:
+            changes = np.concatenate([r["change"] for r in rows], axis=1)
+            print("Median absolute within-word movement incl reference", np.median(abs(changes), axis=1).round(3))
+            print("Within-word pitch movement MAE", errors.shape[1], errors.mean(1).round(3))
+        count = sum(r["directions"] for r in rows)
+        correct = np.sum([r["correct"] for r in rows], axis=0)
+        print("Within-word pitch direction", count, (correct/max(count, 1)).round(4))
     if gaps:
         pauses = [gap for r in results for gap in r["sentence_gaps"]]
         if pauses:
@@ -274,6 +300,8 @@ if __name__ == "__main__":
     cli.add_argument("--protocol", type=Path, help="Use the same protocol as the frozen render")
     cli.add_argument("--accents", action="store_true",
                      help="Also compare within-clause pitch direction between words")
+    cli.add_argument("--movement", action="store_true",
+                     help="Also compare pitch movement within commonly voiced words")
     cli.add_argument("--harmonics", action="store_true",
                      help="Compare harmonicity at shared phase points in strongly voiced reference words")
     cli.add_argument("--gaps", action="store_true",
@@ -292,5 +320,5 @@ if __name__ == "__main__":
         grids = args.aligned_reference/"grids/cori"
     else:
         clips, grids = references(args.source, data, args.output, args.whisper_model, args.edition)
-    score(args.frozen, data, models, clips, grids, args.output, accents=args.accents,
+    score(args.frozen, data, models, clips, grids, args.output, accents=args.accents, movement=args.movement,
           harmonics=args.harmonics, gaps=args.gaps)

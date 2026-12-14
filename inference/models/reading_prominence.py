@@ -244,6 +244,13 @@ def condition(x, base):
     return torch.cat((x, base[:, 1:3], (base[:, 3:5] >= 2).to(x.dtype)), 1)
 
 
+def voiced_rank(ids):
+    """Return the fractional position of each voiced sample within its word."""
+    left = np.searchsorted(ids, ids)
+    right = np.searchsorted(ids, ids, side="right")
+    return (np.arange(len(ids))-left)/(right-left)
+
+
 def summarize(words, speech, pitch, voiced, interval):
     """Word durations in ms and mean log pitch on each voiced half."""
     keep = speech & (words >= 0)
@@ -251,8 +258,7 @@ def summarize(words, speech, pitch, voiced, interval):
     duration = np.bincount(words[keep], minlength=n)*interval
     active = keep & voiced
     ids = words[active]
-    left, right = np.searchsorted(ids, ids), np.searchsorted(ids, ids, side="right")
-    half = ids*2+(2*np.arange(len(ids)) >= left+right)
+    half = ids*2+(voiced_rank(ids) >= .5)
     count = np.bincount(half, minlength=2*n)
     total = np.bincount(half, weights=pitch[active], minlength=2*n)
     return np.column_stack([duration, (total/count.clip(min=1)).reshape(n, 2), count.reshape(n, 2)])
