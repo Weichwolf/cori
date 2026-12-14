@@ -266,6 +266,11 @@ def load_network(state):
         config = state["acoustic_context"]
         net.acoustic_context = AcousticContext(state["width"], config["width"], config["by_phone"])
         net.acoustic_context.load_state_dict(config["weights"])
+    if reading and "spectral_context" in state:
+        from inference.models.reading_spectral_context import SpectralContext
+        config = state["spectral_context"]
+        net.spectral_context = SpectralContext(state["width"], config["width"], vocab[SILENCE])
+        net.spectral_context.load_state_dict(config["weights"])
     if reading and "detail" in state:
         from inference.models.reading_detail import Detail
         net.detail = Detail(state["detail_width"])
