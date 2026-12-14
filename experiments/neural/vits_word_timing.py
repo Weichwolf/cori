@@ -82,11 +82,26 @@ def recorded_groups(data, start, end, first, last, count):
     return torch.from_numpy(np.diff(ends)).float()*(RATE/(100*STEP))
 
 
+def verify_alignment_parent(parent, alignment_parent, expected):
+    if digest(parent) == expected:
+        return
+    if alignment_parent is None or digest(alignment_parent) != expected:
+        raise ValueError("Pass the original checkpoint that produced the frozen alignments")
+    with torch.serialization.safe_globals([PosixPath]):
+        original = torch.load(alignment_parent, map_location="cpu", weights_only=True, mmap=True)["state_dict"]
+        related = torch.load(parent, map_location="cpu", weights_only=True, mmap=True)["state_dict"]
+    mean_projection = {"model_g.enc_p.proj.weight", "model_g.enc_p.proj.bias"}
+    if original.keys() != related.keys() or any(
+            not torch.equal(original[key], related[key]) for key in original if key not in mean_projection):
+        raise ValueError("Cached text features and clock do not belong to this VITS reader")
+
+
 def cached_targets(args):
     from piper_tts.phonemize_espeak import EspeakPhonemizer
     from piper_tts.train.vits.utils import get_cache_id
 
     cache = torch.load(args.aligned, map_location="cpu", weights_only=True, mmap=True)
+    verify_alignment_parent(args.parent, args.alignment_parent, cache["parent"])
     manifest = json.loads((args.data/"inventory.json").read_text())
     if digest(args.data/"inventory.json") != cache["source"] or manifest["sample_rate"] != RATE:
         raise ValueError("Expected the inventory bound to the frozen alignment cache")
@@ -157,6 +172,8 @@ def cached_targets(args):
                                      mas=durations, mapping=mapping, targets=targets, support=groups))
     if any(not group for group in output):
         raise ValueError("Expected matched fitting and validation labels")
+    if {row["track"] for row in output[0]} & {row["track"] for row in output[1]}:
+        raise ValueError("Validation chapters overlap fitting")
     return output, reasons
 
 
@@ -322,6 +339,8 @@ if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
     for argument in ("parent", "aligned", "source", "data", "piper_cache", "voice", "output"):
         cli.add_argument(argument, type=Path)
+    cli.add_argument("--alignment-parent", type=Path,
+                     help="Original alignment checkpoint when the reader has a fitted prior mean")
     cli.add_argument("--steps", type=int, default=640)
     args = cli.parse_args()
     if args.steps < 1:
