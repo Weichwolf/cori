@@ -6,6 +6,7 @@ import argparse
 from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 import json
+import re
 from pathlib import Path
 import sys
 from urllib.parse import quote
@@ -16,7 +17,21 @@ from training.corpus.prepare_willows import EDITIONS
 from training.corpus.screen_catalogue import CATALOGUE, archive_metadata, original
 from training.corpus.fetch_corpus import ARCHIVE, fetch, valid
 
-EBOOK = {"willows": 27805, "secret-agent": 974, "scarlet-letter": 33, "seacole": 23031}
+EBOOK = {"willows": 27805, "secret-agent": 974, "scarlet-letter": 33, "seacole": 23031,
+         "moving-pictures": 19171}
+
+
+def matches_section(edition, section, entry):
+    n = int(section["section_number"])
+    tag = int(str(entry["track"]).split("/")[0])
+    if edition != "moving-pictures":
+        return tag == n
+    # The original 2009 files have odd track tags 01, 03, ... 49.
+    # Titles 8 and 9 differ in punctuation between the two catalogues.
+    return (tag == 2*n-1 and entry["name"] == f"movingpicturegirls_{n:02}_hope.mp3"
+            and entry["title"].startswith(f"{n:02} - ")
+            and re.findall(r"\w+", entry["title"]) == re.findall(r"\w+", section["title"])
+            and abs(float(entry["length"])-int(section["playtime"])) <= 2)
 
 
 def download(edition, output, selected, jobs):
@@ -44,7 +59,7 @@ def download(edition, output, selected, jobs):
         entry = original(section, files, item)
         n = int(section["section_number"])
         if ([str(r["reader_id"]) for r in section["readers"]] != ["92"] or
-                int(str(entry["track"]).split("/")[0]) != n or Path(entry["name"]).name != entry["name"]):
+                not matches_section(edition, section, entry) or Path(entry["name"]).name != entry["name"]):
             raise ValueError(f"Inconsistent source metadata for section {n}")
         rows.append(dict(track=n, title=section["title"], name=entry["name"], size=int(entry["size"]),
                          md5=entry["md5"], role="development" if n in reserved else "inventory"))
