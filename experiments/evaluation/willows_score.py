@@ -53,25 +53,32 @@ def verified_render(root, data):
 def references(source, data, work, whisper, edition="willows"):
     work = work.resolve()
     book = edition_sections((source/"book.txt").read_text(encoding="utf-8-sig"), edition)
-    project, archive, offset, _, _ = EDITIONS[edition]
+    project, archive, offset, development, _ = EDITIONS[edition]
     manifest = json.loads((source/'corpus.json').read_bytes())
     if (manifest["project"], manifest["reader"], manifest["archive"]) != (project, "92", archive):
         raise ValueError("Expected the verified Cori Samuel edition")
     tracks = {row["track"]+offset: row for row in manifest["tracks"]}
-    selected = sorted({track for track, *_ in data.values()})
-    for n in selected:
-        row = tracks[n]
-        if (row["role"] != "development" or Path(row["name"]).name != row["name"] or
-                not valid(source/"audio"/row["name"], row)):
+    required = {track for track, *_ in data.values()}
+    # Some archive tracks split one printed chapter. The protocol keeps the
+    # paragraph ID stable while the locator can use either reserved part.
+    sources = {track: {n for n in development if book[n-offset-1] == book[track-offset-1]}
+               for track in required}
+    selected = []
+    for n in sorted({n for group in sources.values() for n in group}):
+        row = tracks.get(n)
+        if (row is not None and row["role"] == "development" and Path(row["name"]).name == row["name"] and
+                valid(source/"audio"/row["name"], row)):
+            selected.append(n)
+        elif n in required:
             raise ValueError(f"Unverified development recording for track {n}")
     clips = work/"clips/cori"
     clips.mkdir(parents=True, exist_ok=True)
     (work/"isolated-words").mkdir(exist_ok=True)
     tasks = [(dict(tracks[n], track=n), None, source, work, "ffmpeg") for n in selected]
     whisper_words(whisper, tasks)
-    ranges = {}
+    anchors = {}
+    failures = {}
     for track in selected:
-        path = source/"audio"/tracks[track]["name"]
         blocks = [WORD.findall(clean(s)) for s in paragraphs(book[track-offset-1])]
         offsets = np.cumsum([0]+list(map(len, blocks)))
         printed = [word for block in blocks for word in block]
@@ -79,9 +86,8 @@ def references(source, data, work, whisper, edition="willows"):
         links = {i+k: j+k for i, j, n in SequenceMatcher(
             None, printed, [w["word"] for w in heard], autojunk=False).get_matching_blocks()
                  for k in range(n)}
-        native = decode("ffmpeg", path, RATE)
         for key, (t, index, _, words) in data.items():
-            if track != t:
+            if track not in sources[t] or (key in anchors and track != t):
                 continue
             lo, hi = map(int, offsets[index:index+2])
             # If a name or other endpoint differs in recognition, anchor
@@ -90,24 +96,36 @@ def references(source, data, work, whisper, edition="willows"):
             left_index = next((k for k in range(lo, max(-1, lo-6), -1) if k in links), None)
             right_index = next((k for k in range(hi-1, min(len(printed), hi+5)) if k in links), None)
             if left_index is None or right_index is None:
-                print(key, "could not locate a text endpoint", flush=True)
+                failures[key] = "could not locate a text endpoint"
                 continue
             left, right = links[left_index], links[right_index]
             matched = sum(k in links for k in range(left_index, right_index+1))
             if matched/max(right_index-left_index+1, right-left+1) < .87:
-                print(key, "low text anchor coverage", flush=True)
+                failures[key] = "low text anchor coverage"
                 continue
             begin, end = heard[left]["start"], heard[right]["end"]
             previous = heard[left-1]["end"] if left else 0.
             next_word = heard[right+1]["start"] if right+1 < len(heard) else end+.2
             a = round((begin-min(.15, max(0., begin-previous)/2))*RATE)
             b = round((end+min(.15, max(0., next_word-end)/2))*RATE)
-            export_wav(clips/(key+".wav"), native[2*a:2*b], RATE)
             prefix, suffix = printed[left_index:lo], printed[hi:right_index+1]
-            label = [*prefix, *words, *suffix]
+            anchors[key] = track, a, b, prefix, words, suffix
+    ranges = {}
+    for key in data:
+        if key not in anchors:
+            print(key, failures.get(key, "no verified reference track"), flush=True)
+    for track in sorted({match[0] for match in anchors.values()}):
+        native = decode("ffmpeg", source/"audio"/tracks[track]["name"], RATE)
+        for key, (found, a, b, prefix, words, suffix) in anchors.items():
+            if found != track:
+                continue
+            if track != data[key][0]:
+                print(key, "located in archive track", track, flush=True)
             if prefix or suffix:
                 print(key, "bracketed with", len(prefix), len(suffix), "context words", flush=True)
-            ranges[key] = dict(start=len(prefix), labels=label)
+            label = [*prefix, *words, *suffix]
+            export_wav(clips/(key+".wav"), native[2*a:2*b], RATE)
+            ranges[key] = dict(track=track, start=len(prefix), labels=label)
             (clips/(key+".lab")).write_text(" ".join(label)+"\n")
     (work/"reference-ranges.json").write_text(json.dumps(ranges, indent=2)+"\n")
     grids = work/"grids"
@@ -182,7 +200,8 @@ def sentence_gaps(text, times, rendered, reference, rate):
     return rows
 
 
-def score(root, data, models, clips, grids, output, *, accents=False, movement=False, harmonics=False, gaps=False):
+def score(root, data, models, clips, grids, output, *, accents=False, movement=False, harmonics=False,
+          gaps=False, mel_breakdown=False):
     results = []
     ranges_path = clips.parent.parent/"reference-ranges.json"
     ranges = json.loads(ranges_path.read_bytes()) if ranges_path.exists() else {}
@@ -225,11 +244,18 @@ def score(root, data, models, clips, grids, output, *, accents=False, movement=F
         if shared.sum() >= 4:
             cents = 1200*np.log2(pitch[:, shared])
             span = np.diff(np.percentile(cents, [10, 90], axis=1), axis=0)[0].tolist()
-        results.append(dict(key=key, mel=np.sqrt(np.mean((mel[1:]-mel[0])**2, axis=(2, 3))).tolist(),
+        mel_error = mel[1:]-mel[0]
+        results.append(dict(key=key, mel=np.sqrt(np.mean(mel_error**2, axis=(2, 3))).tolist(),
                             pitch=abs(1200*np.log2(pitch[1:, shared]/pitch[0, shared])).tolist(),
                             duration=abs(duration[1:]-duration[0]).tolist(),
                             level=abs(level[1:]-level[0]).tolist(),
                             voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist(), pitch_span=span))
+        if mel_breakdown:
+            # The two mean squares sum to the squared word distance.
+            shape = mel_error.mean(axis=-1, keepdims=True)
+            results[-1]["mel_shape"] = np.sqrt(np.mean(shape**2, axis=(2, 3))).tolist()
+            results[-1]["mel_trajectory"] = np.sqrt(np.mean((mel_error-shape)**2, axis=(2, 3))).tolist()
+            results[-1]["mel_mean_residual"] = shape.mean(axis=1).squeeze(-1).tolist()
         if accents:
             results[-1]["accent_direction"] = accent_direction(text, pitch, shared)
         if movement:
@@ -263,6 +289,13 @@ def score(root, data, models, clips, grids, output, *, accents=False, movement=F
     for field in ("mel", "pitch", "duration", "level"):
         x = np.concatenate([r[field] for r in results], 1)
         print(field, x.shape[1], np.median(x, axis=1).round(3))
+    if mel_breakdown:
+        for field in ("mel_shape", "mel_trajectory"):
+            x = np.concatenate([r[field] for r in results], 1)
+            print(field, x.shape[1], np.median(x, axis=1).round(3))
+        residual = np.average([r["mel_mean_residual"] for r in results],
+                              weights=[len(r["mel"][0]) for r in results], axis=0)
+        print("Word-weighted mean spectral residual RMS", np.sqrt(np.mean(residual**2, axis=1)).round(3))
     if accents:
         count = sum(r["accent_direction"]["pairs"] for r in results)
         correct = np.sum([r["accent_direction"]["correct"] for r in results], axis=0)
@@ -306,6 +339,8 @@ if __name__ == "__main__":
                      help="Compare harmonicity at shared phase points in strongly voiced reference words")
     cli.add_argument("--gaps", action="store_true",
                      help="Compare sentence gap duration and report quiet time for each reader")
+    cli.add_argument("--mel-breakdown", action="store_true",
+                     help="Separate word-average spectral error from its variation within the word")
     reference = cli.add_mutually_exclusive_group(required=True)
     reference.add_argument("--whisper-model", type=Path)
     reference.add_argument("--aligned-reference", type=Path,
@@ -321,4 +356,4 @@ if __name__ == "__main__":
     else:
         clips, grids = references(args.source, data, args.output, args.whisper_model, args.edition)
     score(args.frozen, data, models, clips, grids, args.output, accents=args.accents, movement=args.movement,
-          harmonics=args.harmonics, gaps=args.gaps)
+          harmonics=args.harmonics, gaps=args.gaps, mel_breakdown=args.mel_breakdown)
