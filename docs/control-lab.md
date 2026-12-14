@@ -32,6 +32,7 @@ The [voiced spectrum study](../experiments/reports/neural-voiced-spectrum.md) te
 The [ordinal playback check](../experiments/reports/neural-spoken-ordinals.md) compares numeric and spelled English ordinals.
 The [opening accent study](../experiments/reports/neural-opening-accent.md) tests joint duration and pitch corrections on the first likely accent.
 The [opening pause study](../experiments/reports/neural-opening-pauses.md) tests short comma pauses and restored dialogue marks.
+The [dialogue range study](../experiments/reports/neural-dialogue-range.md) separates sentence pitch span from register and local accuracy.
 The [VITS clock acoustics study](../experiments/reports/neural-vits-clock-acoustics.md) tests whether adapting the decoder recovers spectral detail at the learned pace.
 The [VITS waveform detail study](../experiments/reports/neural-vits-waveform-detail.md) compares periodicity and transient losses at the learned pace.
 The [VITS pitch study](../experiments/reports/neural-vits-waveform-pitch.md) measures pitch and short-range motion supervision on new chapters.
