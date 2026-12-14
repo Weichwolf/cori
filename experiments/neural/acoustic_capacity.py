@@ -8,12 +8,14 @@ import time
 
 import numpy as np
 import torch
+from torch.nn.utils.rnn import pad_sequence
 
 from experiments.neural.mel_scales_waveform import Waveform
 from experiments.neural.spectral_clock import average, digest
 from experiments.neural.vocos_pitch_matched import pack
 from experiments.neural.willows_trials import features, reference_mix
 from inference.cli import WORK, load_network
+from inference.models.reading_codec import shape_correction
 from inference.models.reading_spectral_context import SpectralContext
 from training.corpus.splits import VALID
 
@@ -67,7 +69,7 @@ def aligned_cost(encoder, model, inventory, ids, silence, mix, use_teacher=False
     return torch.stack(spectra(prediction, original, base, valid & (phones != silence), mix))
 
 
-def free_cost(encoder, model, renderer, data, mix):
+def free_cost(encoder, model, renderer, data, mix, targets=None):
     x, _, original, _, speech, pitch, voice, valid, length = data
     hidden, base, logits = encoder(x, valid)
     mel = base if model is None else model(hidden, base, valid, x[..., 2], logits)
@@ -83,6 +85,10 @@ def free_cost(encoder, model, renderer, data, mix):
     wave_cost = average((decoded-original[:1, :n]).abs().mean(-1), active)
     voiced = active & (voice[:1, :n] > 1.)
     harmonic = average((harmonics-parent_harmonics).abs().mean(-1), voiced)
+    if targets is not None:
+        teacher = pad_sequence(targets, batch_first=True).to(mel.device).float()
+        distill = average((mel-teacher).abs().mean(-1), speech)
+        return torch.stack((*costs, wave_cost, harmonic, distill))
     return torch.stack((*costs, wave_cost, harmonic))
 
 
@@ -97,7 +103,7 @@ def measure(model, encoders, renderer, aligned, free, mix, silence):
     return torch.cat((aligned_score, text_score))
 
 
-def fit(args, state, encoders, renderer, aligned, extras, free, width, seed):
+def fit(args, state, encoders, renderer, aligned, extras, free, teachers, width, seed):
     torch.manual_seed(seed)
     silence = state["vocab"]["#"]
     model = SpectralContext(state["width"], width, silence).cuda()
@@ -123,10 +129,15 @@ def fit(args, state, encoders, renderer, aligned, extras, free, width, seed):
                 cost = frame+.30*change+.14*hold
             if step%5 == 0:
                 indices = text_rng.integers(len(free_train), size=2)
-                actual = pack([free_train[index] for index in indices])
-                frame, change, hold, wave, harmonic = free_cost(encoders[1], model, renderer, actual, mix)
+                rows = [free_train[index] for index in indices]
+                actual = pack(rows)
+                targets = None if teachers is None else [teachers[row[0]] for row in rows]
+                values = free_cost(encoders[1], model, renderer, actual, mix, targets)
+                frame, change, hold, wave, harmonic = values[:5]
                 harmonic_cost = (harmonic-args.harmonic_margin).clamp_min(0.)
                 cost = cost+.30*frame+.12*change+.12*hold+.24*wave+.35*harmonic_cost
+                if targets is not None:
+                    cost = cost+.80*values[5]
             optimizer.zero_grad(set_to_none=True)
             cost.backward()
             torch.nn.utils.clip_grad_norm_(model.parameters(), 1.)
@@ -151,6 +162,55 @@ def fit(args, state, encoders, renderer, aligned, extras, free, width, seed):
                 parameters=sum(parameter.numel() for parameter in model.parameters()))
 
 
+def prepare_teachers(args):
+    state = torch.load(args.parent, weights_only=True, map_location="cpu")
+    cache = torch.load(args.clock, weights_only=True, map_location="cpu", mmap=True)
+    fingerprint = digest(args.parent)
+    if state.get("vocoder") != "vocos" or cache["parent"] != fingerprint:
+        raise ValueError("Use the unaugmented Vocos parent of the frozen frame cache")
+    encoder, renderer = FrozenAcoustics(state), Waveform(state)
+    mix = reference_mix("upper", "cuda")
+    sorted_rows = sorted(cache["groups"][0], key=lambda row: len(row[1]))
+    learned = {}
+    measures = {0: [], 20: []}
+    began = time.monotonic()
+    for offset in range(0, len(sorted_rows), 4):
+        rows = sorted_rows[offset:offset+4]
+        x, _, original, _, speech, pitch, voice, valid, lengths = pack(rows)
+        _, base, logits = encoder(x, valid)
+        with torch.no_grad():
+            _, parent_harmonic = renderer.measure(base, pitch)
+        times = torch.arange(x.size(1), device=x.device)
+        active = speech & (times >= 28) & (times < lengths[:, None]-28)
+        voiced = active & (voice > 1.)
+        delta = torch.zeros_like(base, requires_grad=True)
+        optimizer = torch.optim.AdamW([delta], lr=.065, fused=True)
+        non_silence = valid & (x[..., 2] != state["vocab"]["#"])
+        for step in range(21):
+            guarded = shape_correction(1.5*(delta/1.5).tanh(), logits, "protected")
+            mel = base+guarded*non_silence[..., None]
+            frame, motion, hold = spectra(mel, original, base, speech, mix)
+            decoded, harmonic = renderer.measure(mel, pitch)
+            wave = average((decoded-original).abs().mean(-1), active)
+            drift = average((harmonic-parent_harmonic).abs().mean(-1), voiced)
+            if step in measures:
+                measures[step].append((frame.item(), wave.item(), drift.item()))
+            if step == 20:
+                break
+            cost = .30*frame+.12*motion+.12*hold+.24*wave+.35*drift
+            optimizer.zero_grad(set_to_none=True)
+            cost.backward()
+            optimizer.step()
+        for row, result in zip(rows, mel.detach(), strict=True):
+            learned[row[0]] = result[:len(row[1])].half().cpu()
+        if offset % 64 == 0:
+            print("Teacher targets", len(learned), "of", len(sorted_rows), flush=True)
+    scores = {step: np.mean(values, axis=0).tolist() for step, values in measures.items()}
+    print("Fitting targets", len(learned), "cost curves", scores, flush=True)
+    torch.save(dict(parent=fingerprint, clock=digest(args.clock), mel=learned, scores=scores,
+                    seconds=time.monotonic()-began), args.prepare_teachers)
+
+
 def run(args):
     state = torch.load(args.parent, weights_only=True, map_location="cpu")
     cache = torch.load(args.clock, weights_only=True, map_location="cpu", mmap=True)
@@ -162,6 +222,14 @@ def run(args):
     validation = VALID | free_tracks[1]
     if free_tracks[0] & validation:
         raise ValueError("Text-clock fitting and validation chapters overlap")
+    teachers = None
+    if args.teachers is not None:
+        distilled = torch.load(args.teachers, weights_only=True, map_location="cpu", mmap=True)
+        if distilled["parent"] != fingerprint or distilled["clock"] != digest(args.clock):
+            raise ValueError("Vocos teacher targets belong to a different frozen clock")
+        teachers = distilled["mel"]
+        if teachers.keys() != {row[0] for row in frame_train}:
+            raise ValueError("Vocos teacher targets must be exactly the fitting split")
     # Keep the already declared, third history fold separate.
     root = WORK/"dash-joins"
     units = json.loads((root/"clause-units.json").read_text())
@@ -179,14 +247,15 @@ def run(args):
     free_inner = [pack([row]) for row in frame_held[::4]]
     free = frame_train, free_inner
     result = dict(parent=fingerprint, harmonic_margin=args.harmonic_margin,
-                  aligned_validation=sorted(validation), free_validation=sorted(free_tracks[1]),
+                  distilled=teachers is not None, aligned_validation=sorted(validation),
+                  free_validation=sorted(free_tracks[1]),
                   base=measure(None, encoders, renderer, aligned, free_inner, reference_mix("upper", "cuda"),
                                state["vocab"]["#"]).tolist(), runs={})
     print("baseline", [round(x, 5) for x in result["base"]], flush=True)
     for width in args.widths:
         for seed in args.seeds:
             name = f"width-{width}-{seed}"
-            result["runs"][name] = fit(args, state, encoders, renderer, aligned, extras, free, width, seed)
+            result["runs"][name] = fit(args, state, encoders, renderer, aligned, extras, free, teachers, width, seed)
             (args.output/"results.json").write_text(json.dumps(result, indent=2)+"\n")
 
 
@@ -198,6 +267,9 @@ if __name__ == "__main__":
     cli.add_argument("--seeds", nargs="+", type=int, default=SEEDS)
     cli.add_argument("--steps", type=int, default=1600)
     cli.add_argument("--harmonic-margin", type=float, default=0.)
+    teacher = cli.add_mutually_exclusive_group()
+    teacher.add_argument("--prepare-teachers", type=Path)
+    teacher.add_argument("--teachers", type=Path)
     args = cli.parse_args()
     if args.steps < 1 or len(set(args.widths)) != len(args.widths) or len(set(args.seeds)) != len(args.seeds):
         cli.error("Use a positive update budget and distinct widths and seeds")
@@ -205,4 +277,7 @@ if __name__ == "__main__":
         cli.error("Use a finite nonnegative harmonic margin")
     torch.set_num_threads(1)
     torch.set_float32_matmul_precision("high")
-    run(args)
+    if args.prepare_teachers is not None:
+        prepare_teachers(args)
+    else:
+        run(args)
