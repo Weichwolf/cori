@@ -80,7 +80,8 @@ NOUN_VOWELS = {
 }
 WORK = ROOT/"local/cori-speech"
 READERS = (*SELECTED, "attention", "local")
-CHOICES = (*READERS, *NEURAL)
+VITS = "vits-piper"
+CHOICES = (*READERS, VITS, *NEURAL)
 
 
 @lru_cache(maxsize=2)
@@ -695,8 +696,11 @@ def parse_args(argv=None):
         args.engine = HIFI if use_hifi else DEFAULT
     if args.engine not in CHOICES:
         parser.error(f"Unknown engine {args.engine!r}. Use --list for available engines.")
+    if args.engine == VITS and (args.bundle or args.verify_bundle or args.coreml or args.vocoder
+                                or args.backend not in ("auto", "cpu")):
+        parser.error("vits-piper uses the local CPU ONNX reader with its own decoder")
     if not (args.list or args.verify_bundle):
-        if args.stream and (args.text is not None or args.engine not in READERS):
+        if args.stream and (args.text is not None or args.engine not in (*READERS, VITS)):
             parser.error("Use cori.py --stream with text on stdin")
         if not (args.text or args.stream):
             parser.error('Use cori.py [ENGINE] "English text" or cori.py --list')
@@ -761,8 +765,18 @@ def main():
     if args.list:
         for kind in CHOICES:
             ready = checkpoint(kind).is_file() or (kind == HIFI and bundle_present)
+            if kind == VITS:
+                from inference.playback.vits import paths
+                ready = all(path.is_file() for path in paths(args.models))
             status = "ready" if ready else "untrained"
             print(kind, status + (" (default)" if kind == args.engine else ""))
+        return
+    if args.engine == VITS:
+        from inference.playback.vits import play
+        try:
+            play(args)
+        except (ImportError, OSError, ValueError) as exc:
+            parser.error(f"{exc}. See docs/readers.md")
         return
     use_bundle = (args.engine == HIFI and not (args.models or args.coreml) and args.vocoder != "vocos")
     if args.bundle and not use_bundle:
