@@ -182,7 +182,8 @@ def sentence_gaps(text, times, rendered, reference, rate):
     return rows
 
 
-def score(root, data, models, clips, grids, output, *, accents=False, movement=False, harmonics=False, gaps=False):
+def score(root, data, models, clips, grids, output, *, accents=False, movement=False, harmonics=False,
+          gaps=False, mel_breakdown=False):
     results = []
     ranges_path = clips.parent.parent/"reference-ranges.json"
     ranges = json.loads(ranges_path.read_bytes()) if ranges_path.exists() else {}
@@ -225,11 +226,17 @@ def score(root, data, models, clips, grids, output, *, accents=False, movement=F
         if shared.sum() >= 4:
             cents = 1200*np.log2(pitch[:, shared])
             span = np.diff(np.percentile(cents, [10, 90], axis=1), axis=0)[0].tolist()
-        results.append(dict(key=key, mel=np.sqrt(np.mean((mel[1:]-mel[0])**2, axis=(2, 3))).tolist(),
+        mel_error = mel[1:]-mel[0]
+        results.append(dict(key=key, mel=np.sqrt(np.mean(mel_error**2, axis=(2, 3))).tolist(),
                             pitch=abs(1200*np.log2(pitch[1:, shared]/pitch[0, shared])).tolist(),
                             duration=abs(duration[1:]-duration[0]).tolist(),
                             level=abs(level[1:]-level[0]).tolist(),
                             voiced=np.isfinite(pitch).sum(axis=(1, 2)).tolist(), pitch_span=span))
+        if mel_breakdown:
+            # The two mean squares sum to the squared word distance.
+            shape = mel_error.mean(axis=-1, keepdims=True)
+            results[-1]["mel_shape"] = np.sqrt(np.mean(shape**2, axis=(2, 3))).tolist()
+            results[-1]["mel_trajectory"] = np.sqrt(np.mean((mel_error-shape)**2, axis=(2, 3))).tolist()
         if accents:
             results[-1]["accent_direction"] = accent_direction(text, pitch, shared)
         if movement:
@@ -263,6 +270,10 @@ def score(root, data, models, clips, grids, output, *, accents=False, movement=F
     for field in ("mel", "pitch", "duration", "level"):
         x = np.concatenate([r[field] for r in results], 1)
         print(field, x.shape[1], np.median(x, axis=1).round(3))
+    if mel_breakdown:
+        for field in ("mel_shape", "mel_trajectory"):
+            x = np.concatenate([r[field] for r in results], 1)
+            print(field, x.shape[1], np.median(x, axis=1).round(3))
     if accents:
         count = sum(r["accent_direction"]["pairs"] for r in results)
         correct = np.sum([r["accent_direction"]["correct"] for r in results], axis=0)
@@ -306,6 +317,8 @@ if __name__ == "__main__":
                      help="Compare harmonicity at shared phase points in strongly voiced reference words")
     cli.add_argument("--gaps", action="store_true",
                      help="Compare sentence gap duration and report quiet time for each reader")
+    cli.add_argument("--mel-breakdown", action="store_true",
+                     help="Separate word-average spectral error from its variation within the word")
     reference = cli.add_mutually_exclusive_group(required=True)
     reference.add_argument("--whisper-model", type=Path)
     reference.add_argument("--aligned-reference", type=Path,
@@ -321,4 +334,4 @@ if __name__ == "__main__":
     else:
         clips, grids = references(args.source, data, args.output, args.whisper_model, args.edition)
     score(args.frozen, data, models, clips, grids, args.output, accents=args.accents, movement=args.movement,
-          harmonics=args.harmonics, gaps=args.gaps)
+          harmonics=args.harmonics, gaps=args.gaps, mel_breakdown=args.mel_breakdown)
