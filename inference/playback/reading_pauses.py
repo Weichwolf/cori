@@ -16,8 +16,8 @@ PCM_FRAME = 2*STEP
 DECAY = 6
 
 
-def resize_pause(signal, size):
-    """Edit the centre of a PCM gap with up to 10 ms of raised-cosine fade."""
+def resize_pause(signal, size, *, quiet=False):
+    """Edit a PCM gap with up to 10 ms of raised-cosine fade."""
     original = len(signal)
     if original == size:
         return signal
@@ -35,6 +35,16 @@ def resize_pause(signal, size):
             result[right:right+width] = np.rint(signal[left:left+width]*fade)
         return result
     left = (size-width)//2
+    if quiet and width:
+        # Retain at least 30 ms on either side where possible. Minimize
+        # energy removed, including both sides of the crossfade.
+        margin = min(round(.03*RATE), left)
+        energy = np.r_[0., np.cumsum(signal.astype(float)**2)]
+        span = original-size+width
+        cost = energy[span:]-energy[:-span]
+        candidates = cost[margin:len(cost)-margin]
+        if cost[left] > candidates.min():
+            left = margin+int(candidates.argmin())
     right = original-(size-left)
     overlap = np.rint(signal[left:left+width]*(1-fade)+signal[right:right+width]*fade)
     return np.concatenate((signal[:left], overlap.astype(signal.dtype), signal[right+width:]))
@@ -100,7 +110,8 @@ class WaveformPauses:
         edits = []
         if self.previous is not None:
             before, before_inside, emitted = self.previous
-            row = reading_turns.boundary(before, text, before_inside)
+            row = reading_turns.boundary(before, text, before_inside,
+                                         continuous=self.config.get("continuous", False))
             if reading_turns.enabled(row, self.config):
                 total = emitted+carried+counts[0]
                 seconds, = reading_turns.predict([row], self.config)
@@ -133,7 +144,9 @@ class WaveformPauses:
         carried = len(self.tail)//PCM_FRAME
         edits = self.edits(text, counts, internal, carried)
         trailing = int(counts[-1])
-        held = max(0, trailing-DECAY) if TERMINAL.search(text) else 0
+        _, open_end = quoted(text, self.inside)
+        eligible = not self.config.get("continuous") or (open_end and text.rstrip().endswith("."))
+        held = max(0, trailing-DECAY) if eligible and TERMINAL.search(text) else 0
         end = carried+x.shape[1]-held
         cursor = PcmCursor(chain((self.tail,), pcm) if carried else pcm)
         if self.trace is not None:
@@ -143,12 +156,13 @@ class WaveformPauses:
             yield from cursor.take(start-position)
             gap = b"".join(cursor.take(stop-start))
             if length:
-                yield resize_pause(np.frombuffer(gap, "<i2"), length*STEP).tobytes()
+                yield resize_pause(np.frombuffer(gap, "<i2"), length*STEP,
+                                   quiet=self.config.get("quiet", False)).tobytes()
             position = stop
         yield from cursor.take(end-position)
         self.tail = b"".join(cursor.take(held))
         self.previous = text, self.inside, trailing-held
-        _, self.inside = quoted(text, self.inside)
+        self.inside = open_end
 
     def finish(self):
         if self.tail:

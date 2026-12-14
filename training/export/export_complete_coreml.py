@@ -25,6 +25,7 @@ PROBE = (
     "“Have you read the letter?” she asked. “I read it on the way to work,” said the driver. "
     "“Could you put the bag on the table and turn the light off?”\n"
     "“No,” she replied. “I meant the blue one, not the green one.”\n\n"
+    "“Wait here. I will be back soon.”\n"
     "There was a pause, and then the telephone rang. "
     "He stopped in the middle of the room to read the notice again.\n"
 )
@@ -40,6 +41,7 @@ AXES = {
     "form_and": [()],
     "boundaries": [("groups", "words"), ("groups", "words")],
     "boundary_prior": [("words",)],
+    "continuous_period": [("words",)],
     "punctuation": [("words",)],
     "paragraph": [()],
     "segments": [("groups", "phones"), ("groups", "phones"), ("words",), ("groups", "phones")],
@@ -150,6 +152,8 @@ def export(args):
         for _ in stream_audio(io.BytesIO(PROBE.encode()), lex, state):
             pass
     missing = AXES.keys()-capture.graphs.keys()
+    if not state.get("waveform_turns", {}).get("continuous"):
+        missing.discard("continuous_period")
     unknown = capture.graphs.keys()-AXES.keys()
     # Some pronunciation choices use a deterministic rule with no weights.
     missing -= {f"form_{word}" for word, weights in state["forms"]["weights"].items() if not weights}

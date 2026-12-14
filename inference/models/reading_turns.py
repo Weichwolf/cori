@@ -5,7 +5,7 @@ import torch
 from torch import nn
 
 from inference.frontend.clauses import clauses
-from inference.models.reading_dialogue import quoted, attribution, inverted_length
+from inference.models.reading_dialogue import quote_structure, attribution, inverted_length
 from inference.models.reading_paragraphs import offsets
 from inference.models.reading_punctuation import sentence_pair
 from inference.frontend.text import WORD
@@ -23,18 +23,20 @@ FUNCTION_WORDS = PRONOUNS | CONNECTIVES | frozenset(
     "a an the this that these those as at by in of on out to from up with is was were are be been had has have".split())
 
 
-def seams(text, inside=False):
+def seams(text, inside=False, *, continuous=False):
     """Index by printed clause boundary, including skipped nonterminal marks."""
     parts = list(clauses(text, complete=True))
-    flags, _ = quoted(text, inside)
+    flags, _, reopened = quote_structure(text, inside)
     breaks = offsets(text)
     pos = 0
     for j, ((left, mark), (right, end)) in enumerate(zip(parts, parts[1:])):
         pos += len(left)
         if mark not in MARKS:
             continue
-        pair = sentence_pair(parts, j)
         a, b = flags[pos-1], flags[pos]
+        if continuous and (mark != "." or not a or not b or pos in breaks or pos in reopened):
+            continue
+        pair = sentence_pair(parts, j)
         direct = attribution(right)
         inverted = bool(inverted_length(right))
         features = [mark == m for m in MARKS]+[pos in breaks, a, b, a != b,
@@ -102,6 +104,11 @@ def predict(rows, config):
     device = "cuda" if mode == "semantic" and torch.cuda.is_available() else "cpu"
     x = inputs(rows, mode, device).cpu()
     ordinal = config.get("ordinal", False)
+    if config.get("continuous") and not ordinal:
+        from inference.backends.reading_graphs import ensemble
+        mean = ensemble("continuous_period", lambda: network(x.size(1), config["width"]),
+                        config["states"], x)
+        return mean[:, 0].clamp(MIN_SECONDS, MAX_SECONDS).tolist()
     net = network(x.size(1), config["width"], GAP_BINS if ordinal else 1).eval()
     results = []
     for state in config["states"]:
@@ -114,12 +121,12 @@ def predict(rows, config):
     return mean.clamp(MIN_SECONDS, MAX_SECONDS).tolist()
 
 
-def boundary(left, right, inside):
+def boundary(left, right, inside, *, continuous=False):
     """Find the sentence seam where two streamed chunks meet."""
     parts = list(clauses(left, complete=True))
     if parts and parts[-1][1] in MARKS:
         index = len(parts)-1
-        return next((r for r in seams(left+" "+right, inside) if r[0] == index), None)
+        return next((r for r in seams(left+" "+right, inside, continuous=continuous) if r[0] == index), None)
     return None
 
 
@@ -145,12 +152,13 @@ def duration_frames(baseline, seconds, config):
 def adjust(text, inside, internal, counts, config, previous=None, following="", *, streaming=False):
     """Allocate a sentence gap before and after a streamed seam."""
     from inference.models.vocoder import RATE, STEP
-    rows = [row for row in seams(text, inside) if enabled(row, config)]
-    leading = boundary(previous[0], text, previous[2]) if previous else None
+    continuous = config.get("continuous", False)
+    rows = [row for row in seams(text, inside, continuous=continuous) if enabled(row, config)]
+    leading = boundary(previous[0], text, previous[2], continuous=continuous) if previous else None
     weight = config.get("weight", 1.)
     # A mixed gap depends on the original tail and lead. A shortened tail
     # would change that baseline, so only preallocate full predictions.
-    trailing = boundary(text, following, inside) if following and weight == 1 else None
+    trailing = boundary(text, following, inside, continuous=continuous) if following and weight == 1 else None
     if not enabled(leading, config):
         leading = None
     if not enabled(trailing, config):
