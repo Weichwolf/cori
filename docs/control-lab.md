@@ -13,6 +13,7 @@ See the [dialogue experiments](../experiments/reports/neural-narration.md) for t
 The [corpus pitch study](../experiments/reports/neural-corpus-pitch.md) compares adaptation and range calibration on two reserved audiobook sections.
 The [word pitch label study](../experiments/reports/neural-word-labels.md) compares ordinary and checked vowel pitch on the same words.
 The [word pitch contour study](../experiments/reports/neural-word-pitch-contours.md) measures pitch changes within words on two reserved audiobook panels.
+The [word surprisal study](../experiments/reports/neural-word-surprisal.md) compares contextual word predictability and frequency for pitch and timing.
 The [book sampling study](../experiments/reports/neural-book-balance.md) tests word pitch transfer on a separate audiobook.
 The [spectral clock study](../experiments/reports/neural-spectral-clock.md) compares locally matched spectral envelopes and training through Vocos.
 The [Vocos projection study](../experiments/reports/neural-vocos-harmonics.md) compares waveform training with and without harmonic supervision.

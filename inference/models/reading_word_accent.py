@@ -14,9 +14,12 @@ from inference.models.vocoder import RATE, STEP
 
 
 class WordAccent(SentencePitch):
-    def __init__(self, width=64, depth=1, *, contour=False):
+    def __init__(self, width=64, depth=1, *, contour=False, information=False):
         super().__init__(width, depth, conditioned=True)
         self.contour = contour
+        if information:
+            from inference.models.reading_word_surprisal import INFORMATION_WIDTH
+            self.project[0] = nn.Linear(self.project[0].in_features+INFORMATION_WIDTH, width)
         self.head[-1] = nn.Linear(width, 2 if contour else 1)
         nn.init.zeros_(self.head[-1].weight)
         nn.init.zeros_(self.head[-1].bias)
@@ -36,12 +39,17 @@ class WordAccent(SentencePitch):
         return torch.stack((level-slope, level+slope), -1)
 
 
-def word_inputs(net, frames, text, silence):
+def sentence_parts(text):
     parts = []
     previous = ""
     for words, mark in clauses(text, complete=True):
         parts.append((words, mark, previous))
         previous = mark
+    return parts
+
+
+def word_inputs(net, frames, text, silence):
+    parts = sentence_parts(text)
     new = (frames[:, 7] == 1) & (frames[:, -1] < -1+2/(7*np.exp(frames[:, -2])))
     words = new.cumsum()-1
     lengths = sentence_lengths(parts)
@@ -74,7 +82,24 @@ def contour_shift(correction, words, speech, voiced):
 @torch.inference_mode()
 def adjust(net, frames, text, silence, config):
     rows, _, words, lengths, voiced = word_inputs(net, frames, text, silence)
-    model = WordAccent(contour=config.get("contour", False)).to(rows.device).eval()
+    information = config.get("information")
+    timing = config.get("timing")
+    timing_rows = None
+    if information or timing:
+        from inference.models.reading_word_surprisal import information_features, surprisal
+        parts = sentence_parts(text)
+        modes = (information, timing["information"] if timing else None)
+        measured = surprisal([parts], rows.device)[0] if "surprisal" in modes else None
+
+        def with_information(values):
+            score = measured if values["information"] == "surprisal" else None
+            extra = information_features(parts, values["frequency"], rows.device, score)
+            return torch.cat((rows[..., :-4], extra, rows[..., -4:]), dim=-1)
+
+        timing_rows = with_information(timing) if timing else None
+        if information:
+            rows = with_information(config)
+    model = WordAccent(contour=config.get("contour", False), information=bool(information)).to(rows.device).eval()
     packed = nn.utils.rnn.pad_sequence(rows.split(lengths), batch_first=True)
     valid = torch.arange(packed.shape[1], device=rows.device) < rows.new_tensor(lengths)[:, None]
     predictions = []
@@ -88,4 +113,7 @@ def adjust(net, frames, text, silence, config):
     else:
         shift = np.where(speech & (words >= 0), correction[words], 0.)
     frames[:, -3] += np.convolve(np.pad(shift, 2), [.1, .2, .4, .2, .1], mode="valid")
+    if timing is not None:
+        from inference.models.reading_word_timing import predict, redistribute
+        frames = redistribute(frames, parts, predict(timing_rows, lengths, timing), silence)
     return frames
