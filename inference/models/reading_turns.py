@@ -126,6 +126,8 @@ def boundary(left, right, inside):
 def enabled(row, config):
     if row is None:
         return False
+    if config.get("quoted_periods"):
+        return row[1][0] and not row[1][3] and row[1][5]
     if config.get("within_paragraph") and row[1][3]:
         return False
     if config.get("dialogue"):
