@@ -17,6 +17,7 @@ The [word surprisal study](../experiments/reports/neural-word-surprisal.md) comp
 The [book sampling study](../experiments/reports/neural-book-balance.md) tests word pitch transfer on a separate audiobook.
 The [spectral clock study](../experiments/reports/neural-spectral-clock.md) compares locally matched spectral envelopes and training through Vocos.
 The [Vocos projection study](../experiments/reports/neural-vocos-harmonics.md) compares waveform training with and without harmonic supervision.
+The [Vocos backbone study](../experiments/reports/neural-vocos-backbone.md) compares late decoder blocks with tuning the Fourier projection alone.
 The [Vocos input study](../experiments/reports/neural-vocos-inverted-mel.md) compares free Mel inversion and three learned input corrections.
 The [word spectral calibration study](../experiments/reports/neural-word-spectral-calibration.md) compares smooth Vocos output corrections and separates average spectral error from its within-word variation.
 The [VITS waveform coverage study](../experiments/reports/neural-vits-waveform-coverage.md) measures a longer end-to-end continuation and separates decoder reconstruction from text prediction.
