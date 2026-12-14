@@ -39,6 +39,7 @@ The [attribution comparison](../experiments/reports/neural-turn-attribution.md) 
 The [Moving Picture Girls study](../experiments/reports/neural-picture-dialogue.md) tests dialogue transfer and restores quotation state at clip boundaries.
 The [restored dialogue comparison](../experiments/reports/neural-restored-turns.md) separates quotation corrections from additional training chapters.
 The [quotation continuity study](../experiments/reports/neural-quote-carry.md) tests carrying predicted pitch across sentences and measures streaming gaps.
+The [selected continuous quotation timing](../experiments/reports/neural-continuous-periods.md) edits quiet intervals inside a single quotation in the streaming reader.
 The [quoted period study](../experiments/reports/neural-quoted-periods.md) compares contextual and fixed pauses with a speech-preserving waveform control.
 The [VITS clock acoustics study](../experiments/reports/neural-vits-clock-acoustics.md) tests whether adapting the decoder recovers spectral detail at the learned pace.
 The [VITS waveform detail study](../experiments/reports/neural-vits-waveform-detail.md) compares periodicity and transient losses at the learned pace.
@@ -142,8 +143,17 @@ python -m experiments.neural.unmarked_layout "$w/layout"
 python -m experiments.neural.cadence_data local/cadence-train
 python -m experiments.neural.cadence_trials local/cadence-train "$w/cadence-joint"
 python -m training.fit.inverted_trials local/relative-train "$w/inverted"
-cp "$w/inverted/attention.pt" "$w/neural/neural.pt"
+# Prepare the three catalogue dialogue inventories before this final step.
+r=local/continuous-periods
+python -m experiments.neural.quoted_periods "$w/catalog-92/sources" "$w/inverted/attention.pt" "$r/heads"
+python -m experiments.neural.continuous_periods "$w/inverted/attention.pt" "$r/heads" "$r"
+cp "$r/quiet/neural.pt" "$w/neural/neural.pt"
 ```
+
+The final pause head requires the [catalogue inventories and dialogue
+transcripts](../experiments/reports/neural-picture-dialogue.md). The original
+four-book reader is retained at `$w/inverted/attention.pt`. Earlier experiments
+using the installed checkpoint predate the continuous quotation update.
 
 Exclude all chapters in corpus_split.EXCLUDED, including development chapter
 six. The four books supplied 6,488 inventory clips. One failed preparation.

@@ -48,7 +48,7 @@ def collect(root, edition):
             raise ValueError("Incomplete gap coverage")
 
 
-def summary(rows):
+def summary(rows, *, last="splice"):
     keys = np.array([r["key"] for r in rows])
     print(len(keys), "gaps in", len(set(keys)), "passages")
     rng = np.random.default_rng(1211)
@@ -60,7 +60,7 @@ def summary(rows):
         delta = means[:, 2:3]-means[:, [0, 1, 3]]
         draws = rng.integers(len(means), size=(10000, len(means)))
         ci = np.quantile(delta[draws].mean(1), [.025, .975], axis=0)
-        print("context minus baseline, fixed, splice", np.vstack([delta.mean(0), ci]).round(1))
+        print(f"context minus baseline, fixed, {last}", np.vstack([delta.mean(0), ci]).round(1))
         print("improved passages", (delta < 0).sum(0))
 
 

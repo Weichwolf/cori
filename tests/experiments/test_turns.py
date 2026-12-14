@@ -187,3 +187,56 @@ class TurnTests(unittest.TestCase):
             adjust('Come back.”', True, [], after, config, previous=('“Go now.', before[-1], False))
         self.assertEqual(before[-1]+after[0], round(.49*RATE/STEP))
         self.assertEqual(after[-1], 61)
+
+    def test_continuous_period_needs_the_same_open_quote(self):
+        from experiments.evaluation.continuous_periods import locations
+        from inference.models.reading_turns import boundary
+
+        self.assertEqual(locations('“Wait,” she said. “Stay here. I shall return.”'), [5])
+        for text in ('“Go now.” “Stay here.”', '"Go now." "Stay here."',
+                     '“Go now.\n\n“Stay here.”', '“Go now!” he called. “Stay here.”',
+                     '“Go now? Stay here.”', 'He went. She left.'):
+            self.assertEqual(locations(text), [])
+        self.assertIsNotNone(boundary('Go now.', 'Stay here.”', True, continuous=True))
+        self.assertIsNone(boundary('Go now.”', '“Stay here.”', True, continuous=True))
+        self.assertIsNone(boundary('Go now.', '\n\n“Stay here.”', True, continuous=True))
+
+    def test_quiet_cut_preserves_a_pulse_in_the_centre(self):
+        from inference.playback.reading_pauses import resize_pause
+
+        noise = np.zeros(16000, dtype=np.int16)
+        noise[7900:8100] = 8000
+        self.assertFalse(resize_pause(noise, 12000).any())
+        kept = resize_pause(noise, 12000, quiet=True)
+        self.assertEqual(len(kept), 12000)
+        self.assertEqual(np.count_nonzero(kept == 8000), 200)
+        for size in (0, 1, 2, 5, 8000, 16000, 18000):
+            self.assertEqual(len(resize_pause(noise, size, quiet=True)), size)
+
+    def test_quiet_cut_keeps_uniform_silence_centred(self):
+        from inference.playback.reading_pauses import resize_pause
+
+        wave = np.zeros(12000, dtype=np.int16)
+        wave[:100] = 99
+        wave[-100:] = -77
+        np.testing.assert_array_equal(resize_pause(wave, 7000, quiet=True), resize_pause(wave, 7000))
+
+    def test_continuous_graph_matches_unexported_predictions(self):
+        import torch
+        from inference.backends.reading_graphs import installed
+        from inference.models.reading_turns import network, predict, seams
+        from training.export.export_complete_coreml import Capture, PROBE
+
+        rows = list(seams(PROBE, continuous=True))
+        self.assertTrue(rows)
+        states = [network(20, 8).state_dict() for _ in range(3)]
+        config = dict(mode="context", width=8, states=states)
+        expected = predict(rows, config)
+        capture = Capture()
+        with installed(capture):
+            self.assertEqual(predict(rows, dict(config, continuous=True)), expected)
+        model, inputs = capture.graphs["continuous_period"]
+        model.requires_grad_(False)
+        traced = torch.jit.trace(model, (inputs[0].clone(),), check_trace=False)
+        x = inputs[0].repeat(3, 1)
+        torch.testing.assert_close(traced(x), model(x))
