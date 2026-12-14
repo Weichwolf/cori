@@ -153,6 +153,12 @@ def pronounce(text, lexicon, vocab, clauses=False, stress=None, variants=None, b
             original, preferred = ties[token]
             if phones == original and all(p in vocab for p in preferred):
                 phones = preferred
+        # Keep the same stem vowel and unstressed ending as "answer".
+        if (clauses and token == "answered" and phones == ("a", "n", "s", "ɜː", "d")
+                and lexicon.get("answer") == ("ɑː", "n", "s", "ə")
+                and "ɑː" in vocab and "ə" in vocab
+                and token not in (variants or {}) and word_index not in choices):
+            phones = (*lexicon["answer"], "d")
         word_index += 1
         # The UK entry for hears loses the second vowel of hear.
         if (clauses and token == "hears" and phones == ("c\u0327", "ɪ", "z") and "ə" in vocab

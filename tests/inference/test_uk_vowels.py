@@ -23,3 +23,23 @@ class UkVowelTest(unittest.TestCase):
                 np.testing.assert_array_equal(actual, target)
                 self.assertEqual(gaps, pauses)
         self.assertEqual(run.call_count, 4)
+
+    def test_answered_uses_known_stem_only_in_unforced_reading(self):
+        original = ("a", "n", "s", "ɜː", "d")
+        stem = ("ɑː", "n", "s", "ə")
+        lex = {"answer": stem, "answered": original}
+        labels = "# a n s ɜː d ɑː ə".split()
+        vocab = {p: i for i, p in enumerate(labels, 1)}
+
+        def reading(entries, clauses=True, **kwargs):
+            features, _ = pronounce("Answered.", entries, vocab, clauses, **kwargs)
+            return tuple(labels[int(i)-1] for i in features[1:-1, 2])
+
+        self.assertEqual(reading(lex), (*stem, "d"))
+        self.assertEqual(lex["answered"], original)
+        self.assertEqual(reading(lex, False), original)
+        self.assertEqual(reading({"answered": original}), original)
+        self.assertEqual(reading(lex, variants={"answered": original}), original)
+        self.assertEqual(reading(lex, forms=lambda tokens, source: {0: original}), original)
+        del vocab["ɑː"]
+        self.assertEqual(reading(lex), original)
