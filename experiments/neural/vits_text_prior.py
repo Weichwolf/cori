@@ -145,7 +145,7 @@ def padded(items):
     return values, times < lengths[:, None]
 
 
-def mel_loss(reader, means, targets):
+def waveform_losses(reader, means, targets, *, measure=None):
     from piper_tts.train.vits.mel_processing import mel_spectrogram_torch
 
     features, mask = padded(means)
@@ -161,10 +161,15 @@ def mel_loss(reader, means, targets):
     times = torch.arange(mask.size(1), device=mask.device)
     valid = mask & (times >= 8) & (times < mask.sum(-1, keepdim=True)-8)
     diff = (prediction-expected).abs().mean(-1)
-    return ((diff*valid).sum(1)/valid.sum(1).clamp_min(1)).mean()
+    mel = ((diff*valid).sum(1)/valid.sum(1).clamp_min(1)).mean()
+    return (mel, *measure(wave, valid)) if measure is not None else (mel,)
 
 
-def losses(reader, correction, rows, clocks):
+def mel_loss(reader, means, targets):
+    return waveform_losses(reader, means, targets)[0]
+
+
+def losses(reader, correction, rows, clocks, *, detail=None):
     changes = [correction(row["hidden"]) for row in rows]
     means = [row["mean"]+change for row, change in zip(rows, changes, strict=True)]
     latent = torch.stack([F.smooth_l1_loss(mean[row["aligned"]], row["latent"], beta=.5)
@@ -174,7 +179,11 @@ def losses(reader, correction, rows, clocks):
     for clock in clocks:
         targets = "recorded_mel" if clock == "aligned" else "predicted_mel"
         frames = [mean[row[clock]] for row, mean in zip(rows, means, strict=True)]
-        values.append(mel_loss(reader, frames, [row[targets] for row in rows]))
+        measure = None
+        if clock == "text" and detail is not None:
+            def measure(wave, valid):
+                return detail(wave, rows, valid)
+        values.extend(waveform_losses(reader, frames, [row[targets] for row in rows], measure=measure))
     return torch.stack(values)
 
 

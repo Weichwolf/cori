@@ -14,8 +14,10 @@ from experiments.neural.spectral_clock import digest
 from experiments.neural.vits_text_prior import (
     load_model, losses, mel_loss, resample_targets, save,
 )
+from experiments.neural.vits_waveform_detail import HOP, detail_errors
 
 ARMS = ("prior", "joint", "anchored")
+DETAIL_ARMS = ("periodic", "periodic-transient")
 SEEDS = (941, 942)
 BATCH_SIZE = 3
 PROJECTION = "model_g.enc_p.proj."
@@ -88,11 +90,11 @@ def reconstruction(reader, rows):
 
 
 @torch.no_grad()
-def assess(reader, correction, inner):
+def assess(reader, correction, inner, detail=None):
     values = []
     for rows in inner:
-        spectral = losses(reader, correction, rows, ("aligned", "text"))
-        values.append(torch.cat((spectral, reconstruction(reader, rows)[None])))
+        spectral = losses(reader, correction, rows, ("aligned", "text"), detail=detail)
+        values.append(torch.cat((spectral[:4], reconstruction(reader, rows)[None], spectral[4:])))
     return torch.stack(values).mean(0)
 
 
@@ -112,24 +114,34 @@ def fit(args, fitting, inner, arm, seed):
         decoder = decoder_parameters(reader)
         groups.append({"params": decoder, "lr": .00006})
     opt = torch.optim.AdamW(groups, fused=True)
-    curve = {0: assess(reader, correction, inner).tolist()}
+    detail = detail_errors if args.waveform_detail is not None else None
+    if detail is not None and reader.hparams.hop_length != HOP:
+        raise ValueError("Waveform targets require the 256-sample decoder hop")
+    curve = {0: assess(reader, correction, inner, detail).tolist()}
     selected, best = None, float("inf")
     output = args.output/f"{arm}-{seed}.ckpt"
     for step in range(1, args.steps+1):
         rows = [fitting[index] for index in rng.integers(len(fitting), size=BATCH_SIZE)]
-        latent, drift, spectrum = losses(reader, correction, rows, ("text",))
+        values = losses(reader, correction, rows, ("text",), detail=detail)
+        latent, drift, spectrum = values[:3]
         objective = spectrum+.25*latent+.12*drift
-        if arm == "anchored":
+        if arm in ("anchored", *DETAIL_ARMS):
             objective = objective+.35*reconstruction(reader, rows)
+        if arm in DETAIL_ARMS:
+            objective = objective+.08*values[3]
+        if arm == "periodic-transient":
+            objective = objective+.12*values[4]
         opt.zero_grad(set_to_none=True)
         objective.backward()
         nn.utils.clip_grad_norm_(head+decoder, 1.)
         opt.step()
         if step not in (min(50, args.steps), min(120, args.steps), args.steps):
             continue
-        values = assess(reader, correction, inner)
+        values = assess(reader, correction, inner, detail)
         curve[step] = values.tolist()
         score = float(values[3]+.2*values[2]+.15*values[4])
+        if detail is not None:
+            score += float(.08*values[5]+.12*values[6])
         if not np.isfinite(score):
             raise ValueError("Nonfinite internal objective")
         if score < best:
@@ -146,6 +158,15 @@ def train(args):
     cache = torch.load(args.cache, map_location="cpu", weights_only=True, mmap=True)
     if cache["parent"] != digest(args.parent):
         raise ValueError("Cache and learned-duration reader differ")
+    if args.waveform_detail is not None:
+        detail = torch.load(args.waveform_detail, map_location="cpu", weights_only=True, mmap=True)
+        if detail["source"] != digest(args.cache):
+            raise ValueError("Waveform detail needs the exact learned duration cache")
+        for rows, targets in zip(cache["folds"], detail["folds"], strict=True):
+            if {row["id"] for row in rows} != targets.keys():
+                raise ValueError("Waveform detail inventory differs")
+            for row in rows:
+                row["waveform_detail"] = targets[row["id"]]
     fitting, validation = [[{key: value.cuda() if isinstance(value, torch.Tensor) else value
                             for key, value in row.items()} for row in group]
                            for group in cache["folds"]]
@@ -169,13 +190,16 @@ if __name__ == "__main__":
     for name in ("parent", "cache", "output"):
         stage.add_argument(name, type=Path)
     stage.add_argument("--steps", type=int, default=210)
-    stage.add_argument("--arms", nargs="+", choices=ARMS, default=ARMS)
+    stage.add_argument("--arms", nargs="+", choices=(*ARMS, *DETAIL_ARMS), default=ARMS)
     stage.add_argument("--seeds", type=int, nargs="+", default=SEEDS)
+    stage.add_argument("--waveform-detail", type=Path)
     stage.set_defaults(run=train)
     args = cli.parse_args()
     if args.run is train and (args.steps < 1 or len(set(args.arms)) != len(args.arms)
                               or len(set(args.seeds)) != len(args.seeds)):
         cli.error("Use positive updates and distinct arms and seeds")
+    if args.run is train and set(args.arms).intersection(DETAIL_ARMS) and args.waveform_detail is None:
+        cli.error("Waveform arms require --waveform-detail")
     torch.set_num_threads(1)
     torch.set_float32_matmul_precision("high")
     args.run(args)
