@@ -14,8 +14,8 @@ gave a real-time factor of .169 for Vocos Anchor and 1.481 for the
 previous HiFi-GAN default. Listening gave no consistent preference.
 [New mixed paragraphs](../experiments/reports/neural-turn-contours.md)
 also favour Anchor on pooled pitch and log mel. This is a practical
-default choice with limited listening evidence. User votes were still
-pending. Preserve the [quote continuation](../experiments/reports/neural-quote-carry.md)
+default choice with limited listening evidence. At selection, user votes were still
+pending. The [later listener feedback](../experiments/reports/neural-voice-naturalness.md) favoured Anchor on the lift. Preserve the [quote continuation](../experiments/reports/neural-quote-carry.md)
 method for its improvement in the pitch of the second quotation, despite
 inconsistent pitch jumps. Preserve both HiFi-GAN methods to isolate
 [quote timing](../experiments/reports/neural-continuous-periods.md)
