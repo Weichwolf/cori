@@ -53,3 +53,27 @@ do
 done
 printf '%s' 'She put the pens beside the pins.' | python cori.py neural --stream -o "$r/pens-stream.wav"
 ~~~
+
+## Past tense of answer
+
+The [restored dialogue study](neural-restored-turns.md) exposed a separate
+single-entry problem. The local dictionary assigns /a n s ɜː d/ to
+“answered” while “answer”, “answers” and “answering” all start with
+/ɑː n s ə/. The local en-gb phonemizer gives /a n s ə d/ and /a n s ə/,
+agreeing on the shared stem and weak ending but using a different initial
+vowel. Use the dictionary stem plus /d/ for this exact mismatch in the
+clause reader. Respect explicit and contextual selections, vocabulary
+limits and the original alignment dictionary.
+
+I listened to these new CPU readings before and after the change. The
+first vowel now matches “answer” and “answered Mary” is clearer to me.
+The distinction from “and said” is audible in the phone sentence. This
+was an open pronunciation check. No held recording supplied the phones.
+
+~~~sh
+. local/env.sh
+export CUDA_VISIBLE_DEVICES=''
+mkdir -p local/answer
+python cori.py neural 'I asked for an answer. She answered the phone and said nothing.' -o local/answer/phone.wav
+printf '%s' '“It was raining,” answered Mary. “Nobody answered me.”' | python cori.py neural --stream -o local/answer/mary.wav
+~~~
