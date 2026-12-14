@@ -69,3 +69,54 @@ class TurnRegisterTest(unittest.TestCase):
         text = '“He went,” said her mother, “and she followed.”'
         words = "he went said her mother and she followed".split()
         self.assertEqual(list(reporting(text, words)), [(2, "she"), (5, "she")])
+
+    def test_carry_uses_speech_offset_and_resets(self):
+        net = network(7, 1)
+        with torch.no_grad():
+            net[0].weight.zero_()
+            net[0].bias.zero_()
+            net[0].weight[0, 0] = 1
+            net[-2].weight.fill_(1.)
+        config = dict(size=7, width=1, states=[net.state_dict()], carry=True)
+        history = {}
+
+        def read(text, lengths, inside=False):
+            n = sum(lengths)
+            return adjust(torch.zeros(n, 2), torch.zeros(n, 5), torch.zeros(n),
+                          lengths, text, inside, config, history=history)
+
+        lead = '“Go now,” she said.'
+        first = read(lead, [4])
+        self.assertGreater(first[0], 0)
+        self.assertEqual(first[-1], 0)
+        torch.testing.assert_close(read('“Come back.', [2]), first[:2])
+        torch.testing.assert_close(read('Come back.”', [2], True), first[:2])
+        self.assertFalse(history)
+        for reset in ('\n\n“Another person.”', 'She left.'):
+            read(lead, [4])
+            self.assertFalse(read(reset, [2]).any())
+            self.assertFalse(history)
+        all_at_once = read(lead+' “Come back.” “I cannot.”', [4, 2, 2])
+        torch.testing.assert_close(all_at_once[4:6], first[:2])
+        self.assertFalse(all_at_once[6:].any())
+        self.assertFalse(history)
+        self.assertFalse(read(lead+'\n\n“Come back.”', [4, 2])[4:].any())
+
+    def test_scoring_uses_the_last_quoted_span(self):
+        from experiments.evaluation.quote_carry import continuations
+
+        text = '“Wait,” she said, “stay here. It is late. Come back.”'
+        self.assertEqual(list(continuations(text)), [((3, 5), (5, 8))])
+        text = '“Stay here,” she said. “It is late.”'
+        self.assertEqual(list(continuations(text)), [((0, 2), (4, 7))])
+        self.assertFalse(list(continuations('“Stay here,” she said. It was late.')))
+
+    def test_periods_skip_paragraphs_and_separate_reporting_phrases(self):
+        from experiments.neural.quote_gaps import periods
+
+        units = [(0, 40, 0, 2, ["go"], ","), (40, 80, 2, 6, ["she", "said"], "."),
+                 (80, 160, 6, 10, ["come", "back"], "."), (160, 220, 10, 12, ["now"], ".")]
+        text = '“Go,” she said. “Come back. Now.”'
+        self.assertEqual(list(periods(text, units)), [("mixed", 40, 80, 160), ("quoted", 80, 160, 220)])
+        self.assertEqual(list(periods(text.replace("said. ", "said.\n\n"), units)),
+                         [("quoted", 80, 160, 220)])

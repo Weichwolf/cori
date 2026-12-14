@@ -377,7 +377,8 @@ class PhoneClock(torch.nn.Module):
 
 
 def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, previous=None,
-                 previous_inside=False, reset_history=None, clause_history=None, following="", pause_clock=None):
+                 previous_inside=False, reset_history=None, clause_history=None, following="", pause_clock=None,
+                 quote_history=None):
     vocab = state["vocab"]
     clauses = state.get("clauses", False)
     import inference.frontend.lexical_stress as lexical_stress
@@ -540,7 +541,8 @@ def frame_inputs(net, text, lexicon, state, streaming=False, *, inside=False, pr
         from inference.models.reading_word_accent import adjust as accent_words
         if "prominence" not in state or "questions" in state:
             raise ValueError("Word accents require the standard prominence channel")
-        frames = accent_words(net, frames, text, vocab[SILENCE], state["word_accents"], inside=inside)
+        frames = accent_words(net, frames, text, vocab[SILENCE], state["word_accents"], inside=inside,
+                              quote_history=quote_history)
     if pause_clock is not None:
         if any(key in state.get("word_accents", {}) for key in ("timing", "opening")):
             starts = np.flatnonzero(frames[:, -1] < -1+2/(7*np.exp(frames[:, -2])))
@@ -593,6 +595,7 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=N
     previous = None
     previous_inside = False
     reset_history = {}
+    quote_history = {}
     clause_history = {}
     for sentence, following in sentence_windows(
             source, tag_gaps=state.get("tag_gaps", False), paragraphs="paragraphs" in state,
@@ -607,7 +610,8 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=N
         with torch.inference_mode():
             x = frame_inputs(net, sentence, lexicon, state, streaming=True, inside=inside,
                              previous=previous, previous_inside=previous_inside, reset_history=reset_history,
-                             clause_history=clause_history, following=following, pause_clock=clock)
+                             clause_history=clause_history, following=following, pause_clock=clock,
+                             quote_history=quote_history)
             previous_inside = inside
             if "paragraphs" in state or "turns" in state:
                 from inference.models.reading_paragraphs import previous_chunk

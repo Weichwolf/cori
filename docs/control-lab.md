@@ -38,6 +38,7 @@ The [turn register study](../experiments/reports/neural-turn-register.md) tests 
 The [attribution comparison](../experiments/reports/neural-turn-attribution.md) tests whether reporting words help predict dialogue pitch.
 The [Moving Picture Girls study](../experiments/reports/neural-picture-dialogue.md) tests dialogue transfer and restores quotation state at clip boundaries.
 The [restored dialogue comparison](../experiments/reports/neural-restored-turns.md) separates quotation corrections from additional training chapters.
+The [quotation continuity study](../experiments/reports/neural-quote-carry.md) tests carrying predicted pitch across sentences and measures streaming gaps.
 The [VITS clock acoustics study](../experiments/reports/neural-vits-clock-acoustics.md) tests whether adapting the decoder recovers spectral detail at the learned pace.
 The [VITS waveform detail study](../experiments/reports/neural-vits-waveform-detail.md) compares periodicity and transient losses at the learned pace.
 The [VITS pitch study](../experiments/reports/neural-vits-waveform-pitch.md) measures pitch and short-range motion supervision on new chapters.
