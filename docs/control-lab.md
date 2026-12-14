@@ -18,6 +18,7 @@ The [spectral clock study](../experiments/reports/neural-spectral-clock.md) comp
 The [Vocos projection study](../experiments/reports/neural-vocos-harmonics.md) compares waveform training with and without harmonic supervision.
 The [Vocos input study](../experiments/reports/neural-vocos-inverted-mel.md) compares free Mel inversion and three learned input corrections.
 The [word spectral calibration study](../experiments/reports/neural-word-spectral-calibration.md) compares smooth Vocos output corrections and separates average spectral error from its within-word variation.
+The [VITS waveform coverage study](../experiments/reports/neural-vits-waveform-coverage.md) measures a longer end-to-end continuation and separates decoder reconstruction from text prediction.
 The [acoustic context study](../experiments/reports/neural-acoustic-phone-context.md) compares decoder attention over phones and fixed time intervals.
 The [vowel envelope study](../experiments/reports/neural-vowel-envelope.md) tests spectral transport losses on matched vowels.
 The [repeated clause study](../experiments/reports/neural-parallel.md) also checks sensitivity to pitch tracking settings.
