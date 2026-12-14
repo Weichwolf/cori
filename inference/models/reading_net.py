@@ -186,7 +186,7 @@ class Reading(Melody):
             mel = self.dynamics(mel, x)
         if hasattr(self, "levels"):
             mel = self.levels(mel, x, valid)
-        if hasattr(self, "flow"):
+        if hasattr(self, "flow") and self.flow.context is None:
             mel = self.flow.sample(mel, valid, self.flow_scale,
                                    prosody=torch.stack((pitch, voice.sigmoid()), -1))
         if hasattr(self, "style_tilt"):
@@ -199,4 +199,8 @@ class Reading(Melody):
             mel = self.mel_scales(h, mel, x, valid)
         if hasattr(self, "spectral_context"):
             mel = self.spectral_context(h, mel, valid, x[..., 2], voice)
+        if hasattr(self, "flow") and self.flow.context is not None:
+            active = valid & (x[..., 2] != self.flow_silence)
+            mel = self.flow.sample(mel, active, self.flow_scale, self.flow_integration,
+                                   prosody=torch.stack((pitch, voice.sigmoid()), -1), hidden=h)
         return mel
