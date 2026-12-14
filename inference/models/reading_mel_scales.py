@@ -23,7 +23,7 @@ def mean_by_group(values, groups, mask):
 
 
 def broadcast(values, groups):
-    return values.gather(1, groups[..., None].expand_as(values))
+    return values.gather(1, groups[..., None].expand(-1, -1, values.shape[-1]))
 
 
 def pooled(values, groups, mask):

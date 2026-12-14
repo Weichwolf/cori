@@ -261,6 +261,11 @@ def load_network(state):
         net.decoder_mel_scales = DecoderMelScales(state["width"], config["width"], vocab[SILENCE],
                                                   config["hierarchic"], config["limit"])
         net.decoder_mel_scales.load_state_dict(config["weights"])
+    if reading and "acoustic_context" in state:
+        from inference.models.reading_context_decoder import AcousticContext
+        config = state["acoustic_context"]
+        net.acoustic_context = AcousticContext(state["width"], config["width"], config["by_phone"])
+        net.acoustic_context.load_state_dict(config["weights"])
     if reading and "detail" in state:
         from inference.models.reading_detail import Detail
         net.detail = Detail(state["detail_width"])

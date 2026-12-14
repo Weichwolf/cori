@@ -16,6 +16,7 @@ The [book sampling study](../experiments/reports/neural-book-balance.md) tests w
 The [spectral clock study](../experiments/reports/neural-spectral-clock.md) compares locally matched spectral envelopes and training through Vocos.
 The [Vocos projection study](../experiments/reports/neural-vocos-harmonics.md) compares waveform training with and without harmonic supervision.
 The [Vocos input study](../experiments/reports/neural-vocos-inverted-mel.md) compares free Mel inversion and three learned input corrections.
+The [acoustic context study](../experiments/reports/neural-acoustic-phone-context.md) compares decoder attention over phones and fixed time intervals.
 The [vowel envelope study](../experiments/reports/neural-vowel-envelope.md) tests spectral transport losses on matched vowels.
 The [repeated clause study](../experiments/reports/neural-parallel.md) also checks sensitivity to pitch tracking settings.
 The [confidence experiment](../experiments/reports/neural-reliability.md) compares training losses on the full sentence inventory.
