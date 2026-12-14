@@ -14,6 +14,7 @@ import sys
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT))
 from training.corpus.corpus_split import (
+    PICTURES_DEVELOPMENT, PICTURES_OFFSET,
     SCARLET_LETTER_DEVELOPMENT, SCARLET_LETTER_OFFSET, SEACOLE_DEVELOPMENT, SEACOLE_OFFSET,
     SECRET_AGENT_DEVELOPMENT, SECRET_AGENT_OFFSET, WILLOWS_DEVELOPMENT, WILLOWS_OFFSET,
 )
@@ -27,6 +28,7 @@ EDITIONS = {
     "secret-agent": ("10425", "secretagent_1607_librivox", SECRET_AGENT_OFFSET, SECRET_AGENT_DEVELOPMENT, 15),
     "scarlet-letter": ("9288", "scarletletterver2_1501_librivox", SCARLET_LETTER_OFFSET,
                        SCARLET_LETTER_DEVELOPMENT, 27),
+    "moving-pictures": ("2433", "mpgs_0903_cs", PICTURES_OFFSET, PICTURES_DEVELOPMENT, 25),
     "seacole": ("7967", "adventures_mrsseacole_1407_librivox", SEACOLE_OFFSET, SEACOLE_DEVELOPMENT, 19),
 }
 
@@ -88,8 +90,20 @@ def seacole_sections(text):
     return chapters
 
 
+def picture_sections(text):
+    body, end, _ = text.partition("\nTHE END\n")
+    headings = list(re.finditer(r"^CHAPTER ([IVX]+)\n\n[^\n]+\n\n+", body, re.MULTILINE))
+    expected = (*CHAPTERS, "XIII", "XIV", "XV", "XVI", "XVII", "XVIII", "XIX", "XX",
+                "XXI", "XXII", "XXIII", "XXIV", "XXV")
+    if not end or tuple(h[1] for h in headings) != expected:
+        raise ValueError("Expected 25 chapters and the end marker in Gutenberg 19171")
+    stops = [h.start() for h in headings[1:]]+[len(body)]
+    return [re.sub(r"-{2,}", " — ", body[h.end():stop]).strip()
+            for h, stop in zip(headings, stops, strict=True)]
+
+
 def edition_sections(text, edition):
-    return {"willows": sections, "secret-agent": secret_agent_sections,
+    return {"moving-pictures": picture_sections, "willows": sections, "secret-agent": secret_agent_sections,
             "scarlet-letter": scarlet_letter_sections, "seacole": seacole_sections}[edition](text)
 
 

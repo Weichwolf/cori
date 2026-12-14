@@ -98,7 +98,7 @@ def recognizer(path):
     return Model(str(path))
 
 
-def spans(text, heard, *, bounded=False):
+def spans(text, heard, *, bounded=False, with_offset=False):
     """Use ASR only to locate passages whose transcript is supported by the book."""
     canonical = clean(text)
     printed = list(WORD.finditer(canonical))
@@ -162,7 +162,8 @@ def spans(text, heard, *, bounded=False):
         lead = max(0, min(.075, (begin - before) / 2))
         trail = max(0, min(.075, (following - end) / 2))
         written = canonical[printed[left].start():phrase_end].strip()
-        yield begin - lead, end + trail, written, coverage
+        span = (begin - lead, end + trail, written, coverage)
+        yield (*span, printed[left].start()) if with_offset else span
         index = after + 1
 
 

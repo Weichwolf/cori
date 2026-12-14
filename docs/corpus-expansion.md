@@ -20,6 +20,7 @@ listed section credits Cori alone. [Project page](https://librivox.org/beyond-go
 | [A Christmas Carol v7](https://librivox.org/a-christmas-carol-version-7-by-charles-dickens/) (9239) | `christmas_carol_7_1410_librivox` | Gutenberg 46 | Whispered whole-book evaluation, all five staves held out |
 | [The Secret Agent v2](https://librivox.org/the-secret-agent-by-joseph-conrad-2/) (10425) | `secretagent_1607_librivox` | Gutenberg 974 | Sections 1–10 inventory, 11–15 development |
 | [Wonderful Adventures of Mrs. Seacole in Many Lands](https://librivox.org/wonderful-adventures-of-mrs-seacole-in-many-lands-by-mary-seacole/) (7967) | `adventures_mrsseacole_1407_librivox` | Gutenberg 23031 | Sections 1–14 inventory, 15–19 development |
+| [The Moving Picture Girls](https://archive.org/details/mpgs_0903_cs) (2433) | `mpgs_0903_cs` | Gutenberg 19171 | Sections 1–20 inventory, 21–25 development |
 
 The [Seacole continuation](../experiments/reports/neural-seacole-inventory.md)
 tests this memoir as a second source of added acoustic targets with a
