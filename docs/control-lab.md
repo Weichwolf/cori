@@ -21,6 +21,7 @@ The [word spectral calibration study](../experiments/reports/neural-word-spectra
 The [VITS waveform coverage study](../experiments/reports/neural-vits-waveform-coverage.md) measures a longer end-to-end continuation and separates decoder reconstruction from text prediction.
 The [VITS text-prior study](../experiments/reports/neural-vits-text-prior.md) compares latent and waveform supervision at fixed duration predictions.
 The [VITS word-timing study](../experiments/reports/neural-vits-word-timing.md) compares uniform pacing with duration prediction fitted to audited words and gaps.
+The [VITS clock acoustics study](../experiments/reports/neural-vits-clock-acoustics.md) tests whether adapting the decoder recovers spectral detail at the learned pace.
 The [acoustic context study](../experiments/reports/neural-acoustic-phone-context.md) compares decoder attention over phones and fixed time intervals.
 The [vowel envelope study](../experiments/reports/neural-vowel-envelope.md) tests spectral transport losses on matched vowels.
 The [repeated clause study](../experiments/reports/neural-parallel.md) also checks sensitivity to pitch tracking settings.
