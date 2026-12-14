@@ -137,6 +137,9 @@ class Reading(Melody):
         if hasattr(self, "response"):
             from inference.models.reading_response import adjust as adjust_response
             pitch = adjust_response(self.response, pitch, prob, valid)
+        if hasattr(self, "joint_acoustics"):
+            joint, pitch, voice, energy = self.joint_acoustics.analyze(h, mask, pitch, voice, energy)
+            prob = voice.sigmoid()
         if pitch_only:
             return pitch, voice
         control = torch.stack((pitch*prob, prob, energy), -1)
@@ -159,6 +162,8 @@ class Reading(Melody):
         if hasattr(self, "decoder_mel_scales"):
             h, _, _ = self.decoder_mel_scales.conditioned(h, self.mel(h).float()*2-6, x, valid)
         mel = self.decode_mel(h, x, valid, pitch, voice)
+        if hasattr(self, "joint_acoustics"):
+            mel = self.joint_acoustics(joint, mask, mel)
         return mel, duration.float(), pitch, voice, energy
 
     def decode_mel(self, h, x, valid, pitch, voice):

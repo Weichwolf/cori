@@ -240,6 +240,11 @@ def load_network(state):
     else:
         raise ValueError("Expected a neural speech checkpoint")
     net.load_state_dict(state["net"])
+    if reading and "joint_acoustics" in state:
+        from inference.models.reading_joint import JointAcoustics
+        joint = state["joint_acoustics"]
+        net.joint_acoustics = JointAcoustics(state["width"], joint["width"])
+        net.joint_acoustics.load_state_dict(joint["weights"])
     if reading and state.get("hold_top_bin"):
         net.hold_top_bin = True
     if reading and "upper" in state:
@@ -583,7 +588,7 @@ def predict(text, lexicon, state, *, pitch_trace=None, coreml=None):
     return net(x)[0]
 
 
-def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=None):
+def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=None, capture=None):
     from inference.playback.reading_stream import sentence_windows, pcm
     if state["kind"] != "reading":
         raise ValueError("Streaming requires a neural acoustic checkpoint")
@@ -593,6 +598,8 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=N
         if "turns" in state:
             raise ValueError("Use one sentence pause model per checkpoint")
         wave_pauses = WaveformPauses(state["waveform_turns"], trace)
+        if capture is not None:
+            wave_pauses.schedule = capture.schedule
     device = "cuda" if coreml is None and torch.cuda.is_available() else "cpu"
     net = (coreml.frontend() if coreml is not None and hasattr(coreml, "frontend")
            else load_network(state).to(device))
@@ -634,7 +641,15 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=N
                 from inference.models.reading_dialogue import quoted
                 _, inside = quoted(sentence, inside)
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
-            mel = coreml.acoustics(net, x, valid) if coreml is not None else net(x, valid)[0]
+            if coreml is not None:
+                if capture is not None:
+                    raise ValueError("Acoustic export needs the Torch reader")
+                mel = coreml.acoustics(net, x, valid)
+            else:
+                prediction = net(x, valid)
+                mel = prediction[0]
+                if capture is not None:
+                    capture.window(net, sentence, x, gain, prediction)
         from inference.models.reading_air import texture
         current = decoder
         if "excitation" in state:

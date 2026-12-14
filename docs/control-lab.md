@@ -9,6 +9,8 @@ A later German voice candidate is [Ramona Deininger-Schnabel](https://librivox.o
 LibriVox reader 6507. Her solo German recording of [Sterben](https://librivox.org/sterben-by-arthur-schnitzler/)
 is a starting point for a future corpus audit.
 
+The [long Vocos run](../experiments/reports/neural-vocos-long.md) trains explicit prosody and acoustic features on seven books and includes text-free replay.
+
 The [excitation study](../experiments/reports/neural-voiced-excitation.md) compares learned diffuse sound with changes to pitch, voicing and energy.
 
 The [voice quality study](../experiments/reports/neural-voice-naturalness.md) separates decoder effects from acoustic prediction on matched inputs and tests spectral detail.
