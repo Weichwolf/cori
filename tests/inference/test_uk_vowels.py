@@ -43,3 +43,26 @@ class UkVowelTest(unittest.TestCase):
         self.assertEqual(reading(lex, forms=lambda tokens, source: {0: original}), original)
         del vocab["ɑː"]
         self.assertEqual(reading(lex), original)
+
+    def test_reviewed_readings_preserve_forced_and_alignment_entries(self):
+        from inference.frontend.reader_entries import READINGS
+        for word, (original, preferred) in READINGS.items():
+            with self.subTest(word=word):
+                labels = sorted({"#", *original, *preferred})
+                vocab = {p: i for i, p in enumerate(labels, 1)}
+                lex = {word: original}
+
+                def reading(entries=lex, clauses=True, **kwargs):
+                    x, _ = pronounce(word.capitalize()+".", entries, vocab, clauses, **kwargs)
+                    return tuple(labels[int(i)-1] for i in x[1:-1, 2])
+
+                self.assertEqual(reading(), preferred)
+                self.assertEqual(lex[word], original)
+                self.assertEqual(reading(clauses=False), original)
+                self.assertEqual(reading({word: original[:-1]}), original[:-1])
+                self.assertEqual(reading(variants={word: original}), original)
+                self.assertEqual(reading(forms=lambda tokens, source: {0: original}), original)
+                missing = set(preferred)-set(original)
+                if missing:
+                    del vocab[sorted(missing)[0]]
+                    self.assertEqual(reading(), original)
