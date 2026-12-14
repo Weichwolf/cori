@@ -163,6 +163,8 @@ class Reading(Melody):
 
     def decode_mel(self, h, x, valid, pitch, voice):
         mask = valid.unsqueeze(-1)
+        if hasattr(self, "acoustic_context"):
+            h = self.acoustic_context(h, x, valid)
         for block in self.back:
             h = block(h, mask)
         mel = self.mel(h).float()*2-6
