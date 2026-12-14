@@ -570,6 +570,9 @@ def predict(text, lexicon, state, *, pitch_trace=None, coreml=None):
             mel = coreml.acoustics(net, x, valid)
         from inference.models.reading_air import blend, texture
         decoder = coreml if coreml is not None else vocoder(device, state)
+        if "excitation" in state:
+            from inference.models.reading_excitation import ExcitedDecoder
+            decoder = ExcitedDecoder(decoder, state["excitation"], text, mel)
         audio = blend(decoder(mel), texture(net, text, x, mel)).cpu()
         if "relative" in state:
             from inference.models.reading_relative import envelope
@@ -633,7 +636,11 @@ def stream_audio(source, lexicon, state, *, trace=None, coreml=None, normalize=N
             valid = torch.ones(x.shape[:2], dtype=torch.bool, device=device)
             mel = coreml.acoustics(net, x, valid) if coreml is not None else net(x, valid)[0]
         from inference.models.reading_air import texture
-        audio = pcm(mel, decoder, texture(net, sentence, x, mel), gain=gain)
+        current = decoder
+        if "excitation" in state:
+            from inference.models.reading_excitation import ExcitedDecoder
+            current = ExcitedDecoder(decoder, state["excitation"], sentence, mel)
+        audio = pcm(mel, current, texture(net, sentence, x, mel), gain=gain)
         if wave_pauses is None:
             yield from audio
         else:

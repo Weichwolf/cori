@@ -51,8 +51,8 @@ def average(x, mask):
 
 
 @torch.no_grad()
-def aligned_mel(reader, vocab, name, parts, mel):
-    """Predict mel from aligned phones and measured controls on the original sample clock."""
+def aligned_controls(vocab, name, parts, mel):
+    """Recover inventory inputs and measured controls on the original sample clock."""
     start, first, last = parts[0][0], parts[0][2], parts[-1][3]
     frames = (start+np.arange(len(mel))*STEP*100/RATE).astype(int)
     with np.load(WORK/"dash-joins/control-all"/(name+".npz")) as ref:
@@ -77,6 +77,12 @@ def aligned_mel(reader, vocab, name, parts, mel):
     power = (mel.logsumexp(-1)-1)/2
     teacher = torch.stack((tone, voiced, power), -1)[None]
     valid = torch.ones(x.shape[:2], dtype=torch.bool, device=x.device)
+    return x, valid, teacher
+
+
+@torch.no_grad()
+def aligned_mel(reader, vocab, name, parts, mel):
+    x, valid, teacher = aligned_controls(vocab, name, parts, mel)
     return reader(x, valid, teacher, force_teacher=True)[0]
 
 
