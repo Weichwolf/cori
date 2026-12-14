@@ -92,6 +92,10 @@ def adjust(rows, base, offsets, lengths, text, inside, config, *, history=None):
                 net.load_state_dict(weights)
                 values.append(net(x[:, :config["size"]]).flatten())
             shift = .8*torch.stack(values).mean(0)
+            if "shape" in config:
+                from inference.models.reading_turn_contours import predict
+                result[section] += predict(rows[section], base[section], offsets[section], sizes,
+                                           q[0], config["shape"])
             result[section] += torch.repeat_interleave(shift, shift.new_tensor(sizes, dtype=torch.long),
                                                       output_size=length)
         if carry:
