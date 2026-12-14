@@ -17,7 +17,11 @@ TITLE_BEFORE_PERIOD = re.compile(r"\b(?:dr|mr|mrs|ms|prof|st)$",re.IGNORECASE)
 TITLE_PERIOD = re.compile(r"\b(dr|mr|mrs|ms|prof|st)\.")
 
 
-PHONE_SEQUENCES = {"iə": ("i", "ə"),"ʊə": ("ʊ", "ə"),"eə": ("ɛ", "ə")}
+# Keep the PRICE diphthong intact in "fire" and related forms. The reader
+# maps aɪ to its trained aj label before appending the schwa.
+PHONE_SEQUENCES = {
+    "iə": ("i", "ə"), "ʊə": ("ʊ", "ə"), "eə": ("ɛ", "ə"), "aɪə": ("aɪ", "ə"),
+}
 
 
 def read_lexicon(path, *, aspirated=None):
