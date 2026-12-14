@@ -51,7 +51,7 @@ def candidates(source, inventory, expected):
             yield book, key, row, start, end, text
 
 
-def prepare(root, output, per_book, seed):
+def prepare(root, output, per_book, seed, *, cap_by_availability=False):
     catalog = root/"catalog-92/sources"
     original = root/"dash-joins"
     secret = catalog/"secret-agent-v2/inventory"
@@ -63,7 +63,8 @@ def prepare(root, output, per_book, seed):
         for book, key, row, start, end, text in candidates(source, data, books):
             priority = sha256(f"{seed}:{key}".encode()).digest()
             by_book[book].append((priority, key, row, start, end, text, data/"decoded"))
-        if any(len(by_book[book]) < per_book for book in books):
+        minimum = 1 if cap_by_availability else per_book
+        if any(len(by_book[book]) < minimum for book in books):
             raise ValueError(f"Insufficient aligned inventory in {source}")
 
     audio_dir = output/"audio"
@@ -89,6 +90,8 @@ def prepare(root, output, per_book, seed):
                                      text=text))
 
     report = dict(seed=seed, per_book=per_book, sample_rate=RATE, train=manifest)
+    if cap_by_availability:
+        report["cap_by_availability"] = True
     (output/"inventory.json").write_text(json.dumps(report, ensure_ascii=False, indent=2)+"\n")
     print(len(manifest), "utterances", round(sum(x["samples"] for x in manifest)/RATE/3600, 3), "hours")
 
@@ -99,7 +102,10 @@ if __name__ == "__main__":
     cli.add_argument("output", type=Path)
     cli.add_argument("--per-book", type=int, default=128)
     cli.add_argument("--seed", type=int, default=418)
+    cli.add_argument("--cap-by-availability", action="store_true",
+                     help="Include every eligible utterance for books below the per-book limit")
     args = cli.parse_args()
     if args.per_book < 1:
         cli.error("Expected a positive number of utterances per book")
-    prepare(args.source, args.output, args.per_book, args.seed)
+    prepare(args.source, args.output, args.per_book, args.seed,
+            cap_by_availability=args.cap_by_availability)
