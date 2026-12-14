@@ -45,10 +45,10 @@ def median(prob):
 
 
 @torch.inference_mode()
-def durations(text, weights, marks=MARKS):
+def durations(text, weights, marks=MARKS, *, inside=False):
     if "states" in weights:
         from inference.models.reading_punctuation import durations as contextual_durations
-        return contextual_durations(text, weights, marks)
+        return contextual_durations(text, weights, marks, inside=inside)
     rows = list(boundaries(text))
     if not rows:
         return []
