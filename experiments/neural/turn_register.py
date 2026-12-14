@@ -37,7 +37,7 @@ def mixed():
 
 
 @torch.inference_mode()
-def freeze(parent, output):
+def freeze(parent, output, *, examples=None):
     torch.set_num_threads(1)
     state = torch.load(parent, weights_only=True, map_location="cpu")
     config = state.pop("word_accents")
@@ -50,7 +50,7 @@ def freeze(parent, output):
         model.load_state_dict(weights)
         models.append(model)
     lex = read_lexicon(WORK/"hard20/pronunciation.dict")
-    rows = list(mixed())
+    rows = list(mixed() if examples is None else examples)
     print(len(rows), "mixed units", flush=True)
     extend_uk(lex, sorted({w for _, _, units, _, _ in rows for u in units for w in u[4] if w not in lex}))
     result = []
@@ -128,7 +128,7 @@ def attributed_rows(rows, controls):
 
 
 def fit(parent, cache, output, *, controls=None):
-    from inference.models.reading_turn_register import CUES, network
+    from inference.models.reading_turn_register import CUES
 
     torch.set_num_threads(1)
     rows = torch.load(cache, weights_only=True)
@@ -137,6 +137,15 @@ def fit(parent, cache, output, *, controls=None):
     train, dev, test = [pack([r for r in rows if (r[0]%5 == k if k else r[0]%5 not in (2, 3))],
                              attributed=controls is not None)
                         for k in (0, 3, 2)]
+    modes = (("role", 7, 16), ("context", train[0].shape[1], 48))
+    if controls is not None:
+        modes = (("role", 7, 16), ("cue", 7+2*len(CUES), 16), ("report", train[0].shape[1], 48))
+    fit_packed(parent, output, train, dev, test, modes)
+
+
+def fit_packed(parent, output, train, dev, test, modes):
+    from inference.models.reading_turn_register import network
+
     for label, data in zip(("train", "dev", "check"), (train, dev, test)):
         print(label, errors(torch.zeros_like(data[0][:, 0]), *data[1:]).tolist())
     for role in (0, 1):
@@ -144,9 +153,6 @@ def fit(parent, cache, output, *, controls=None):
         print("role", role, "residual cents", (train[1][keep][train[2][keep]].median()*CENTS).item())
     state = torch.load(parent, weights_only=True, map_location="cpu")
     output.mkdir(exist_ok=True)
-    modes = (("role", 7, 16), ("context", train[0].shape[1], 48))
-    if controls is not None:
-        modes = (("role", 7, 16), ("cue", 7+2*len(CUES), 16), ("report", train[0].shape[1], 48))
     for name, size, width in modes:
         states, predictions = [], []
         for seed in (1111, 1112, 1113):
