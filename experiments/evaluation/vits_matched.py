@@ -7,6 +7,7 @@ from collections import Counter
 import csv
 import json
 from pathlib import Path
+from typing import NamedTuple
 
 import numpy as np
 from scipy.signal import resample_poly
@@ -14,6 +15,14 @@ from scipy.signal import resample_poly
 from experiments.evaluation.compare_book import audio, slice_audio, spectral_measure
 from inference.frontend.text import VOWELS
 from training.corpus.alignment_io import read_tier
+
+
+class Passage(NamedTuple):
+    words: list
+    pitch_error: np.ndarray
+    pitch_movement_error: np.ndarray
+    harmonic_error: np.ndarray
+    word_seconds: np.ndarray
 
 
 def phone_regions(events, phones):
@@ -47,7 +56,7 @@ def comparable_words(rows, models, key, clips):
     names = ("original", *models)
     signals = [audio(clips/f"{key}--{name}.wav") for name in names]
     shared = set.intersection(*(set(rows[key, model]) for model in models))
-    matched, spans, pitch = [], [], []
+    matched, spans, pitch, movement = [], [], [], []
     for index in sorted(shared):
         word = [rows[key, model][index] for model in models]
         intervals = [[float(word[0][f"original_{edge}"]) for edge in ("start", "end")],
@@ -55,7 +64,10 @@ def comparable_words(rows, models, key, clips):
         f0 = np.stack([spectral_measure(slice_audio(y, start, end))[1]
                        for y, (start, end) in zip(signals, intervals, strict=True)])
         voiced = np.isfinite(f0).all(0)
-        pitch.append(abs(1200*np.log2(f0[1:, voiced]/f0[:1, voiced])))
+        error = 1200*np.log2(f0[1:]/f0[:1])
+        pitch.append(error[:, voiced])
+        moving = voiced[3:] & voiced[:-3]
+        movement.append(abs((error[:, 3:]-error[:, :-3])[:, moving]))
         matched.append(word)
         spans.append(intervals)
     if not matched:
@@ -66,7 +78,8 @@ def comparable_words(rows, models, key, clips):
                             for y, t in zip(signals, points, strict=True)])
     strong = (harmonicity[0] >= 10) & np.isfinite(harmonicity).all(0)
     harmonic = abs(harmonicity[1:, strong]-harmonicity[:1, strong])
-    return matched, np.concatenate(pitch, axis=1), harmonic, np.diff(spans, axis=-1).sum(axis=(1, 2))
+    return Passage(matched, np.concatenate(pitch, axis=1), np.concatenate(movement, axis=1),
+                   harmonic, np.diff(spans, axis=-1).sum(axis=(1, 2)))
 
 
 def metrics(parts, cases, models, pairs, seed):
@@ -103,14 +116,16 @@ def report(panel, pairs, seed):
             rows.setdefault((row["case"], row["variant"]), {})[int(row["index"])] = row
     cases = sorted({key for key, _ in rows})
     outcomes = [comparable_words(rows, models, key, panel/"alignment-input/clips") for key in cases]
-    statistics = {}
-    for label, index in (("f0", 1), ("hnr", 2)):
-        statistics[label] = metrics([outcome[index] for outcome in outcomes], cases, models, pairs, seed)
+    pitch = [outcome.pitch_error for outcome in outcomes]
+    centered = [abs(x-np.median(x, axis=1, keepdims=True)) if x.shape[1] else x for x in pitch]
+    measures = dict(f0=[abs(x) for x in pitch], centered_f0=centered,
+                    pitch_movement=[outcome.pitch_movement_error for outcome in outcomes],
+                    hnr=[outcome.harmonic_error for outcome in outcomes])
     for key in ("spectral_distance_db", "duration_difference_ms"):
-        values = [np.asarray([[abs(float(row[key])) for row in word] for word in words]).T
-                  for words, *_ in outcomes]
-        statistics[key] = metrics(values, cases, models, pairs, seed)
-    totals = np.sum([outcome[-1] for outcome in outcomes], axis=0)
+        measures[key] = [np.asarray([[abs(float(row[key])) for row in word] for word in outcome.words]).T
+                         for outcome in outcomes]
+    statistics = {label: metrics(values, cases, models, pairs, seed) for label, values in measures.items()}
+    totals = np.sum([outcome.word_seconds for outcome in outcomes], axis=0)
     regions = {model: Counter() for model in ("original", *models)}
     totals_flags = Counter()
     for key in cases:
@@ -122,7 +137,7 @@ def report(panel, pairs, seed):
             phones = read_tier(aligned/"grids"/f"{key}--{model}.TextGrid", "phones")
             regions[model].update(phone_regions(events, phones))
             totals_flags[model] += len(events)
-    return dict(models=models, passages=cases, common_words=sum(len(words) for words, *_ in outcomes),
+    return dict(models=models, passages=cases, common_words=sum(len(outcome.words) for outcome in outcomes),
                 voiced_coverage=[aggregate[model]["voiced_coverage"] for model in models],
                 word_time_ratio=(totals[1:]/totals[0]).tolist(), flags=dict(totals_flags),
                 flag_regions={name: dict(value) for name, value in regions.items()}, metrics=statistics)
