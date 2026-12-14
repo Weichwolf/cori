@@ -23,9 +23,9 @@ from inference.models.reading_air import blend, texture
 from inference.playback.reading_stream import sentences, blocks, RATE
 
 
-def open_pipe(prompt, rest, path):
+def open_pipe(prompt, rest, path, *, engine="neural"):
     start = time.perf_counter()
-    with subprocess.Popen([sys.executable, ROOT/'cori.py', "neural", "--stream"],
+    with subprocess.Popen([sys.executable, ROOT/'cori.py', engine, "--stream"],
                           stdin=subprocess.PIPE, stdout=subprocess.PIPE) as process:
         try:
             process.stdin.write((prompt+"\n").encode())

@@ -13,6 +13,11 @@ python cori.py "The sea was quiet." -o narration.wav
 The first command plays live. Use `--stream` to read from stdin. The [offline
 release](docs/coreml-complete.md) supports Core ML, CUDA and CPU.
 
+For faster CPU playback with the optional [Vocos reader](experiments/reports/neural-reader-comparison.md),
+run `python cori.py neural-fast "The sea was quiet."`. This requires its
+own local checkpoint and decoder assets. Use `python cori.py --list`
+to check which checkpoints are installed.
+
 - [Inference](inference/) contains the client, model definitions and playback.
 - [Training](docs/control-lab.md) covers corpus preparation, fitting and export.
 - [Experiments](experiments/) contains research tools, protocols and results.

@@ -9,6 +9,7 @@ A later German voice candidate is [Ramona Deininger-Schnabel](https://librivox.o
 LibriVox reader 6507. Her solo German recording of [Sterben](https://librivox.org/sterben-by-arthur-schnitzler/)
 is a starting point for a future corpus audit.
 
+The [neural-fast comparison](../experiments/reports/neural-reader-comparison.md) covers the optional CPU reader, matched dialogue timing and the whispered Dickens edition.
 See the [dialogue experiments](../experiments/reports/neural-narration.md) for the latest context and level comparisons.
 The [corpus pitch study](../experiments/reports/neural-corpus-pitch.md) compares adaptation and range calibration on two reserved audiobook sections.
 The [word pitch label study](../experiments/reports/neural-word-labels.md) compares ordinary and checked vowel pitch on the same words.
