@@ -21,6 +21,7 @@ The [Vocos backbone study](../experiments/reports/neural-vocos-backbone.md) comp
 The [Vocos input study](../experiments/reports/neural-vocos-inverted-mel.md) compares free Mel inversion and three learned input corrections.
 The [word spectral calibration study](../experiments/reports/neural-word-spectral-calibration.md) compares smooth Vocos output corrections and separates average spectral error from its within-word variation.
 The [VITS waveform coverage study](../experiments/reports/neural-vits-waveform-coverage.md) measures a longer end-to-end continuation and separates decoder reconstruction from text prediction.
+The [VITS inventory scale study](../experiments/reports/neural-vits-full-inventory.md) compares fourfold inventory expansion at the same waveform training budget.
 The [VITS text-prior study](../experiments/reports/neural-vits-text-prior.md) compares latent and waveform supervision at fixed duration predictions.
 The [VITS word-timing study](../experiments/reports/neural-vits-word-timing.md) compares uniform pacing with duration prediction fitted to audited words and gaps.
 The [VITS clock acoustics study](../experiments/reports/neural-vits-clock-acoustics.md) tests whether adapting the decoder recovers spectral detail at the learned pace.
