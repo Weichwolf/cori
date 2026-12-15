@@ -19,6 +19,7 @@ for the local default, or select one explicitly.
 | Method | Distinction |
 |---|---|
 | `vocos-anchor` (default) | Adapted Vocos magnitude projection with spectral anchoring and learned word pitch |
+| `vits-piper` | End-to-end Piper VITS, listener-selected full-1042 at length scale 1.18 on CPU |
 | `vocos-quote-carry` | Vocos with learned turn pitch carried through continued speech |
 | `hifigan-inverted` | HiFi-GAN with learned reporting levels, including verb-first attribution. Same weights as `coreml-complete-preview` |
 | `hifigan-quote-timing` | HiFi-GAN with additional learned pauses inside quotations |

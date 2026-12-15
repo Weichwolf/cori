@@ -103,3 +103,18 @@ CLI, current bundle backend, direct WAV output and stdin rendering with
 `d963833b3a2763932d63e7894ff04aaa90d683a6d17a97214943393e3bc9a7cf`.
 This checks a single prompt. Later frontend fixes can change other
 sentences. The archived CLI file also matched the tagged source.
+
+## Piper VITS
+
+Use `python cori.py vits-piper "The sea was quiet."` or pipe English
+text into `python cori.py vits-piper --stream -o local/example.wav`.
+The CPU reader uses the [Piper environment](../experiments/reports/neural-vits-pilot.md#environment-and-fitting)
+under local/vits-piper/deps and the full-1042 ONNX and JSON assets
+from the [inventory replication](../experiments/reports/neural-vits-inventory-replication.md).
+It verifies both hashes before loading the listener's version.
+Use length scale 1.18, sentence gap 0.4 s and zero latent and duration
+noise. These settings reproduced all four listening-page input WAVs
+byte for byte on the training host. The client buffers up to a sentence
+or a 48-word window. It uses Piper's British phonemizer. A custom
+`--models` folder supplies vits-piper.onnx and vits-piper.onnx.json.
+The Core ML bundle and PyTorch reader rebuild remain separate.
