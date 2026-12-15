@@ -20,9 +20,14 @@ PANELS = {
 }
 
 
-def run(root, stage, epochs):
+def run(root, stage, epochs, control=None):
     models = {"parent": BASE, **{f"epoch{epoch}": root/"onnx"/f"epoch-{epoch}.onnx" for epoch in epochs}}
-    directory = root/("held-"+"-".join(map(str, epochs)))
+    pairs = [("parent", label) for label in list(models)[1:]]
+    if control:
+        for epoch in epochs:
+            models[f"control{epoch}"] = control/"onnx"/f"epoch-{epoch}.onnx"
+            pairs.append((f"control{epoch}", f"epoch{epoch}"))
+    directory = root/(("paired-" if control else "held-")+"-".join(map(str, epochs)))
     cases = {}
     for edition, (name, protocol, _) in PANELS.items():
         book = WORK/"catalog-92/sources"/name/"book.txt"
@@ -47,7 +52,7 @@ def run(root, stage, epochs):
         if not (folder/"aligned/grids").exists():
             realign([inputs], WORK/"hard20/pronunciation.dict", folder/"aligned",
                     WORK/"tooling/models/pretrained_models", {})
-        result = report(folder, [("parent", label) for label in list(models)[1:]], 1801)
+        result = report(folder, pairs, 1801)
         (folder/"scores.json").write_text(json.dumps(result, indent=2, allow_nan=False)+"\n")
         print(stage, len(result["passages"]), result["common_words"])
 
@@ -57,4 +62,5 @@ if __name__ == "__main__":
     cli.add_argument("root", type=Path)
     cli.add_argument("stage", choices=("freeze", *PANELS))
     cli.add_argument("epochs", type=int, nargs="+")
+    cli.add_argument("--control", type=Path, help="Include matched epochs from the original window run")
     run(**vars(cli.parse_args()))

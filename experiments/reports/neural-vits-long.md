@@ -131,3 +131,70 @@ do
     python -m experiments.evaluation.vits_long_panel "$r" "$stage" 12 18 24 30 36
 done
 ```
+
+### Results through epoch 36
+
+The run finished at step 140,328 after about 10 h 55 min and 70,164
+batches. All 36 checkpoints are resumable. Mean logged training Mel L1
+reached 0.4162 and validation reached 0.4169. The validation improvement
+from epoch twelve was just 1.2%. Validation KL rose from 2.44 in epoch
+one to 2.58 at 36 while training KL fell from 2.45 to 2.39. The divergent
+KL trend warrants caution about generalization even as Mel error falls.
+
+| Book | Reader | Time ratio | Spectrum | HNR error |
+| --- | --- | ---: | ---: | ---: |
+| Secret Agent (857 words) | full-1042 | 0.897 | 5.827 | 3.722 |
+| | 12 | 0.914 | 5.689 | 3.534 |
+| | 18 | 0.890 | 5.719 | 3.508 |
+| | 24 | 0.898 | 5.707 | 3.495 |
+| | 30 | 0.908 | 5.695 | 3.458 |
+| | 36 | 0.899 | 5.657 | 3.445 |
+| Seacole (1,551 words) | full-1042 | 0.887 | 5.597 | 3.580 |
+| | 12 | 0.925 | 5.520 | 3.374 |
+| | 18 | 0.897 | 5.498 | 3.390 |
+| | 24 | 0.901 | 5.472 | 3.376 |
+| | 30 | 0.910 | 5.483 | 3.454 |
+| | 36 | 0.900 | 5.489 | 3.414 |
+
+Epoch 36 improved spectral and HNR error over the parent on both books,
+but its centered pitch error increased on Secret Agent by 8.0 cents
+(paired passage bootstrap interval 3.9 to 12.2). The recording leaves
+more air after “devotion” and varies the stress in “He wouldn’t have
+dared”. Epoch 36 leaves a long audible tail after “dared”. Title pauses
+remain. Earlier fitted readers are still competitive.
+
+In the new evening dialogue, epochs 18 and 24 produced a low buzz after
+“she asked”. Inspect the 200 ms ending 120 ms before the second inserted
+400 ms digital silence in the raw candidate. At a lag of 256 samples
+(one decoder hop, about 86 Hz), 84% and 79% of PCM samples respectively
+are identical and the largest differences are three and two PCM units.
+This diagnostic concerns a quiet pause. It does not explain the earlier
+listener report about “before”. At epoch 30 this particular pause sounded
+cleaner but a similar sound remained elsewhere. No clear timbre winner.
+
+## Matched longer windows
+
+Fork the complete epoch twelve checkpoint. Use 32,768 samples (1.486 s)
+per reading instead of 24,576 (1.115 s). Even the shortest retained clip
+contains 33,075 samples. Reuse the exact plan, data, cached preprocessing
+and per-epoch sampler order. Each subsequent epoch now supplies 6.43
+hours of sampled waveform instead of 4.83. Keep the epoch budget fixed,
+so the compute budget differs. Changes to the window also change random
+draws. Compare matched epochs within the same frozen panel.
+
+```sh
+w=local/vits-wide
+mkdir "$w"
+ln -s ../vits-long/data "$w/data"
+ln -s ../vits-long/cache "$w/cache"
+cp "$r/config.json" "$w/"
+python -u -m experiments.neural.vits_long "$w" --epochs 36 --segment 32768
+for n in 18 24 30 36
+do
+    python -m experiments.evaluation.vits_long "$w" "$n"
+done
+for stage in freeze secret-agent seacole
+do
+    python -m experiments.evaluation.vits_long_panel "$w" "$stage" 18 24 30 36 --control "$r"
+done
+```

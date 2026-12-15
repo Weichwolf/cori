@@ -42,7 +42,7 @@ def partition(entries, previous):
     return fit, held, sorted(chapters)
 
 
-def audit(data):
+def audit(data, segment=SEGMENT):
     if digest(PREVIOUS) != PLAN_SHA or digest(PARENT) != PARENT_SHA:
         raise ValueError("Changed validation plan or VITS parent")
     manifest = json.loads((data/"inventory.json").read_bytes())
@@ -63,7 +63,7 @@ def audit(data):
         wav = data/"audio"/row[0]
         rate, signal = read(wav, mmap=True)
         if (rate != RATE or signal.dtype != np.int16 or signal.shape != (entry["samples"],)
-                or not SEGMENT <= len(signal) <= 16*RATE or digest(wav) != entry["sha256"]
+                or not segment <= len(signal) <= 16*RATE or digest(wav) != entry["sha256"]
                 or not signal.any()):
             raise ValueError(f"Invalid inventory audio {key}")
         peaks += int(signal.max() == 32767 or signal.min() == -32768)
@@ -77,7 +77,7 @@ def audit(data):
                 available=len(entries), fit=fit, held=held, reserved=chapters)
 
 
-def train(root, epochs, resume):
+def train(root, epochs, resume, segment=SEGMENT):
     from lightning.pytorch import Trainer, seed_everything, Callback
     from lightning.pytorch.callbacks import ModelCheckpoint
     from lightning.pytorch.loggers import CSVLogger
@@ -86,7 +86,7 @@ def train(root, epochs, resume):
     from torch.utils.data import Subset
 
     data = root/"data"
-    plan = audit(data)
+    plan = audit(data, segment)
     seed = 1801
     seed_everything(seed, workers=True)
     torch.set_num_threads(2)
@@ -94,10 +94,17 @@ def train(root, epochs, resume):
     with torch.serialization.safe_globals([PosixPath]):
         source = torch.load(PARENT, weights_only=True, map_location="cpu", mmap=True)
     config = {k: v for k, v in source["hyper_parameters"].items() if k != "_instantiator"}
-    config.update(segment_size=SEGMENT, batch_size=BATCH, warmstart_ckpt=None,
+    config.update(segment_size=segment, batch_size=BATCH, warmstart_ckpt=None,
                   vocoder_warmstart_ckpt=None, mos_metric="none", learning_rate=.00005,
                   learning_rate_d=.000045, lr_decay=.95, lr_decay_d=.95)
     plan.update(seed=seed, config=config)
+    if segment != SEGMENT:
+        fork = Path("local/vits-long/checkpoints/epoch-11-step-46776.ckpt")
+        plan["fork"] = digest(fork)
+        if plan["fork"] != "fddd554c7a8d4b4d11976908884e9f6548327608a3423e1dda98d761032bfbb2":
+            raise ValueError("Changed epoch twelve checkpoint")
+        if resume is None:
+            resume = fork
     contract = json.dumps(plan, sort_keys=True, indent=2, default=str)+"\n"
     path = root/"plan.json"
     if path.exists():
@@ -146,7 +153,7 @@ def train(root, epochs, resume):
 
     module = PlannedData(data/"train.csv", root/"cache", "en-gb-x-rp", root/"config.json",
                          "cori-long", audio_dir=data/"audio", trim_silence=False,
-                         batch_size=BATCH, num_workers=2, length_bucketing=True, segment_size=SEGMENT,
+                         batch_size=BATCH, num_workers=2, length_bucketing=True, segment_size=segment,
                          validation_split=0., num_test_examples=0)
     checkpoints = ModelCheckpoint(dirpath=root/"checkpoints", filename="epoch-{epoch:02d}-step-{step}",
                                   auto_insert_metric_name=False, save_top_k=-1, every_n_epochs=1,
@@ -165,4 +172,5 @@ if __name__ == "__main__":
     cli.add_argument("root", type=Path)
     cli.add_argument("--epochs", type=int, default=12)
     cli.add_argument("--resume", type=Path)
+    cli.add_argument("--segment", type=int, choices=(SEGMENT, 32768), default=SEGMENT)
     train(**vars(cli.parse_args()))
