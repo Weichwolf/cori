@@ -10,6 +10,7 @@ LibriVox reader 6507. Her solo German recording of [Sterben](https://librivox.or
 is a starting point for a future corpus audit.
 
 The [seven-book VITS continuation](../experiments/reports/neural-vits-long.md) starts from the listener-selected full-1042 reader.
+The [72-pair blind comparison](../experiments/reports/neural-vits-continuation-vote.md#results-on-15-december-2026) found no clear winner between full-1042 and epoch 36.
 
 The [long Vocos run](../experiments/reports/neural-vocos-long.md) trains explicit prosody and acoustic features on seven books and includes text-free replay.
 
