@@ -1,0 +1,16 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-only
+set -eu
+cd "$(dirname "$0")/.."
+mkdir -p local/deb
+work=$(mktemp -d "$PWD/local/deb/build.XXXXXXXX")
+trap 'rm -rf -- "$work"' EXIT
+mkdir "$work/cori"
+cp -r debian "$work/cori/"
+ln -s "$PWD/inference" "$work/cori/"
+mkdir -p "$work/cori/local/vits-piper" "$work/cori/local/vits-long"
+ln -s "$PWD/local/vits-piper/deps" "$work/cori/local/vits-piper/"
+ln -s "$PWD/local/vits-long/onnx" "$work/cori/local/vits-long/"
+cd "$work/cori"
+dpkg-buildpackage -b -us -uc -j2
+cp ../cori_*.deb ../cori_*.buildinfo ../cori_*.changes ../../

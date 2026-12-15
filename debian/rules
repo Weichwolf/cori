@@ -1,0 +1,17 @@
+#!/usr/bin/make -f
+include /usr/share/dpkg/pkg-info.mk
+
+%:
+	dh $@
+
+override_dh_auto_install:
+	/usr/bin/python3 debian/stage.py "$(DEB_VERSION)"
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
+	/usr/bin/python3 debian/check.py debian/tmp/usr/bin/cori
+endif
+
+# The private wheel extensions already have no debug information.
+override_dh_dwz:
+
+override_dh_strip:
+	dh_strip --no-automatic-dbgsym

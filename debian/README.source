@@ -1,0 +1,49 @@
+Cori for Debian 13 amd64
+========================
+
+Build the binary package on Trixie with dpkg-dev, debhelper 13,
+Python 3.13 and python3-numpy. Run the following at the repository root.
+
+    debian/build
+    sudo apt install ./local/deb/cori_0.1.0_amd64.deb
+
+The build runs dpkg-buildpackage in a temporary tree under local/deb.
+Only the Debian binary, build information and changes file are retained.
+The smoke test runs the staged command with system Python and compares
+UTF-8 stdin with positional text, and raw PCM with WAV data.
+
+Inputs
+------
+
+Provide the pretrained model and JSON in local/vits-long/onnx/ as
+epoch-36.onnx and epoch-36.onnx.json. See experiments/reports/neural-vits-long.md
+for training and export. Alternatively extract these exact files as
+usr/share/cori/voice.onnx and voice.onnx.json from the published package
+with dpkg-deb -x and rename them. The staging script checks both hashes.
+There is no training or network access during packaging.
+
+Use the CPU runtime from local/vits-piper/deps. For a clean source tree,
+install only the pinned wheels into this directory with Python 3.13.
+
+    python3 -m pip install --only-binary=:all: --no-deps --target local/vits-piper/deps \
+        piper-tts==1.9.0 onnxruntime==1.24.2
+
+This is a binary redistribution of selected wheel components for private
+use by the command. It does not install modules into system site-packages.
+Debian supplies Python, NumPy, the C and C++ runtimes and a player.
+The default package manager recommendations install a sound player.
+With recommendations disabled, install pulseaudio-utils, alsa-utils or
+ffmpeg for live output. WAV and raw PCM output need no audio service.
+
+Runtime sources
+---------------
+
+The release includes the source of the Piper components and the eSpeak NG
+revision specified in Piper's CMakeLists.txt. Build the Python extension
+with Piper's setup.py and CMake instructions. The source archive omits
+unrelated models and language tables. ONNX Runtime includes its MIT
+license and third-party notices in /usr/share/doc/cori.
+
+    https://github.com/OHF-Voice/piper1-gpl/tree/6383ff2c30fcae15d2a6a32aab6e9ebb5cd82d84
+    https://github.com/espeak-ng/espeak-ng/tree/724808c5a83f9ef95fdd0db886ba7ba537ff224a
+    https://github.com/microsoft/onnxruntime/tree/v1.24.2

@@ -1,0 +1,67 @@
+#!/usr/bin/python3 -I
+# SPDX-License-Identifier: GPL-3.0-only
+"""Read British English aloud using the bundled offline voice."""
+
+import argparse
+import io
+import itertools
+import json
+from pathlib import Path
+import sys
+
+PREFIX = Path(__file__).resolve().parents[1]
+VOICE = PREFIX / "share/cori/voice.onnx"
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(PREFIX / "lib/cori"))
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("text", nargs="*", help="English text, or read UTF-8 from standard input")
+    parser.add_argument("-o", "--output", type=Path, metavar="FILE",
+                        help="write a WAV file or use - for raw mono PCM (s16le, 22050 Hz)")
+    parser.add_argument("--version", action="version", version="cori @VERSION@ (Piper VITS, epoch 36)")
+    args = parser.parse_args()
+    if not args.text and sys.stdin.isatty():
+        parser.print_help()
+        return 0
+
+    from inference.playback.reading_stream import RATE, sentences, write
+    from piper_tts import PiperConfig, PiperVoice, SynthesisConfig
+    import onnxruntime as ort
+
+    source = io.BytesIO(" ".join(args.text).encode()) if args.text else sys.stdin.buffer
+    settings = SynthesisConfig(length_scale=1.18, noise_scale=0., noise_w_scale=0., sentence_silence=.4)
+    options = ort.SessionOptions()
+    options.intra_op_num_threads = 3
+    session = ort.InferenceSession(str(VOICE), sess_options=options, providers=["CPUExecutionProvider"])
+    config = PiperConfig.from_dict(json.loads(VOICE.with_suffix(".onnx.json").read_bytes()))
+    voice = PiperVoice(session=session, config=config)
+    if voice.config.sample_rate != RATE:
+        raise ValueError("Unexpected voice sample rate")
+
+    def blocks():
+        started = False
+        gap = bytes(2 * int(RATE * settings.sentence_silence))
+        for sentence in sentences(source):
+            for chunk in voice.synthesize(sentence, settings):
+                if started:
+                    yield gap
+                yield chunk.audio_int16_bytes
+                started = True
+
+    stream = blocks()
+    first = next(stream, None)
+    if not first:
+        parser.error("no readable English text")
+    write(itertools.chain([first], stream), args.output, playback=args.output is None)
+    return 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        sys.exit(130)
+    except (OSError, ValueError, RuntimeError) as error:
+        sys.exit(f"cori: {error}")

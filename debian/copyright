@@ -1,0 +1,19 @@
+Cori is maintained by Weichwolf and contributors.
+Source: https://github.com/Weichwolf/cori
+Cori code is licensed under the GNU General Public License version 3 only.
+See /usr/share/common-licenses/GPL-3.
+
+The private runtime includes English components of Piper 1.9.0 (OHF-Voice
+and contributors, GPL v3) and eSpeak NG (Jonathan Duddington, Reece H. Dunn
+and contributors, GPL v3 or later). See the runtime source archives
+attached to the corresponding release for source and detailed notices.
+
+ONNX Runtime 1.24.2 is copyright Microsoft Corporation, MIT license.
+See ONNXRuntime-LICENSE and ThirdPartyNotices.txt in this directory.
+
+The supplied synthetic voice is a seven-book VITS continuation of Cori's
+full-1042 model. It was adapted from the Piper LJSpeech medium checkpoint
+using English LibriVox recordings by Cori Samuel. The voice is synthetic.
+The recordings and base checkpoint retain their respective terms.
+Sources: https://librivox.org/reader/92
+ https://huggingface.co/datasets/rhasspy/piper-checkpoints/tree/main/en/en_US/ljspeech/medium

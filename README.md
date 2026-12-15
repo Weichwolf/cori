@@ -1,17 +1,33 @@
 # Cori
 
 Cori is an offline, single-speaker neural text-to-speech system for British
-English, trained on Cori Samuel’s LibriVox readings. It predicts pronunciation,
-timing, prosody and a mel spectrogram, then generates 22.05 kHz mono audio with
-a neural vocoder. The goal is natural audiobook narration.
+English, trained on Cori Samuel’s LibriVox readings.
+
+## Debian 13 on amd64
+
+Download [cori_0.1.0_amd64.deb](https://github.com/Weichwolf/cori/releases/download/v0.1.0/cori_0.1.0_amd64.deb)
+and run these commands in the download directory.
+
+```sh
+sudo apt install ./cori_0.1.0_amd64.deb
+cori "The sea was quiet."
+cori "The sea was quiet." -o narration.wav
+cori < chapter.txt
+```
+
+The package includes the [epoch 36 Piper VITS voice](experiments/reports/neural-vits-long.md)
+and runs on the CPU. After installation it works offline. Use `cori --help`
+for options, `man cori` for examples and `cori --version` to identify the
+voice. See [Debian build instructions](debian/README.source).
+
+## Research checkout
 
 ```sh
 python cori.py "The sea was quiet."
 python cori.py "The sea was quiet." -o narration.wav
 ```
 
-The first command plays live. Use `--stream` to read from stdin. The [offline
-release](docs/coreml-complete.md) supports Core ML, CUDA and CPU.
+The first command plays live. Use `--stream` to read from stdin. The [archived Core ML build](docs/coreml-complete.md) supports Core ML, CUDA and CPU.
 
 Run `python cori.py --list` for the installed methods. Omit the method
 for the local default, or select one explicitly.
@@ -21,7 +37,7 @@ for the local default, or select one explicitly.
 | `vocos-anchor` (default) | Adapted Vocos magnitude projection with spectral anchoring and learned word pitch |
 | `vits-piper` | End-to-end Piper VITS, listener-selected full-1042 at length scale 1.18 on CPU |
 | `vocos-quote-carry` | Vocos with learned turn pitch carried through continued speech |
-| `hifigan-inverted` | HiFi-GAN with learned reporting levels, including verb-first attribution. Same weights as `coreml-complete-preview` |
+| `hifigan-inverted` | HiFi-GAN with learned reporting levels, including verb-first attribution. Same weights as the former Core ML preview |
 | `hifigan-quote-timing` | HiFi-GAN with additional learned pauses inside quotations |
 
 ~~~sh

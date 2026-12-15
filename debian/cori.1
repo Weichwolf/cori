@@ -1,0 +1,28 @@
+.TH CORI 1 "December 2026" "Cori" "User Commands"
+.SH NAME
+cori \- read English text aloud offline
+.SH SYNOPSIS
+.B cori
+.RB [ \-o " FILE" ]
+.RI [ TEXT ...]
+.SH DESCRIPTION
+Read British English from command arguments or UTF-8 standard input.
+Audio plays through paplay, aplay or ffplay unless an output is specified.
+The synthetic voice runs locally on the CPU.
+.SH OPTIONS
+.TP
+.BR \-o " FILE, " \-\-output " FILE"
+Save a 22050 Hz mono 16-bit WAV file.
+Use a single dash for headerless signed little-endian PCM on standard output.
+.TP
+.B \-\-version
+Show the installed version and voice.
+.TP
+.BR \-h ", " \-\-help
+Show usage.
+.SH EXAMPLES
+.nf
+cori "Good morning."
+cori < chapter.txt
+cori \-o chapter.wav < chapter.txt
+.fi

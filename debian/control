@@ -1,0 +1,19 @@
+Source: cori
+Section: sound
+Priority: optional
+Maintainer: Weichwolf <56591353+Weichwolf@users.noreply.github.com>
+Build-Depends: debhelper-compat (= 13), python3 (>= 3.13), python3 (<< 3.14), python3-numpy
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+Homepage: https://github.com/Weichwolf/cori
+Vcs-Git: https://github.com/Weichwolf/cori.git
+Vcs-Browser: https://github.com/Weichwolf/cori
+
+Package: cori
+Architecture: amd64
+Depends: ${misc:Depends}, ${shlibs:Depends}, python3 (>= 3.13), python3 (<< 3.14), python3-numpy
+Recommends: pulseaudio-utils | alsa-utils | ffmpeg
+Description: offline British English text-to-speech reader
+ Read text from command arguments or standard input aloud, save a WAV
+ file or stream raw mono PCM. The package includes a CPU inference runtime
+ and a synthetic voice trained on Cori Samuel's LibriVox readings.
