@@ -45,3 +45,46 @@ python -m experiments.evaluation.vits_continuation_vote freeze
 python -m experiments.evaluation.vits_continuation_vote enqueue
 python -m experiments.evaluation.vits_continuation_vote score
 ```
+
+## Results on 15 December 2026
+
+All 72 pairs received one vote. The 144 served WAVs matched the
+level-matched renders. Of 65 decisive choices, 36 favoured epoch 36 and
+29 favoured full-1042. The continuation share was 55.4% (exact 95%
+interval 42.5–67.7%, two-sided p = 0.457). Seven pairs (9.7%) were
+rejected together and none tied. Six of the continuation wins and two
+of the baseline wins received a thumbs-up. These are included in the totals.
+
+The comparison establishes neither a clear preference nor equivalence.
+Keep full-1042 as the listening reference and retain the completed
+24,576-sample epoch 36 as a candidate. Its playback model is
+`local/vits-long/onnx/epoch-36.onnx` (63,516,051 bytes plus 5,871 bytes
+of JSON). The resumable checkpoint is 845,888,150 bytes. The separate
+32,768-sample run branched after epoch 12 and was absent from this panel.
+
+### Descriptive counts for follow-up
+
+| Prompt group | full-1042 | Epoch 36 | Both rejected |
+| --- | ---: | ---: | ---: |
+| Narration | 5 | 7 | 0 |
+| Dialogue | 6 | 5 | 1 |
+| Questions with attribution | 7 | 3 | 2 |
+| Sentence transitions | 4 | 7 | 1 |
+| Longer sentences | 5 | 6 | 1 |
+| Expressive prose | 2 | 8 | 2 |
+
+Each row contains twelve examples. Use the patterns to choose diagnostic
+tasks only. In particular, test whether the continuation retains its
+expressiveness while maintaining a consistent voice across a question,
+attribution and reply. The listener reported a voice change in the earlier
+mixed trial 95. In both epoch 21 renders the median pitch went from about
+250 Hz to 176 Hz to 230 Hz. The reference measured 213, 198 and 210 Hz.
+These measurements describe the example and do not establish the cause.
+
+Keep the rejected prompts as regression cases. They were expressive-02,
+expressive-11, question-00, question-02, dialogue-05, long-09 and
+continuity-05. In question-00 (trial 115), the shared British phonemizer
+produced /laɪvz/ for the verb in “My sister lives there”, where /lɪvz/
+is expected. This is a confirmed pronunciation error. The listener did
+not attribute each rejection to a specific cause. Check the frontend
+separately from acoustic training and evaluate any changes on fresh texts.
