@@ -9,8 +9,8 @@ import numpy as np
 import torch
 import torch.nn.functional as F
 
-RATE = 22050
-STEP = 256
+from inference.audio_format import RATE, STEP
+
 SIZE = 1024
 CHECKPOINT = Path(__file__).resolve().parents[2]/"local/cori-speech/hifigan/generator.ckpt"
 DIGEST = "1a389f24ffdc3769e0b9c0331f9d803ad0b78185e0da4f2d094e29eedbc11640"

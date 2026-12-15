@@ -1,0 +1,6 @@
+cori (0.1.0) trixie; urgency=medium
+
+  * Ship the offline reader with the seven-book epoch 36 VITS voice.
+  * Support direct playback, standard input, WAV output and raw PCM.
+
+ -- Weichwolf <56591353+Weichwolf@users.noreply.github.com>  Tue, 15 Dec 2026 12:00:00 +0100

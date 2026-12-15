@@ -12,7 +12,7 @@ import numpy as np
 
 from inference.frontend.text import WORD, chunks
 from inference.frontend.lexicon import TITLE_BEFORE_PERIOD
-from inference.models.vocoder import RATE, STEP
+from inference.audio_format import RATE, STEP
 
 BOUNDARY = re.compile(r"""[.!?]+["'’”)]*(?=\s)|\n""")
 TERMINAL = re.compile(r"""[.!?]+["'’”)]*$""")

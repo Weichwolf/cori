@@ -81,7 +81,7 @@ the same ordered method list. A single cold run is a rough timing check.
 
 ## Core ML preview
 
-The tag `coreml-complete-preview` points to `d311a5f`. Its manifest
+The former `coreml-complete-preview` release used commit `d311a5f`. Its manifest
 identifies the [same reader weights](../inference/readers.py) as
 `hifigan-inverted`. A current CLI comparison uses the current frontend
 for all methods. The archived CLI includes the historical frontend.
